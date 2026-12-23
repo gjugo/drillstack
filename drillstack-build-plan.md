@@ -1,0 +1,640 @@
+# Drillstack: build plan
+
+**Tagline:** Learn it. Drill it. Own it.
+
+Move the "Interview drill" Claude artifact to a full web app called Drillstack: Next.js on Vercel, Postgres, login, daily content written by scheduled Claude tasks, and later open registration with a leaderboard.
+
+Written 23 December 2026 for Claude Code, version 3: all features are built and tested locally first; deployment to Vercel is the last phase. Work through the phases in order. Each phase ends with something that runs, and has a "Done when" list to check before moving on.
+
+## 1. Goal and scope
+
+**Phases 0-5, on your computer:** all features: quiz, tutorials, coding examples, system designs, progress, rewards, MCP server, registration and leaderboard. Everything runs with Docker and `pnpm dev`; no cloud account is needed.
+
+**Phase 6, last:** deployment to Vercel, production database, connection to the scheduled Claude tasks, and opening to other users.
+
+**Later (section 6):** live AI features: Simplify, Ask, "Walk me through it" and the other buttons that call Claude while the user waits. Until then their buttons are visible but disabled and marked "Soon". The app makes no Claude calls of its own and needs no Claude API key.
+
+**Out of scope for now:** payments, native mobile apps, teams, users writing their own questions, languages other than English.
+
+### What exists today
+
+- One HTML file of about 216 KB with vanilla JavaScript. Data sits in the artifact's document database.
+- Content on 23 December: 369 questions (19 of them open design prompts), 349 topics in 10 tracks, 31 tutorials, 5 of 45 planned coding examples, 3 of 24 planned system designs, 8 walkthroughs.
+- Four scheduled Claude tasks write new content every morning; a fifth sends a reminder.
+- Tracks: `ai`, `java`, `spring`, `quarkus`, `react`, `next`, `angular`, `design`, `security`, `seo`.
+
+## 2. Architecture
+
+```mermaid
+flowchart TB
+  U[Users: browser or phone] --> P
+  T[Scheduled Claude tasks] -->|OAuth, admin only| M
+  subgraph V[Next.js app on Vercel]
+    P[Pages, Server Actions, API]
+    M[MCP endpoint /api/mcp]
+    S[Shared services: validation, scoring, content]
+    P --> S
+    M --> S
+  end
+  S --> D[(Postgres on Neon)]
+```
+
+The rule that keeps this simple: pages and MCP tools never touch the database directly. Both call the same service functions, so content is validated in one place and points are calculated in one place.
+
+### Technology choices
+
+| Area | Choice | Why |
+|---|---|---|
+| App | Next.js 16, App Router, TypeScript | Pages, API and MCP server in one deployment |
+| Styling | shadcn/ui with Tailwind CSS | Accessible ready-made components whose code lives in our repository; themed with CSS variables, so section colours and dark mode carry over |
+| Database | Postgres from Neon, via the Vercel Marketplace | Relational data, leaderboard queries, development branches |
+| Database access | Drizzle ORM with SQL migrations | Close to SQL, typed, small |
+| Login | Better Auth | Users stay in our own database; it can also act as the OAuth server for MCP |
+| MCP server | `mcp-handler` v2 or the official MCP SDK v2 | Decided by the tests in phase 3 |
+| Validation | Zod v4 | Same schemas for MCP input, forms and generated content |
+| Tests | Vitest, PGlite for database tests, Playwright | PGlite runs real Postgres in the test process |
+
+Check current versions and docs before installing. Do not rely on the names above for exact APIs.
+
+### Rendering and caching
+
+- Tutorials, coding examples and system designs are the same for everyone. Cache them with a tag per item and invalidate that tag when a save tool changes it.
+- Home, sessions, progress and leaderboard position are per user. Never put them in a shared cache.
+
+## 3. Database schema
+
+Long structured content (tutorial sections, diagrams, code parts) stays as `jsonb`, validated by Zod. It is always read as a whole, so splitting it into tables brings nothing. Everything that is filtered, counted or joined gets real columns.
+
+Better Auth creates its own tables (`user`, `session`, `account`, `verification` and the OAuth tables). Generate those with its CLI. The minimal `user` table below only shows what the other tables need.
+
+```sql
+-- created by Better Auth, shown for the foreign keys
+CREATE TABLE "user" (
+  id    text PRIMARY KEY,
+  email text NOT NULL UNIQUE,
+  name  text NOT NULL,
+  role  text NOT NULL DEFAULT 'user' CHECK (role IN ('user','admin'))
+);
+
+CREATE TABLE user_settings (
+  user_id        text PRIMARY KEY REFERENCES "user" ON DELETE CASCADE,
+  level          text NOT NULL DEFAULT 'senior' CHECK (level IN ('junior','mid','senior')),
+  mode           text NOT NULL DEFAULT 'quiz' CHECK (mode IN ('quiz','flash')),
+  timezone       text NOT NULL DEFAULT 'Europe/Zagreb',
+  quiet          boolean NOT NULL DEFAULT false,
+  nickname       text UNIQUE,
+  on_leaderboard boolean NOT NULL DEFAULT false,
+  CHECK (NOT on_leaderboard OR nickname IS NOT NULL)
+);
+
+-- shared content --------------------------------------------------------
+
+CREATE TABLE track (
+  id       text PRIMARY KEY,
+  title    text NOT NULL,
+  position int  NOT NULL
+);
+
+CREATE TABLE topic (
+  id        text PRIMARY KEY,                 -- 'java-17'
+  track_id  text NOT NULL REFERENCES track,
+  position  int  NOT NULL,                    -- reading order, not the number in the id
+  title     text NOT NULL,
+  focus     text NOT NULL DEFAULT '',
+  level     text NOT NULL CHECK (level IN ('intro','basic','medium','advanced')),
+  quiz_tags text[] NOT NULL DEFAULT '{}',
+  UNIQUE (track_id, position)
+);
+
+CREATE TABLE tutorial (
+  id         text PRIMARY KEY,                -- 'java-17' or 'java-17-p2'
+  topic_id   text NOT NULL REFERENCES topic,
+  part       int  NOT NULL DEFAULT 1 CHECK (part BETWEEN 1 AND 4),
+  title      text NOT NULL,
+  minutes    int  NOT NULL,
+  body       jsonb NOT NULL,
+  status     text NOT NULL DEFAULT 'live' CHECK (status IN ('draft','live','retired')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (topic_id, part)
+);
+
+CREATE TABLE question (
+  id          text PRIMARY KEY,
+  topic_id    text NOT NULL REFERENCES topic,
+  track_id    text NOT NULL REFERENCES track,
+  tutorial_id text REFERENCES tutorial,       -- set when written from a tutorial
+  tag         text NOT NULL,                  -- short topic name shown on the card
+  type        text NOT NULL DEFAULT 'choice' CHECK (type IN ('choice','open')),
+  level       int  NOT NULL CHECK (level BETWEEN 1 AND 3),
+  prompt      text NOT NULL,
+  prompt_hash text NOT NULL UNIQUE,           -- hash of the normalised text and code
+  body        jsonb NOT NULL,                 -- answer, wrong options, why, about, doc, example, rubric
+  status      text NOT NULL DEFAULT 'live' CHECK (status IN ('draft','live','retired')),
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX question_topic_idx ON question (topic_id) WHERE status = 'live';
+CREATE INDEX question_track_idx ON question (track_id, level) WHERE status = 'live';
+
+-- coding examples and system designs share one shape: planned first, written later
+CREATE TABLE lesson (
+  id         text PRIMARY KEY,                -- 'spring-01', 'gcp-02'
+  kind       text NOT NULL CHECK (kind IN ('code','design')),
+  track      text NOT NULL,                   -- content track, or 'gcp' / 'aws'
+  category   text,                            -- system designs only: ai, business, data, classic
+  position   int  NOT NULL,
+  title      text NOT NULL,
+  focus      text NOT NULL DEFAULT '',
+  level      text NOT NULL,
+  minutes    int,
+  body       jsonb,                           -- null while it is only planned
+  status     text NOT NULL DEFAULT 'planned' CHECK (status IN ('planned','draft','live','retired')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (status = 'planned' OR body IS NOT NULL),
+  UNIQUE (kind, track, position)
+);
+
+-- per user --------------------------------------------------------------
+
+CREATE TABLE track_choice (
+  user_id  text NOT NULL REFERENCES "user" ON DELETE CASCADE,
+  area     text NOT NULL CHECK (area IN ('quiz','tutorial','code','design')),
+  track    text NOT NULL,
+  position int  NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, area, track)
+);
+
+CREATE TABLE topic_choice (
+  user_id  text NOT NULL REFERENCES "user" ON DELETE CASCADE,
+  topic_id text NOT NULL REFERENCES topic,
+  state    text NOT NULL CHECK (state IN ('off','priority')),
+  PRIMARY KEY (user_id, topic_id)
+);
+
+CREATE TABLE content_done (
+  user_id    text NOT NULL REFERENCES "user" ON DELETE CASCADE,
+  kind       text NOT NULL CHECK (kind IN ('tutorial','code','design')),
+  content_id text NOT NULL,
+  done_on    date NOT NULL,                   -- the user's local date
+  PRIMARY KEY (user_id, kind, content_id)
+);
+
+CREATE TABLE quiz_session (
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id      text NOT NULL REFERENCES "user" ON DELETE CASCADE,
+  kind         text NOT NULL CHECK (kind IN ('daily','mix')),
+  day          date NOT NULL,
+  mode         text NOT NULL CHECK (mode IN ('quiz','flash')),
+  required     int  NOT NULL,                 -- questions needed to finish the day's set
+  completed_at timestamptz,
+  UNIQUE (user_id, kind, day)
+);
+
+CREATE TABLE session_item (
+  session_id  uuid NOT NULL REFERENCES quiz_session ON DELETE CASCADE,
+  position    int  NOT NULL,
+  question_id text NOT NULL REFERENCES question,
+  options     text[],                         -- shuffled order as shown; null for open prompts
+  PRIMARY KEY (session_id, position),
+  UNIQUE (session_id, question_id)
+);
+
+CREATE TABLE answer (
+  id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id     text NOT NULL REFERENCES "user" ON DELETE CASCADE,
+  session_id  uuid REFERENCES quiz_session ON DELETE SET NULL,
+  question_id text NOT NULL REFERENCES question,
+  is_correct  boolean NOT NULL,
+  points      int  NOT NULL CHECK (points >= 0),
+  ranked      boolean NOT NULL,               -- counts for the leaderboard
+  answered_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (session_id, question_id)            -- a double click cannot score twice
+);
+CREATE UNIQUE INDEX answer_ranked_once ON answer (user_id, question_id) WHERE ranked;
+CREATE INDEX answer_ranked_time ON answer (answered_at) INCLUDE (user_id, points) WHERE ranked;
+
+CREATE TABLE review_card (
+  user_id     text NOT NULL REFERENCES "user" ON DELETE CASCADE,
+  question_id text NOT NULL REFERENCES question,
+  box         int  NOT NULL,
+  due_on      date,
+  right_count int  NOT NULL DEFAULT 0,
+  wrong_count int  NOT NULL DEFAULT 0,
+  last_on     date NOT NULL,
+  PRIMARY KEY (user_id, question_id)
+);
+CREATE INDEX review_card_due ON review_card (user_id, due_on);
+
+CREATE TABLE daily_progress (
+  user_id     text NOT NULL REFERENCES "user" ON DELETE CASCADE,
+  day         date NOT NULL,
+  answered    int  NOT NULL DEFAULT 0,
+  correct     int  NOT NULL DEFAULT 0,
+  points      int  NOT NULL DEFAULT 0,
+  review_done boolean NOT NULL DEFAULT false,
+  mix_done    boolean NOT NULL DEFAULT false,
+  PRIMARY KEY (user_id, day)
+);
+
+-- operations ------------------------------------------------------------
+
+CREATE TABLE content_import (
+  id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  tool       text NOT NULL,
+  content_id text NOT NULL,
+  result     text NOT NULL CHECK (result IN ('created','updated','unchanged','rejected')),
+  detail     text NOT NULL DEFAULT '',
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+```
+
+### Leaderboard query
+
+No separate score table is needed at the start. Add one only if this query becomes slow.
+
+```sql
+SELECT s.nickname,
+       sum(a.points)::int AS points,
+       rank() OVER (ORDER BY sum(a.points) DESC) AS place
+FROM answer a
+JOIN user_settings s ON s.user_id = a.user_id AND s.on_leaderboard
+WHERE a.ranked
+  AND a.answered_at >= date_trunc('week', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'
+GROUP BY s.user_id, s.nickname
+ORDER BY points DESC, s.nickname
+LIMIT 50;
+```
+
+## 4. Rules to carry over
+
+Port these from the `L` object and the functions around it in the artifact's script. Make them pure TypeScript functions in `src/domain` and write tests first.
+
+**Points**
+
+| | Level 1 | Level 2 | Level 3 |
+|---|---|---|---|
+| Quiz, right answer | 5 | 10 | 15 |
+| Flashcard, "Knew it" | 3 | 5 | 8 |
+
+- Open design prompt: 3 points per rubric point ticked; it counts as right from 60 % of the points.
+- Finishing the daily review: 20 bonus points, once a day.
+
+**Spaced repetition** (`nextCard`): a wrong answer returns the next day (box 1). The first right answer on a new question goes to box 3. After that each right answer moves one box up, to at most 5. Boxes 2, 3, 4 and 5 return after 3, 7, 21 and 60 days.
+
+**Daily review** (`review`): 10 questions, only from topics whose tutorial the user has read, plus one open prompt when a read topic has one. Up to 60 % are due cards; the rest are unanswered questions spread over the read topics, priority topics first, then old ones to refresh. "More" adds 5.
+
+**Mixed practice** (`pick`): 10 questions from all chosen tracks, plus one open prompt. Up to half are due cards.
+
+**Next tutorial** (`tutPick`): priority topics first, with extra parts 2 to 4; at least every second tutorial comes from them while any are left.
+
+**Streak:** consecutive days with a finished daily review. A day belongs to the user's own time zone.
+
+**Rewards:** a full day has all five sections: tutorial, daily review, mixed practice, coding, system design. A full day earns the weekday's badge. Medals for full days in a week: 3 bronze, 5 silver, 7 gold. Trophies for full days in a month: 10, 18 and 25.
+
+### New rules for fair scoring
+
+- The server chooses the questions, shuffles the options and stores them in `session_item`. The browser never gets the right answer, the explanation or the rubric before the user has answered or asked to see them.
+- The browser sends only the session, the question and the chosen option. The server calculates points.
+- One transaction writes `answer`, `review_card`, `daily_progress` and, if it was the last question, `quiz_session.completed_at` and the bonus. A repeated request returns the first result.
+- `ranked` is true only for multiple-choice questions in quiz mode, on the user's first attempt at that question. Flashcards and open prompts score themselves, so they count for personal points but never for the leaderboard.
+
+## 5. MCP server for the daily refill
+
+The scheduled tasks connect to `https://<domain>/api/mcp` as a custom connector in Claude. Requests come from Anthropic's cloud, so your computer does not need to be on.
+
+| Tool | Purpose |
+|---|---|
+| `get_content_status` | Counts per track and what is missing next, per content type |
+| `get_examples` | One or two finished items of a type, as the standard for style and depth |
+| `find_similar_questions` | Existing questions on a topic, to avoid repeats |
+| `save_questions` | 1 to 20 questions; each is accepted or rejected on its own, with a reason |
+| `save_tutorial` | One tutorial |
+| `save_code_example` | One coding example |
+| `save_system_design` | One system design, with diagrams and table models |
+| `retire_content` | Hide an item; nothing is ever deleted through MCP |
+
+**Rules for all save tools**
+
+- Validate with Zod, then check the content: the topic exists; exactly 3 different wrong options and none equal to the answer; links are `https`; every id used in a diagram exists; no two boxes share a cell; plain text outside code.
+- Return clear messages such as `question 4: wrong options must be different`, so Claude can correct the item and try again.
+- Saving the same id with the same content returns `unchanged`. Existing content changes only with `replace: true`.
+- Write one `content_import` row per item. An admin page lists the last 14 days.
+- Items go `live` at once while you are the only user. Before opening registration, switch new items to `draft` with a one-click release in the admin page.
+
+**Access**
+
+- OAuth, admin only. Check `role = 'admin'` in every tool call, not only at login.
+- Claude does not support OAuth without a user (`client_credentials`). A fixed key in a request header is in beta and only offered to some organizations, so do not plan on it.
+- Claude identifies itself through a Client ID Metadata Document or dynamic registration. Prefer the first; do not leave open registration on without limits.
+- Redirect address to allow for the Claude apps: `https://claude.ai/api/mcp/auth_callback`.
+- An unauthenticated call must answer `401` with a `WWW-Authenticate` header that points to the protected resource metadata.
+
+**What the refill follows**
+
+Today the tasks follow one user's reading (`want` lists). With several users that no longer works. `get_content_status` therefore ranks by catalogue gaps: topics that a user has marked as priority or will reach next, then topics in list order without a tutorial, then topics with fewer than 5 questions. It returns totals only, never names or data of users.
+
+## 6. Live AI features: later
+
+Not part of phases 0 to 5. Build only the disabled buttons.
+
+| Button | Where it appears now, disabled | Later |
+|---|---|---|
+| Simplify | Design questions, after the model answer | Explains the answer in simple words |
+| Walk me through it | Questions after answering, and tutorials | Screens with diagrams, sequences and table models |
+| Ask a question | Questions after answering, tutorials, coding examples, system designs | Chat that knows the open item |
+| Explain more simply, More details | Steps of coding examples and system designs | Longer or simpler version of one step |
+| Write now | Topics without a tutorial, planned lessons | Writes the item at once; until then the morning tasks do it |
+
+**Still included:** the steps of coding examples and system designs, with their diagrams and table models. They are finished content written by the scheduled tasks and need no live call.
+
+**How the disabled buttons work**
+
+- One component, `SoonButton`, used everywhere. No placeholder routes and no dead code behind it.
+- Look: `outline` variant with a dashed border and muted text, the feature's icon, and a small "Soon" `Badge` inside the button. It must look different from a button that is disabled only for the moment, such as "Next" before an answer.
+- Behaviour: a native `disabled` button cannot be focused, so its hint would be lost on the keyboard. Use `aria-disabled="true"`, keep it focusable, and let a click or tap open a short `Popover`: "Simplify is coming later." Do not rely on a tooltip alone, since phones have no hover.
+- Readable in light and dark: text contrast at least 4.5:1. Do not simply lower the opacity.
+- At most one row of them per screen, below the active buttons, so that they never compete with "Next question".
+- One file, `config/features.ts`, lists the features and their state (`soon` or `live`).
+
+**When they are built**
+
+- Add a table `explanation` for stored results (source, variant, body, model), so that each Simplify and walkthrough is paid for once and shared, and a table `ai_usage` for daily limits per user.
+- Call the Claude API only on the server, stream the answer, and set a monthly spending limit in the Claude Console.
+- Import the walkthroughs that already exist; the export in `seed/walks` keeps them.
+- Add `save_walkthrough` to the MCP server, so the morning tasks can write them in advance.
+
+## 7. Styling with shadcn/ui and Tailwind CSS
+
+**Setup:** `create-next-app` with Tailwind, then `pnpm dlx shadcn@latest init` with CSS variables switched on. Add components one at a time with `pnpm dlx shadcn@latest add <name>`. They are copied to `components/ui` and belong to us.
+
+**Colours:** use the semantic tokens (`background`, `foreground`, `primary`, `muted`, `destructive`). Add one pair per section, define it in `:root` and `.dark`, and expose it in `@theme inline` as `--color-section` and `--color-section-foreground`.
+
+| Section | Light, text on it | Dark, text on it |
+|---|---|---|
+| Daily review | `#2346c8`, `#ffffff` | `#8ea7ff`, `#0d1530` |
+| Tutorials | `#0a6c7c`, `#ffffff` | `#4fc3d6`, `#06262c` |
+| Mixed practice | `#7434a6`, `#ffffff` | `#c79bf0`, `#25103a` |
+| Practical coding | `#ad4508`, `#ffffff` | `#ff9a5c`, `#361400` |
+| System design | `#a3215c`, `#ffffff` | `#ff8cb8`, `#3a0a20` |
+
+The layout of a section sets `data-section="review"` and so on, and that attribute sets `--section`. Components then use `bg-section` and `text-section` and never know which section they are in.
+
+**Which component for what**
+
+| Part of the app | shadcn/ui |
+|---|---|
+| Section cards on the home page | `Card`, `Badge`, `Button` |
+| Answer options | `RadioGroup`, styled as large tappable rows |
+| Rubric of open prompts | `Checkbox`, `Label` |
+| Topic picker with priorities | `Accordion`, `Checkbox`, `Toggle` |
+| Day, week, month, rewards | `Tabs` |
+| Level, mode, tracks | `Select`, `ToggleGroup`, `Switch` |
+| Setup and code blocks | `Collapsible`, own code block with copy button |
+| Settings on a phone | `Drawer` or `Sheet` |
+| Leaderboard, admin lists | `Table`, `Pagination` |
+| Forms | `Input` with field and error components |
+| Messages and loading | `Sonner`, `Skeleton`, `Alert` |
+
+**Own components:** progress rings, badges, medals, trophies, stars, architecture diagram, sequence, table model. Draw them as SVG with the same tokens.
+
+**Rules**
+
+- Tailwind classes and tokens only: no second component library, no fixed colours inside components.
+- Change the look through tokens or variants, not by overriding classes at every use.
+- Dark mode follows the system and can be switched by hand.
+- Animations stop when the system asks for reduced motion.
+- Touch targets at least 44 px high; every screen works at 390 px without sideways scrolling, except inside diagrams and code.
+
+## 8. Project structure
+
+```text
+src/
+  app/
+    (public)/            landing, sign in, privacy
+    (app)/               home, review, mix, tutorials, coding, design, rewards
+    admin/               imports, drafts, users
+    api/mcp/route.ts
+  domain/                scoring, review, picks, streak, rewards (pure functions)
+  content/               Zod schemas for each content type
+  services/              the only code that uses the database
+  db/                    Drizzle schema and migrations
+  components/
+    ui/                  shadcn/ui components
+    soon-button.tsx      disabled button for later features
+    ...                  quiz, tutorial, diagram, sequence, table model, progress
+  config/features.ts     state of each later feature
+  config/site.ts         name, tagline, domain
+compose.yaml             local Postgres
+scripts/import.ts        loads the export of the artifact
+seed/                    exported JSON files, not committed if the repository is public
+reference/               HTML of the artifact, to look up old behaviour
+tests/
+```
+
+Environment variables: `DATABASE_URL`, `DATABASE_URL_UNPOOLED` (migrations), `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `ADMIN_EMAIL`.
+
+### Databases per environment
+
+| Environment | Database |
+|---|---|
+| Your computer | Postgres in Docker |
+| Automated tests | PGlite inside the test process, no Docker needed |
+| Vercel previews | A Neon branch, separate from production |
+| Production | The main Neon database |
+
+Use the standard `pg` driver with Drizzle, not Neon's own serverless driver. The same code then runs everywhere, and only `DATABASE_URL` changes.
+
+### Local development
+
+`compose.yaml`:
+
+```yaml
+services:
+  db:
+    image: postgres:17   # use the same major version as the Neon project
+    ports: ["5432:5432"]
+    environment:
+      POSTGRES_USER: drillstack
+      POSTGRES_PASSWORD: drillstack
+      POSTGRES_DB: drillstack
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U drillstack"]
+      interval: 2s
+      retries: 20
+volumes:
+  db:
+```
+
+From version 18 on, the Postgres image expects the volume at `/var/lib/postgresql` instead. If port 5432 is taken, use `"5433:5432"` and change the port in `.env.local`.
+
+`.env.local` (never committed; `.env.example` lists the names):
+
+```text
+DATABASE_URL=postgres://drillstack:drillstack@localhost:5432/drillstack
+DATABASE_URL_UNPOOLED=postgres://drillstack:drillstack@localhost:5432/drillstack
+BETTER_AUTH_URL=http://localhost:3000
+BETTER_AUTH_SECRET=<openssl rand -base64 32>
+ADMIN_EMAIL=<your e-mail>
+```
+
+| Script | What it does |
+|---|---|
+| `pnpm db:up` | `docker compose up -d --wait`, then the migrations |
+| `pnpm db:seed` | Runs `scripts/import.ts` on the files in `seed/` |
+| `pnpm db:reset` | `docker compose down -v`, then `db:up` and `db:seed` |
+| `pnpm db:stop` | Stops the container and keeps the data |
+
+`db:reset` must refuse to run when `DATABASE_URL` does not point to `localhost`. Migrations for production run in the deployment, never from a laptop.
+
+## 9. Phases
+
+### Phase 0: preparation
+
+- [ ] Create the repository `drillstack`, Next.js app, linting, Vitest and Playwright.
+- [ ] Set up shadcn/ui and the tokens from section 7, with one test page that shows buttons, cards, `SoonButton` and all five section colours in light and dark.
+- [ ] Local database from section 8: `compose.yaml`, `.env.example` and the `db:` scripts.
+- [ ] Unpack `drillstack-export.zip` into the project: `seed/` holds the artifact's data (one JSON file per document, counts in `manifest.json`), `reference/` its HTML. Add `seed/cards` and `seed/progress` to `.gitignore`; they are personal.
+- [ ] Add a short `CLAUDE.md`: this plan, the commands, and the rule that only `services/` uses the database.
+
+**Done when:** on a fresh checkout `pnpm db:up` and `pnpm dev` start the app and show the test page, and tests run in CI.
+
+### Phase 1: database, login, import
+
+- [ ] Drizzle schema and first migration from section 3.
+- [ ] Better Auth with sign-in by e-mail link. Locally the link is printed in the terminal instead of being sent. Only `ADMIN_EMAIL` may register for now.
+- [ ] Zod schema per content type, checked against every exported document.
+- [ ] `scripts/import.ts`: safe to run repeatedly, reports counts and rejected items.
+- [ ] Leave `walks` out of the import, but keep the export.
+- [ ] Import your own progress: cards, read tutorials, finished lessons, days, points. Old answers were not stored one by one, so they never become ranked answers.
+
+**Done when:** all exported questions are in the database or listed with a reason, a second import changes nothing, and total points and streak match the artifact.
+
+### Phase 2: the app itself
+
+- [ ] Domain functions from section 4, tests first.
+- [ ] Daily review and mixed practice, with scoring on the server.
+- [ ] Tutorials with topic picker, priorities and extra parts.
+- [ ] Coding examples and system designs, including diagrams, sequences and table models.
+- [ ] Day, week and month progress; badges, medals, trophies; stars and phrases; section colours; dark mode.
+- [ ] `SoonButton` in all places listed in section 6.
+- [ ] Read aloud with the browser's own speech function. The Claude voice is not available outside Claude.
+- [ ] Phone first: check every screen at 390 px and 900 px.
+
+**Done when:** you can do a full day in the local app, also on your phone in the same Wi-Fi, a double click scores once, a tap on a "Soon" button only shows its hint, and the page source of an unanswered question does not contain the answer.
+
+### Phase 3: MCP server
+
+- [ ] One harmless tool behind OAuth first, called with the MCP Inspector and with Claude Code on your computer. This decides between `mcp-handler` and the official SDK.
+- [ ] All tools from section 5, with tests for valid, invalid and repeated input.
+- [ ] Draft the new prompts of the four content tasks in `docs/tasks/`. Keep the quality rules; replace only reading and saving, and drop anything about walkthroughs. Try each one by hand from Claude Code against the local server.
+
+**Done when:** each of the four prompts saves one real item into the local database, and a deliberately broken question is rejected with a useful message.
+
+### Phase 4: features for other users
+
+- [ ] Registration with e-mail verification, behind a setting that keeps it closed.
+- [ ] A short start: choose tracks and level, then the first tutorial.
+- [ ] Data export and account deletion.
+- [ ] Draft and release flow for new content, and a "Report a problem" link on every question.
+- [ ] Rate limits on login and API.
+- [ ] Tests that one user can never read or change another user's data.
+
+**Done when:** two test users work side by side locally, each sees only their own progress, and a deleted account leaves nothing behind.
+
+### Phase 5: leaderboard
+
+- [ ] Nickname and opt-in; off by default.
+- [ ] This week, this month and all time, with your own place always shown.
+- [ ] Weekly board as the default, so that new users have a chance.
+- [ ] Simple checks for cheating: answers under one second, unusual numbers per day.
+- [ ] A script that creates test users and answers, for local use only.
+
+**Done when:** the board is right for the test users, and repeating a question, flashcards and open prompts do not change it.
+
+### Phase 6: deployment to Vercel and production
+
+Work through the four steps in order.
+
+**6a. Go live for you alone**
+
+- [ ] Check domain, app stores and trademarks for the name, then buy the domain.
+- [ ] Vercel project and Neon database, both in Frankfurt, with a separate database branch for previews.
+- [ ] Production secrets in Vercel, different from the local ones. Migrations run as part of the deployment.
+- [ ] E-mail service for sign-in links, and Google sign-in with the production address.
+- [ ] Security headers, error tracking, and an alert when the site is down.
+- [ ] Import the content into production with an explicit `--target production` switch that asks for confirmation.
+
+**6b. Connect the scheduled tasks**
+
+- [ ] Add `https://<domain>/api/mcp` as a custom connector in Claude and sign in as admin.
+- [ ] Give the four content tasks their new prompts. Run old and new side by side for a few days.
+- [ ] Do a last export and import of content and your progress, stop the old tasks, and point the reminder to Drillstack.
+
+**6c. Prove that production is safe**
+
+- [ ] Restore the database once from a backup, and write down how.
+- [ ] Roll back one deployment.
+- [ ] Test all screens on a real phone, and check loading times.
+
+**6d. Open to other users**
+
+- [ ] Privacy page and terms. Users in the EU mean GDPR applies; have the texts checked.
+- [ ] Protection against bots at registration.
+- [ ] Switch new content to `draft` with release in the admin page.
+- [ ] Move from Vercel Hobby to Pro if there is anything commercial about it; Hobby is for personal, non-commercial use only.
+- [ ] Invite three people first, then open registration.
+
+**Done when:** three mornings in a row bring new content without help, a restore has worked, and three invited people have used it for a week with their reports fixed.
+
+### Until phase 6 is reached
+
+- Keep practising in the artifact. The existing scheduled tasks go on writing there, so no new content is lost.
+- Progress in the local app is test data. Export again and run `pnpm db:seed` whenever you want fresh content locally.
+- The artifact can be retired after 6b. Keep it for as long as you want its live AI buttons.
+
+### Later: live AI features
+
+See section 6. Start only after step 6b.
+
+## 10. Risks and how to handle them
+
+| Risk | Handling |
+|---|---|
+| OAuth between Claude and the MCP server is harder than expected | Test locally in phase 3. The connection from the Claude app itself is first tested in step 6b: Better Auth's current guide accepts only the newest MCP protocol version, so allow time there for a change or a hosted login service |
+| Deployment comes last, so cloud problems show up late | Use the same Postgres version, driver and migrations locally; run `next build` and `next start` in CI; keep no files on the server's disk |
+| The database cannot be reached from many function instances at once | Use Neon's pooled address for the app and the direct one for migrations |
+| Disabled buttons annoy users | One quiet row per screen, clear "Soon" label; hide them through `config/features.ts` if they disturb |
+| Generated questions contain errors | Validation, links to official docs, report link, `retire_content` |
+| Rules change by accident while porting | Tests that compare the new functions with the old ones on the same input |
+| Days and streaks break across time zones | Store local dates, test midnight and the change to summer time |
+| Phase 2 grows too large | Move screen by screen and use the app daily from the first one |
+
+## 11. Decisions still open
+
+Suggested defaults, so that work can start:
+
+1. **Sign-in:** e-mail link locally, plus Google in production.
+2. **Region:** Frankfurt for app and database.
+3. **Content for other users:** all content is shared; nobody gets private content.
+4. **Repository:** private.
+5. **Domain:** the name is **Drillstack**, the tagline "Learn it. Drill it. Own it." Check domain, app stores and trademarks (EUIPO, WIPO) at the start of phase 6, or earlier if you want to be sure of the name. Keep name and tagline in one place, `config/site.ts`.
+
+## 12. First instruction for Claude Code
+
+```text
+Read drillstack-build-plan.md completely. Do phase 0 and phase 1 only.
+Before you write code, check the current docs of Next.js, shadcn/ui, Tailwind CSS,
+Drizzle and Better Auth, and tell me where they differ from the plan.
+Everything runs locally: do not set up Vercel or Neon. Do not build any live AI
+feature; those buttons stay disabled (section 6). Work in small commits,
+write tests for the import, and stop when the "Done when" list of phase 1 is met.
+```
+
+## Sources checked on 23 December 2026
+
+- [Vercel: MCP server with Next.js](https://vercel.com/docs/mcp/build/nextjs)
+- [Vercel: Postgres](https://vercel.com/docs/postgres)
+- [Vercel: fair use and the Hobby plan](https://vercel.com/docs/limits/fair-use-guidelines)
+- [Claude: authentication for connectors](https://claude.com/docs/connectors/building/authentication)
+- [Better Auth: MCP plugin](https://better-auth.com/docs/plugins/mcp)
+- [shadcn/ui: Next.js](https://ui.shadcn.com/docs/installation/next) and [theming](https://ui.shadcn.com/docs/theming)
