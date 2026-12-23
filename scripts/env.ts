@@ -24,5 +24,7 @@ export function ensureEnvFile() {
 
 export function isLocalDatabase(url: string | undefined) {
   if (!url || !URL.canParse(url)) return false;
-  return ["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname);
+  const { hostname, searchParams } = new URL(url);
+  // The driver prefers ?host= to the address itself.
+  return !searchParams.has("host") && ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
 }

@@ -13,6 +13,7 @@ import {
   trackChoice,
   userSettings,
 } from "@/db/schema";
+import { trackOrder } from "@/services/import/artifact";
 import { importContent } from "@/services/import/content";
 import { importProgress, type ProgressExport } from "@/services/import/progress";
 import { getTotals } from "@/services/progress";
@@ -116,6 +117,30 @@ describe("an example profile", () => {
     await importProgress(db, userId, newer);
     expect((await getTotals(db, userId, "2026-12-21")).points).toBe(210);
     expect((await db.select().from(userSettings))[0].level).toBe("junior");
+  });
+
+  test("an empty track list means what it meant in the old app", async () => {
+    const tracksOf = async (area: "quiz" | "tutorial") =>
+      (await db.select().from(trackChoice).where(eq(trackChoice.area, area)).orderBy(trackChoice.position)).map(
+        (c) => c.track,
+      );
+    const profile = { xp: 0, days: {} };
+
+    await importProgress(db, userId, { cards: [], profile: { ...profile, tracks: ["react", "java"] } });
+    expect(await tracksOf("tutorial")).toEqual(["react", "java"]);
+
+    await db.delete(trackChoice);
+    await importProgress(db, userId, { cards: [], profile });
+    expect(await tracksOf("quiz")).toEqual(trackOrder);
+    expect(await tracksOf("tutorial")).toEqual(trackOrder);
+  });
+
+  test("a topic switched on again in the app stays on", async () => {
+    await importProgress(db, userId, example());
+    await db.delete(topicChoice).where(eq(topicChoice.topicId, "java-02"));
+    const { report } = await importProgress(db, userId, example());
+    expect((await db.select().from(topicChoice)).map((c) => c.topicId)).toEqual(["java-03"]);
+    expect(report.counts()["topic choice"]).toMatchObject({ created: 0, unchanged: 2 });
   });
 });
 

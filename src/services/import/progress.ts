@@ -15,7 +15,7 @@ import {
   userSettings,
 } from "@/db/schema";
 
-import { cardSchema, profileSchema } from "./artifact";
+import { cardSchema, profileSchema, trackOrder } from "./artifact";
 import type { Document } from "./content";
 import { idsOf } from "./ids";
 import { compare, ImportReport } from "./report";
@@ -142,9 +142,12 @@ export async function importProgress(db: Database, userId: string, files: Progre
       [...new Set(lessons.filter((l) => l.kind === kind).map((l) => l.track))]
         .sort()
         .filter((track) => !off[track]);
+    // As in the old app: no quiz tracks means all, no tutorial tracks means the same as the quiz.
+    const quizTracks = profile.tracks.length ? profile.tracks : trackOrder;
+    const tutorialTracks = profile.tut.tracks.length ? profile.tut.tracks : quizTracks;
     const areas = [
-      { area: "quiz" as const, tracks: profile.tracks },
-      { area: "tutorial" as const, tracks: profile.tut.tracks },
+      { area: "quiz" as const, tracks: quizTracks },
+      { area: "tutorial" as const, tracks: tutorialTracks },
       { area: "code" as const, tracks: lessonTracks("code", profile.code.off) },
       { area: "design" as const, tracks: lessonTracks("design", profile.arch.off) },
     ];
@@ -160,6 +163,7 @@ export async function importProgress(db: Database, userId: string, files: Progre
 
     // topics switched off or marked as priority
     const topics = await idsOf(tx, topic);
+    const hasChoices = (await tx.$count(topicChoice, eq(topicChoice.userId, userId))) > 0;
     const states = [
       ...Object.keys(profile.tut.off).map((topicId) => ({ topicId, state: "off" as const })),
       ...Object.keys(profile.tut.prio).map((topicId) => ({ topicId, state: "priority" as const })),
@@ -169,11 +173,13 @@ export async function importProgress(db: Database, userId: string, files: Progre
         report.add("topic choice", topicId, "rejected", "the topic does not exist");
         continue;
       }
-      const inserted = await tx
-        .insert(topicChoice)
-        .values({ userId, topicId, state })
-        .onConflictDoNothing()
-        .returning();
+      const inserted = hasChoices
+        ? []
+        : await tx
+            .insert(topicChoice)
+            .values({ userId, topicId, state })
+            .onConflictDoNothing()
+            .returning();
       report.add("topic choice", topicId, inserted.length ? "created" : "unchanged");
     }
   });

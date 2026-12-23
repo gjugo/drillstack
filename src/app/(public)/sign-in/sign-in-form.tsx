@@ -14,11 +14,14 @@ const linkErrors: Record<string, string> = {
   REGISTRATION_CLOSED: "Registration is closed for now.",
 };
 
-/** Only a rate limit goes away by waiting. */
+const unreachable = 0;
+const sendErrors: Record<number, string> = {
+  [unreachable]: "The server did not answer. Check the connection, then try again.",
+  400: "This is not a complete e-mail address.",
+  429: "Too many attempts. Wait a minute, then try again.",
+};
 const sendError = (status: number) =>
-  status === 429
-    ? "Too many attempts. Wait a minute, then try again."
-    : "The server could not send the link. Its log says why.";
+  sendErrors[status] ?? "The server could not send the link. Its log says why.";
 
 export function SignInForm() {
   const linkError = useSearchParams().get("error");
@@ -27,23 +30,30 @@ export function SignInForm() {
 
   async function submit(form: FormData) {
     setState("sending");
-    const { error } = await authClient.signIn.magicLink({
-      email: String(form.get("email")),
-      callbackURL: "/home",
-      errorCallbackURL: "/sign-in",
-    });
+    const { error } = await authClient.signIn
+      .magicLink({
+        email: String(form.get("email")),
+        callbackURL: "/home",
+        errorCallbackURL: "/sign-in",
+      })
+      .catch(() => ({ error: { status: unreachable } }));
     setFailure(error ? sendError(error.status) : undefined);
     setState(error ? "idle" : "sent");
   }
 
   if (state === "sent")
     return (
-      <Alert role="status">
-        <AlertDescription>
-          If this address has access, a sign-in link is on its way. It is valid
-          for 5 minutes. During local development it is printed in the terminal.
-        </AlertDescription>
-      </Alert>
+      <div className="flex flex-col gap-4">
+        <Alert role="status">
+          <AlertDescription>
+            If this address has access, a sign-in link is on its way. It is valid
+            for 5 minutes. During local development it is printed in the terminal.
+          </AlertDescription>
+        </Alert>
+        <Button variant="outline" onClick={() => setState("idle")}>
+          Send another link
+        </Button>
+      </div>
     );
 
   const message =

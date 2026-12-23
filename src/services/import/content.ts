@@ -29,6 +29,21 @@ export type ContentExport = {
 const startOfDay = (day: string) => new Date(`${day}T00:00:00Z`);
 const byId = <T extends { id: string }>(rows: T[]) => new Map(rows.map((row) => [row.id, row]));
 
+/** Stored items that are not on the list any more, in their old order. */
+const droppedFrom = <T extends { id: string; position: number }>(stored: T[], listed: { id: string }[]) => {
+  const ids = new Set(listed.map((row) => row.id));
+  return stored.filter((row) => !ids.has(row.id)).sort((a, b) => a.position - b.position);
+};
+
+/** Refuses an id that was already used. Call it last, so that a rejected item does not use up its id. */
+function onlyOnce() {
+  const seen = new Set<string>();
+  return (id: string) => {
+    if (seen.has(id)) throw new Error("this id occurs twice in the export");
+    seen.add(id);
+  };
+}
+
 /**
  * Loads the shared content. Safe to run repeatedly: the same export changes
  * nothing, and status and creation date of existing items are kept.
@@ -49,9 +64,14 @@ export async function importContent(db: Database, files: ContentExport) {
 async function importSyllabus(tx: Tx, files: Document[], report: ImportReport) {
   const tracks = byId(await tx.select().from(track));
   const topics = byId(await tx.select().from(topic));
+  const checkId = onlyOnce();
 
   for (const { name, data } of files) {
-    const syllabus = report.attempt("track", name, () => syllabusSchema.parse(data));
+    const syllabus = report.attempt("track", name, () => {
+      const parsed = syllabusSchema.parse(data);
+      checkId(parsed.track);
+      return parsed;
+    });
     if (!syllabus) continue;
 
     const id = syllabus.track;
@@ -63,7 +83,7 @@ async function importSyllabus(tx: Tx, files: Document[], report: ImportReport) {
     else if (change === "updated") await tx.update(track).set(row).where(eq(track.id, id));
     report.add("track", id, change);
 
-    const rows = syllabus.topics.map((t, position) => ({
+    const listed = syllabus.topics.map((t, position) => ({
       id: makeTopicId(id, t.n),
       trackId: id,
       position,
@@ -72,6 +92,9 @@ async function importSyllabus(tx: Tx, files: Document[], report: ImportReport) {
       level: t.level,
       quizTags: t.quiz,
     }));
+    // A topic that left the syllabus stays, behind the others: content may belong to it.
+    const dropped = droppedFrom([...topics.values()].filter((t) => t.trackId === id), listed);
+    const rows = [...listed, ...dropped.map((t, i) => ({ ...t, position: listed.length + i }))];
     // Positions are unique: free the old ones before topics trade places.
     const moved = rows.filter((r) => topics.has(r.id) && topics.get(r.id)!.position !== r.position);
     if (moved.length)
@@ -92,11 +115,13 @@ async function importSyllabus(tx: Tx, files: Document[], report: ImportReport) {
 async function importTutorials(tx: Tx, files: Document[], report: ImportReport) {
   const topics = await idsOf(tx, topic);
   const tutorials = byId(await tx.select().from(tutorial));
+  const checkId = onlyOnce();
 
   for (const { name, data } of files) {
     const parsed = report.attempt("tutorial", name, () => {
       const parsed = toTutorial(data);
       if (!topics.has(parsed.topicId)) throw new Error(`topic ${parsed.topicId} does not exist`);
+      checkId(parsed.id);
       return parsed;
     });
     if (!parsed) continue;
@@ -118,7 +143,7 @@ async function importQuestions(tx: Tx, files: Document[], report: ImportReport) 
   const existing = await tx.select().from(question);
   const questions = byId(existing);
   const idByHash = new Map(existing.map((q) => [q.promptHash, q.id]));
-  const seen = new Set<string>();
+  const checkId = onlyOnce();
 
   for (const { name, data } of files) {
     const pack = report.attempt("pack", name, () => packSchema.parse(data));
@@ -128,18 +153,17 @@ async function importQuestions(tx: Tx, files: Document[], report: ImportReport) 
       const label = idOf(raw) ?? `${name}, question ${index + 1}`;
       const row = report.attempt("question", label, () => {
         const row = toQuestion(raw);
-        if (seen.has(row.id)) throw new Error("this id occurs twice in the export");
         if (!tracks.has(row.trackId)) throw new Error(`track ${row.trackId} does not exist`);
         if (!topics.has(row.topicId)) throw new Error(`topic ${row.topicId} does not exist`);
         if (row.tutorialId && !tutorials.has(row.tutorialId))
           throw new Error(`tutorial ${row.tutorialId} does not exist`);
         const twin = idByHash.get(row.promptHash);
         if (twin && twin !== row.id) throw new Error(`same text as question ${twin}`);
+        checkId(row.id);
         return row;
       });
       if (!row) continue;
 
-      seen.add(row.id);
       const stored = questions.get(row.id);
       const change = compare(stored, row);
       if (change === "created")
@@ -160,16 +184,28 @@ async function importLessons(
   report: ImportReport,
 ) {
   const plan = files.find((file) => file.name === "plan");
-  if (!plan) return;
-  const items = report.attempt(kind, "plan", () => planSchema.parse(plan.data).items);
-  if (!items) return;
+  if (!plan) {
+    if (files.length) report.add(kind, "plan", "rejected", `missing, so ${files.length} written lesson(s) were left out`);
+    return;
+  }
+  const planned = report.attempt(kind, "plan", () => planSchema.parse(plan.data).items);
+  if (!planned) return;
+  const checkPlannedId = onlyOnce();
+  const items = planned.filter((item) =>
+    report.attempt(kind, item.id, () => {
+      checkPlannedId(item.id);
+      return true;
+    }),
+  );
 
   const written = new Map<string, ReturnType<typeof toLesson>>();
+  const checkId = onlyOnce();
   for (const { name, data } of files) {
     if (name === "plan") continue;
     const parsed = report.attempt(kind, name, () => {
       const parsed = toLesson(kind, data);
       if (!items.some((item) => item.id === parsed.id)) throw new Error("not in the plan");
+      checkId(parsed.id);
       return parsed;
     });
     if (parsed) written.set(parsed.id, parsed);
@@ -177,22 +213,29 @@ async function importLessons(
 
   const lessons = byId(await tx.select().from(lesson).where(eq(lesson.kind, kind)));
   const perTrack = new Map<string, number>();
-  const rows = items.map((item) => {
-    const position = perTrack.get(item.track) ?? 0;
-    perTrack.set(item.track, position + 1);
-    return {
-      id: item.id,
-      kind,
-      track: item.track,
-      category: item.kind ?? null,
-      position,
-      title: item.title,
-      focus: item.focus,
-      level: item.level,
-    };
-  });
+  const nextPosition = (track: string) => {
+    const position = perTrack.get(track) ?? 0;
+    perTrack.set(track, position + 1);
+    return position;
+  };
+  const listed = items.map((item) => ({
+    id: item.id,
+    kind,
+    track: item.track,
+    category: item.kind ?? null,
+    position: nextPosition(item.track),
+    title: item.title,
+    focus: item.focus,
+    level: item.level,
+  }));
+  // A lesson that left the plan stays, behind the others: it may be finished already.
+  const dropped = droppedFrom([...lessons.values()], listed);
+  const rows = [...listed, ...dropped.map((l) => ({ ...l, position: nextPosition(l.track) }))];
 
-  const moved = rows.filter((r) => lessons.has(r.id) && lessons.get(r.id)!.position !== r.position);
+  const moved = rows.filter((r) => {
+    const stored = lessons.get(r.id);
+    return stored && (stored.position !== r.position || stored.track !== r.track);
+  });
   if (moved.length)
     await tx
       .update(lesson)

@@ -175,6 +175,72 @@ describe("a small export", () => {
     expect(topics.map((t) => t.id)).toEqual(["java-03", "java-04", "java-01", "java-02"]);
   });
 
+  test("a topic that left the syllabus stays, behind the others", async () => {
+    const order = async () => (await db.select().from(topic).orderBy(topic.position)).map((t) => t.id);
+    await importContent(db, make([makeQuestion(1)], makeTopics(1, 2, 3)));
+    await importContent(db, make([makeQuestion(1)], makeTopics(1, 3)));
+    expect(await order()).toEqual(["java-01", "java-03", "java-02"]);
+
+    const before = await dump(db);
+    await importContent(db, make([makeQuestion(1)], makeTopics(1, 3)));
+    expect(await dump(db)).toEqual(before);
+
+    await importContent(db, make([makeQuestion(1)], makeTopics(4, 1)));
+    expect(await order()).toEqual(["java-04", "java-01", "java-03", "java-02"]);
+  });
+
+  test("lessons can leave the plan and change tracks", async () => {
+    const planOf = (...items: string[][]) => ({
+      ...make([makeQuestion(1)]),
+      arch: [
+        {
+          name: "plan",
+          data: {
+            kind: "plan",
+            items: items.map(([id, track]) => ({ id, track, title: id, focus: "", level: "basic" })),
+          },
+        },
+      ],
+    });
+    const places = async () =>
+      (await db.select().from(lesson).orderBy(lesson.track, lesson.position)).map((l) => `${l.track} ${l.id}`);
+
+    await importContent(db, planOf(["a", "aws"], ["b", "aws"], ["c", "gcp"]));
+    await importContent(db, planOf(["b", "aws"], ["c", "gcp"]));
+    expect(await places()).toEqual(["aws b", "aws a", "gcp c"]);
+    await importContent(db, planOf(["b", "gcp"], ["c", "aws"]));
+    expect(await places()).toEqual(["aws c", "aws a", "gcp b"]);
+  });
+
+  test("an id that occurs twice is rejected, the rest is saved", async () => {
+    const twice = exampleExport();
+    twice.syllabus.push({ ...twice.syllabus[0], name: "java copy" });
+    twice.tutorials.push({ ...twice.tutorials[0], name: "tutorial copy" });
+    twice.code.push({ ...twice.code[1], name: "lesson copy" });
+    const { items } = twice.arch[0].data as { items: { id: string }[] };
+    items.push(items[0]);
+
+    const report = await importContent(db, twice);
+    const reason = "this id occurs twice in the export";
+    expect(reasons(report)).toEqual({
+      "java copy": reason,
+      "tutorial copy": reason,
+      "lesson copy": reason,
+      [items[0].id]: reason,
+    });
+    expect(await db.$count(tutorial)).toBe(exampleExport().tutorials.length);
+    expect(await db.$count(lesson)).toBe(5);
+  });
+
+  test("lessons without a plan are reported", async () => {
+    const { code } = exampleExport();
+    const report = await importContent(db, {
+      ...make([makeQuestion(1)]),
+      code: code.filter((file) => file.name !== "plan"),
+    });
+    expect(reasons(report)).toEqual({ plan: "missing, so 1 written lesson(s) were left out" });
+  });
+
   test("a planned lesson goes live when its text arrives", async () => {
     const real = exampleExport();
     const plan = real.code.filter((file) => file.name === "plan");
