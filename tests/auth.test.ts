@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 
 import type { Database } from "@/db/client";
 import { user, verification } from "@/db/schema";
@@ -15,13 +15,16 @@ let sent: { email: string; url: string }[];
 beforeEach(async () => {
   db = await createTestDb();
   sent = [];
-  auth = createAuth(db, {
+  auth = makeAuth((link) => void sent.push(link));
+});
+
+const makeAuth = (sendLink: (link: { email: string; url: string }) => void | Promise<void>) =>
+  createAuth(db, {
     baseURL,
     secret: "a-secret-that-is-only-used-in-tests",
     adminEmail: "Admin@example.com",
-    sendLink: (link) => void sent.push(link),
+    sendLink,
   });
-});
 
 const requestLink = (email: string) =>
   auth.handler(
@@ -67,6 +70,20 @@ test("nobody else gets a link, and the answer does not say so", async () => {
   expect(await stranger.json()).toEqual(await admin.json());
   expect(sent.map((link) => link.email)).toEqual(["admin@example.com"]);
 });
+
+test("a failed or slow delivery does not reveal the admin either", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  auth = makeAuth(({ url }) => Promise.reject(new Error(`no mail for ${url}`)));
+  const [admin, stranger] = [await requestLink("admin@example.com"), await requestLink("eve@example.com")];
+  expect(admin.status).toBe(stranger.status);
+  expect(await admin.json()).toEqual(await stranger.json());
+  await vi.waitFor(() => expect(log).toHaveBeenCalledOnce());
+  expect(log.mock.calls.flat().map(String).join()).not.toContain("token=");
+  log.mockRestore();
+
+  auth = makeAuth(() => new Promise(() => {})); // never finishes
+  expect((await requestLink("admin@example.com")).status).toBe(200);
+}, 5_000);
 
 test("even a valid link cannot create another account", async () => {
   const context = await auth.$context;

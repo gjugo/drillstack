@@ -20,6 +20,14 @@ type AuthOptions = {
 export function createAuth(db: Database, options: AuthOptions) {
   const adminEmail = options.adminEmail.toLowerCase();
   const isAdmin = (email: string) => email.toLowerCase() === adminEmail;
+  const deliver = async (link: { email: string; url: string }) => {
+    try {
+      await options.sendLink(link);
+    } catch {
+      // The error itself may contain the link.
+      console.error("A sign-in link could not be sent.");
+    }
+  };
 
   return betterAuth({
     appName: site.name,
@@ -55,8 +63,10 @@ export function createAuth(db: Database, options: AuthOptions) {
       magicLink({
         storeToken: "hashed",
         sendMagicLink: async ({ email, url }) => {
-          // Same answer for every address, so nobody can probe for accounts.
-          if (isAdmin(email)) await options.sendLink({ email, url });
+          // Same answer, equally fast, for every address, so nobody can probe
+          // for accounts. That is why this neither waits nor fails.
+          // Phase 6: wrap it in after(), or a serverless function may stop early.
+          if (isAdmin(email)) void deliver({ email, url });
         },
       }),
       nextCookies(), // must stay last
@@ -65,17 +75,18 @@ export function createAuth(db: Database, options: AuthOptions) {
 }
 
 function printLink({ email, url }: { email: string; url: string }) {
-  // An e-mail service comes with phase 6. Links must never end up in real logs.
-  if (new URL(url).hostname !== "localhost")
-    throw new Error("Sign-in links can only be printed on localhost.");
   console.log(`\nSign-in link for ${email} (valid for 5 minutes):\n${url}\n`);
 }
 
 let auth: ReturnType<typeof createAuth> | undefined;
 
 export function getAuth() {
+  if (auth) return auth;
   const { BETTER_AUTH_URL, BETTER_AUTH_SECRET, ADMIN_EMAIL } = env();
-  return (auth ??= createAuth(getDb(), {
+  // An e-mail service comes with phase 6. Links must never end up in real logs.
+  if (new URL(BETTER_AUTH_URL).hostname !== "localhost")
+    throw new Error("Sign-in links are printed, so BETTER_AUTH_URL must be on localhost.");
+  return (auth = createAuth(getDb(), {
     baseURL: BETTER_AUTH_URL,
     secret: BETTER_AUTH_SECRET,
     adminEmail: ADMIN_EMAIL,
