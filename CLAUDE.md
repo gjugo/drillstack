@@ -36,3 +36,29 @@ Node 24 (`nvm use`), pnpm and Docker.
 - Tests use PGlite, a newer Postgres than the 17 in Docker. Avoid SQL that 17 does not have; CI migrates both.
 - shadcn/ui uses Base UI here: `render={<Button />}` instead of `asChild`.
 - Cache Components is on: read per-user data inside `<Suspense>`.
+
+## Adversarial review
+
+Every implementation — ends with these checks, in this order.
+
+| # | Check | When | Why here |
+|---|-------|------|----------|
+| 1 | `/simplify` | always | Rewrites code. Run it first, so the reviewers below see the final shape and nothing they approved is changed afterwards. |
+| 2 | `/code-review <level> --fix` | always | Hunts bugs, including any `/simplify` introduced, and fixes them. |
+| 3 | `/security-review` | when the change has attack surface | Reads the final diff; confirmed findings are fixed before the tests run. |
+| 4 | Unit → integration → E2E | unit always; integration on any api change; E2E as the repo scales it. | |
+
+Run the unit tests while you implement as usual; step 4 is the final gate, not the only run. A fix made
+because of step 4 does not restart the loop — re-run the tiers it affects.
+
+**`/code-review` level** — pick by blast radius, not line count:
+- `low` — copy, styling, config, a one-file fix with no logic change.
+- `medium` — an ordinary feature in one repo.
+- `high` — a new endpoint, migration, state transition, scheduler, routing/proxy change, or a change across repos.
+- `xhigh` — prices, fees, VAT, payouts, refunds, fiscalization, authentication, authorization, personal data.
+- `max` — only when the user asks for it.
+
+**`/security-review` depth** (it has no level flag; depth is what you add around it):
+- **Skip** — tests, docs, logging, pure styling or copy. Say so in the summary.
+- **Run** — any new or changed endpoint, DTO field, query, input or upload handling, rendered HTML,
+  proxy/env/CORS/header config, or dependency.
