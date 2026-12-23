@@ -1,7 +1,7 @@
 services:
   db:
     image: postgres:17 # use the same major version as the Neon project
-    ports: ["5432:5432"]
+    ports: ["127.0.0.1:5432:5432"] # this computer only: the password is not a secret
     environment:
       POSTGRES_USER: drillstack
       POSTGRES_PASSWORD: drillstack
