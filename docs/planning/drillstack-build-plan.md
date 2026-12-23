@@ -622,7 +622,7 @@ Suggested defaults, so that work can start:
 ## 12. First instruction for Claude Code
 
 ```text
-Read drillstack-build-plan.md completely. Do phase 0 and phase 1 only.
+Read docs/planning/drillstack-build-plan.md completely. Do phase 0 and phase 1 only.
 Before you write code, check the current docs of Next.js, shadcn/ui, Tailwind CSS,
 Drizzle and Better Auth, and tell me where they differ from the plan.
 Everything runs locally: do not set up Vercel or Neon. Do not build any live AI

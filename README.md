@@ -1,0 +1,63 @@
+# Drillstack
+
+**Learn it. Drill it. Own it.**
+
+A web app for practising technical interviews: quiz questions, tutorials, coding examples and system designs across ten tracks such as Java, Spring, React, security and system design. Your answers earn points, and daily reviews build a streak.
+
+**Status:** early. The database, content import, sign-in and design system work; the home page shows your totals. The quiz and the reading pages come next. Everything runs on your own computer for now. The full plan is in [docs/planning/drillstack-build-plan.md](docs/planning/drillstack-build-plan.md).
+
+## Tech stack
+
+- **App:** Next.js 16 (App Router), React 19, TypeScript
+- **UI:** Tailwind CSS 4, shadcn/ui on Base UI
+- **Data:** Postgres 17 in Docker, Drizzle ORM, Zod
+- **Sign-in:** Better Auth with magic links
+- **Tests:** Vitest with PGlite, Playwright
+
+## Run it locally
+
+You need Node 24, pnpm and Docker (running).
+
+```bash
+nvm use
+pnpm install
+pnpm db:up      # starts Postgres, runs the migrations, creates .env.local
+```
+
+Set `ADMIN_EMAIL` in `.env.local` to your e-mail address. It is the only address that can sign in. Then:
+
+```bash
+pnpm db:seed    # optional: imports the content, see below
+pnpm dev        # http://localhost:3000
+```
+
+To sign in, enter that address on the sign-in page and open the link printed in the `pnpm dev` terminal. No e-mail is sent.
+
+**Content:** the questions and tutorials are not in this repository. If you have `drillstack-export.zip`, unpack it into the project folder before `pnpm db:seed`. Without it the app still runs, but the database is empty.
+
+`pnpm db:stop` stops the database. `pnpm db:reset` deletes it and builds it again from `seed/`.
+
+## Tests
+
+```bash
+pnpm lint
+pnpm typecheck
+pnpm test       # unit and database tests, no Docker needed
+pnpm test:e2e   # browser tests against a production build; run pnpm db:up first
+```
+
+Before the first browser test run, install the browser with `pnpm exec playwright install chromium`. Tests that need the private content are skipped when it is missing.
+
+## Project structure
+
+| Folder | Contents |
+|---|---|
+| `src/app`, `src/components` | Pages and UI |
+| `src/services` | Application logic; the only code that uses the database |
+| `src/domain` | Pure rules, such as streaks |
+| `src/content` | Zod schemas for questions, tutorials and lessons |
+| `src/db` | Database schema and migrations |
+| `scripts` | Database and import commands |
+| `tests` | Database and browser tests; unit tests sit next to the code |
+
+Working rules for contributors and coding agents are in [CLAUDE.md](CLAUDE.md).
