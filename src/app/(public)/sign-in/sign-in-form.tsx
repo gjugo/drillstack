@@ -1,0 +1,68 @@
+"use client";
+
+import { useSearchParams } from "next/navigation";
+import { useState } from "react";
+
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { authClient } from "@/lib/auth-client";
+
+const linkErrors: Record<string, string> = {
+  INVALID_TOKEN: "This link has expired or was already used. Ask for a new one.",
+  REGISTRATION_CLOSED: "Registration is closed for now.",
+};
+
+export function SignInForm() {
+  const linkError = useSearchParams().get("error");
+  const [state, setState] = useState<"idle" | "sending" | "sent" | "failed">("idle");
+
+  async function submit(form: FormData) {
+    setState("sending");
+    const { error } = await authClient.signIn.magicLink({
+      email: String(form.get("email")),
+      callbackURL: "/home",
+      errorCallbackURL: "/sign-in",
+    });
+    setState(error ? "failed" : "sent");
+  }
+
+  if (state === "sent")
+    return (
+      <Alert role="status">
+        <AlertDescription>
+          If this address has access, a sign-in link is on its way. It is valid
+          for 5 minutes. During local development it is printed in the terminal.
+        </AlertDescription>
+      </Alert>
+    );
+
+  const message =
+    state === "failed"
+      ? "The link could not be sent. Wait a minute, then try again."
+      : linkError && (linkErrors[linkError] ?? "Signing in did not work. Ask for a new link.");
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        void submit(new FormData(event.currentTarget));
+      }}
+      className="flex flex-col gap-4"
+    >
+      {message && (
+        <Alert variant="destructive">
+          <AlertDescription>{message}</AlertDescription>
+        </Alert>
+      )}
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="email">E-mail</Label>
+        <Input id="email" name="email" type="email" autoComplete="email" required />
+      </div>
+      <Button type="submit" disabled={state === "sending"}>
+        {state === "sending" ? "Sending…" : "Send sign-in link"}
+      </Button>
+    </form>
+  );
+}

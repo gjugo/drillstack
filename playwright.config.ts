@@ -20,7 +20,7 @@ export default defineConfig({
   webServer: {
     command: `pnpm start --port ${port}`,
     url: `${baseURL}/styleguide`,
-    env: { BETTER_AUTH_URL: baseURL },
+    env: { BETTER_AUTH_URL: baseURL, ADMIN_EMAIL: "e2e@example.com" },
     reuseExistingServer: false,
   },
 });
