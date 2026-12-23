@@ -2,7 +2,7 @@
 
 # Drillstack
 
-The plan is `drillstack-build-plan.md`. Work phase by phase and stop at each "Done when" list.
+The plan is `planning/drillstack-build-plan.md`. Work phase by phase and stop at each "Done when" list.
 
 ## Rules
 
