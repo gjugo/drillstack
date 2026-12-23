@@ -4,7 +4,7 @@
 
 A web app for practising technical interviews: quiz questions, tutorials, coding examples and system designs across ten tracks such as Java, Spring, React, security and system design. Your answers earn points, and daily reviews build a streak.
 
-**Status:** early. The database, content import, sign-in and design system work; the home page shows your totals. The quiz and the reading pages come next. Everything runs on your own computer for now. The full plan is in [planning/drillstack-build-plan.md](planning/drillstack-build-plan.md).
+**Status:** early. The database, content import, sign-in and design system work; the home page shows your totals. The quiz and the reading pages come next. Everything runs on your own computer for now. The full plan is in [docs/planning/drillstack-build-plan.md](docs/planning/drillstack-build-plan.md).
 
 ## Tech stack
 

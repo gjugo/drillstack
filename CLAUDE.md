@@ -2,7 +2,7 @@
 
 # Drillstack
 
-The plan is `planning/drillstack-build-plan.md`. Work phase by phase and stop at each "Done when" list.
+The plan is `docs/planning/drillstack-build-plan.md`. Work phase by phase and stop at each "Done when" list.
 
 ## Rules
 
@@ -62,3 +62,8 @@ because of step 4 does not restart the loop — re-run the tiers it affects.
 - **Skip** — tests, docs, logging, pure styling or copy. Say so in the summary.
 - **Run** — any new or changed endpoint, DTO field, query, input or upload handling, rendered HTML,
   proxy/env/CORS/header config, or dependency.
+
+## Documentation
+
+- `CHANGELOG.md` — one dated, 2–3 line entry per implementation.
+- `docs/adr/` — every architectural decision (template in `docs/adr/README.md`).
