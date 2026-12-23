@@ -1,0 +1,55 @@
+import { isDeepStrictEqual } from "node:util";
+
+import { ZodError } from "zod";
+
+import type { contentImport } from "@/db/schema";
+
+export type Result = (typeof contentImport.$inferSelect)["result"];
+export type ItemResult = { type: string; id: string; result: Result; detail: string };
+
+/** What happened to every item of one import. */
+export class ImportReport {
+  readonly items: ItemResult[] = [];
+
+  add(type: string, id: string, result: Result, detail = "") {
+    this.items.push({ type, id, result, detail });
+  }
+
+  /** Runs one item. An error rejects this item only. */
+  attempt<T>(type: string, id: string, convert: () => T): T | undefined {
+    try {
+      return convert();
+    } catch (error) {
+      this.add(type, id, "rejected", describe(error));
+    }
+  }
+
+  get rejected() {
+    return this.items.filter((item) => item.result === "rejected");
+  }
+
+  /** Counts per type: { question: { created: 369, ... } } */
+  counts() {
+    const counts: Record<string, Record<Result, number>> = {};
+    for (const { type, result } of this.items) {
+      counts[type] ??= { created: 0, updated: 0, unchanged: 0, rejected: 0 };
+      counts[type][result]++;
+    }
+    return counts;
+  }
+}
+
+function describe(error: unknown) {
+  if (error instanceof ZodError)
+    return error.issues
+      .map(({ path, message }) => (path.length ? `${path.join(".")}: ${message}` : message))
+      .join("; ");
+  if (error instanceof Error) return error.message;
+  throw error;
+}
+
+/** True when the stored row already has every value of the new one. */
+export const sameValues = (stored: object, next: object) =>
+  Object.entries(next).every(([key, value]) =>
+    isDeepStrictEqual((stored as Record<string, unknown>)[key], value),
+  );
