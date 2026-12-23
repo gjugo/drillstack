@@ -2,6 +2,7 @@
   "name": "drillstack",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -10,9 +11,13 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "next build && playwright test",
-    "db:up": "tsx scripts/db.ts up",
-    "db:reset": "tsx scripts/db.ts reset",
-    "db:stop": "tsx scripts/db.ts stop"
+    "db:up": "tsx scripts/db.ts up && pnpm db:migrate",
+    "db:reset": "tsx scripts/db.ts reset && pnpm db:migrate && pnpm db:seed",
+    "db:stop": "tsx scripts/db.ts stop",
+    "db:migrate": "tsx scripts/migrate.ts",
+    "db:generate": "drizzle-kit generate",
+    "db:seed": "tsx scripts/import.ts",
+    "auth:generate": "pnpm dlx auth@latest generate --config scripts/auth-config.ts --output src/db/schema/auth.ts --yes"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
