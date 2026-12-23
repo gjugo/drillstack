@@ -13,7 +13,8 @@ import {
   trackChoice,
   userSettings,
 } from "@/db/schema";
-import { trackOrder } from "@/services/import/artifact";
+import { streak } from "@/domain/streak";
+import { profileSchema, trackOrder } from "@/services/import/artifact";
 import { importContent } from "@/services/import/content";
 import { importProgress, type ProgressExport } from "@/services/import/progress";
 import { getTotals } from "@/services/progress";
@@ -152,11 +153,16 @@ test.skipIf(!real)("the real progress gives the points and streak of the artifac
   const { report, exportedPoints } = await importProgress(db, userId, real!);
   expect(report.rejected).toEqual([]);
   // The old app would show these values on the day of the export.
-  const totals = await getTotals(db, userId, "2026-12-23");
+  const today = "2026-12-23";
+  const finished = Object.entries(profileSchema.parse(real!.profile).days)
+    .filter(([, { done }]) => done)
+    .map(([day]) => day);
+  expect(finished).not.toEqual([]);
+  const totals = await getTotals(db, userId, today);
   expect(totals).toEqual({
     points: manifest.points,
     days: manifest.days_practised,
-    streak: { current: 4, best: 4 },
+    streak: streak(finished, today),
   });
   expect(exportedPoints).toBe(manifest.points);
   expect(await db.select().from(reviewCard)).toHaveLength(manifest.review_cards);
