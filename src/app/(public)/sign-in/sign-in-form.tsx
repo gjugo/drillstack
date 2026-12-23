@@ -14,9 +14,16 @@ const linkErrors: Record<string, string> = {
   REGISTRATION_CLOSED: "Registration is closed for now.",
 };
 
+/** Only a rate limit goes away by waiting. */
+const sendError = (status: number) =>
+  status === 429
+    ? "Too many attempts. Wait a minute, then try again."
+    : "The server could not send the link. Its log says why.";
+
 export function SignInForm() {
   const linkError = useSearchParams().get("error");
-  const [state, setState] = useState<"idle" | "sending" | "sent" | "failed">("idle");
+  const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
+  const [failure, setFailure] = useState<string>();
 
   async function submit(form: FormData) {
     setState("sending");
@@ -25,7 +32,8 @@ export function SignInForm() {
       callbackURL: "/home",
       errorCallbackURL: "/sign-in",
     });
-    setState(error ? "failed" : "sent");
+    setFailure(error ? sendError(error.status) : undefined);
+    setState(error ? "idle" : "sent");
   }
 
   if (state === "sent")
@@ -39,9 +47,8 @@ export function SignInForm() {
     );
 
   const message =
-    state === "failed"
-      ? "The link could not be sent. Wait a minute, then try again."
-      : linkError && (linkErrors[linkError] ?? "Signing in did not work. Ask for a new link.");
+    failure ??
+    (linkError && (linkErrors[linkError] ?? "Signing in did not work. Ask for a new link."));
 
   return (
     <form
