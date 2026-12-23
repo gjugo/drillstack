@@ -12,7 +12,8 @@ import {
   toTutorial,
   trackOrder,
 } from "./artifact";
-import { ImportReport, sameValues } from "./report";
+import { idsOf, type Tx } from "./ids";
+import { compare, ImportReport } from "./report";
 
 /** One exported JSON file; the name has no folder and no extension. */
 export type Document = { name: string; data: unknown };
@@ -24,8 +25,6 @@ export type ContentExport = {
   code: Document[];
   arch: Document[];
 };
-
-type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 const startOfDay = (day: string) => new Date(`${day}T00:00:00Z`);
 const byId = <T extends { id: string }>(rows: T[]) => new Map(rows.map((row) => [row.id, row]));
@@ -59,9 +58,10 @@ async function importSyllabus(tx: Tx, files: Document[], report: ImportReport) {
     const known = trackOrder.indexOf(id);
     const row = { id, title: syllabus.title, position: known < 0 ? trackOrder.length : known };
     const stored = tracks.get(id);
-    if (!stored) await tx.insert(track).values(row);
-    else if (!sameValues(stored, row)) await tx.update(track).set(row).where(eq(track.id, id));
-    report.add("track", id, result(stored, row));
+    const change = compare(stored, row);
+    if (change === "created") await tx.insert(track).values(row);
+    else if (change === "updated") await tx.update(track).set(row).where(eq(track.id, id));
+    report.add("track", id, change);
 
     const rows = syllabus.topics.map((t, position) => ({
       id: makeTopicId(id, t.n),
@@ -81,15 +81,16 @@ async function importSyllabus(tx: Tx, files: Document[], report: ImportReport) {
         .where(inArray(topic.id, moved.map((r) => r.id)));
     for (const row of rows) {
       const stored = topics.get(row.id);
-      if (!stored) await tx.insert(topic).values(row);
-      else if (!sameValues(stored, row)) await tx.update(topic).set(row).where(eq(topic.id, row.id));
-      report.add("topic", row.id, result(stored, row));
+      const change = compare(stored, row);
+      if (change === "created") await tx.insert(topic).values(row);
+      else if (change === "updated") await tx.update(topic).set(row).where(eq(topic.id, row.id));
+      report.add("topic", row.id, change);
     }
   }
 }
 
 async function importTutorials(tx: Tx, files: Document[], report: ImportReport) {
-  const topics = new Set((await tx.select({ id: topic.id }).from(topic)).map((t) => t.id));
+  const topics = await idsOf(tx, topic);
   const tutorials = byId(await tx.select().from(tutorial));
 
   for (const { name, data } of files) {
@@ -102,17 +103,18 @@ async function importTutorials(tx: Tx, files: Document[], report: ImportReport) 
 
     const { added, ...row } = parsed;
     const stored = tutorials.get(row.id);
-    if (!stored) await tx.insert(tutorial).values({ ...row, createdAt: startOfDay(added) });
-    else if (!sameValues(stored, row))
+    const change = compare(stored, row);
+    if (change === "created") await tx.insert(tutorial).values({ ...row, createdAt: startOfDay(added) });
+    else if (change === "updated")
       await tx.update(tutorial).set(row).where(eq(tutorial.id, row.id));
-    report.add("tutorial", row.id, result(stored, row));
+    report.add("tutorial", row.id, change);
   }
 }
 
 async function importQuestions(tx: Tx, files: Document[], report: ImportReport) {
-  const tracks = new Set((await tx.select({ id: track.id }).from(track)).map((t) => t.id));
-  const topics = new Set((await tx.select({ id: topic.id }).from(topic)).map((t) => t.id));
-  const tutorials = new Set((await tx.select({ id: tutorial.id }).from(tutorial)).map((t) => t.id));
+  const tracks = await idsOf(tx, track);
+  const topics = await idsOf(tx, topic);
+  const tutorials = await idsOf(tx, tutorial);
   const existing = await tx.select().from(question);
   const questions = byId(existing);
   const idByHash = new Map(existing.map((q) => [q.promptHash, q.id]));
@@ -139,13 +141,14 @@ async function importQuestions(tx: Tx, files: Document[], report: ImportReport) 
 
       seen.add(row.id);
       const stored = questions.get(row.id);
-      if (!stored)
+      const change = compare(stored, row);
+      if (change === "created")
         await tx.insert(question).values({ ...row, createdAt: startOfDay(pack.added) });
-      else if (!sameValues(stored, row))
+      else if (change === "updated")
         await tx.update(question).set(row).where(eq(question.id, row.id));
       if (stored) idByHash.delete(stored.promptHash);
       idByHash.set(row.promptHash, row.id);
-      report.add("question", row.id, result(stored, row));
+      report.add("question", row.id, change);
     }
   }
 }
@@ -205,15 +208,13 @@ async function importLessons(
     const live = goesLive
       ? { status: "live" as const, createdAt: startOfDay(text.added) }
       : undefined;
-    if (!stored) await tx.insert(lesson).values({ ...row, ...live });
-    else if (!sameValues(stored, row))
+    const change = compare(stored, row);
+    if (change === "created") await tx.insert(lesson).values({ ...row, ...live });
+    else if (change === "updated")
       await tx.update(lesson).set({ ...row, ...live }).where(eq(lesson.id, row.id));
-    report.add(kind, row.id, result(stored, row));
+    report.add(kind, row.id, change);
   }
 }
-
-const result = (stored: object | undefined, row: object) =>
-  !stored ? "created" : sameValues(stored, row) ? "unchanged" : "updated";
 
 function idOf(raw: unknown) {
   if (typeof raw === "object" && raw && "id" in raw && typeof raw.id === "string") return raw.id;

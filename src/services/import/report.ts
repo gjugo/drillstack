@@ -48,8 +48,11 @@ function describe(error: unknown) {
   throw error;
 }
 
-/** True when the stored row already has every value of the new one. */
-export const sameValues = (stored: object, next: object) =>
-  Object.entries(next).every(([key, value]) =>
+/** What has to happen so that the stored row has every value of the new one. */
+export function compare(stored: object | undefined, next: object) {
+  if (!stored) return "created";
+  const same = Object.entries(next).every(([key, value]) =>
     isDeepStrictEqual((stored as Record<string, unknown>)[key], value),
   );
+  return same ? "unchanged" : "updated";
+}

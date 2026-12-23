@@ -15,11 +15,15 @@ import type { LessonBody } from "@/content/lesson";
 import type { QuestionBody } from "@/content/question";
 import type { TutorialBody } from "@/content/tutorial";
 
+// Relative, because drizzle-kit loads this file without the @ alias.
+import { topicLevels } from "../../content/common";
+import { questionTypes } from "../../content/question";
+
 import { oneOf } from "./helpers";
 
 const contentStatus = ["draft", "live", "retired"] as const;
 const lessonStatus = ["planned", ...contentStatus] as const;
-const topicLevels = ["intro", "basic", "medium", "advanced"] as const;
+const lessonKinds = ["code", "design"] as const;
 const importResults = ["created", "updated", "unchanged", "rejected"] as const;
 
 const createdAt = () =>
@@ -84,7 +88,7 @@ export const question = pgTable(
       .references(() => track.id),
     tutorialId: text("tutorial_id").references(() => tutorial.id), // set when written from a tutorial
     tag: text("tag").notNull(), // short topic name shown on the card
-    type: text("type", { enum: ["choice", "open"] }).notNull().default("choice"),
+    type: text("type", { enum: questionTypes }).notNull().default("choice"),
     level: integer("level").notNull(),
     prompt: text("prompt").notNull(),
     promptHash: text("prompt_hash").notNull().unique(), // hash of the normalised text and code
@@ -93,7 +97,7 @@ export const question = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
-    oneOf("question_type_check", t.type, ["choice", "open"]),
+    oneOf("question_type_check", t.type, questionTypes),
     check("question_level_check", sql`${t.level} between 1 and 3`),
     oneOf("question_status_check", t.status, contentStatus),
     index("question_topic_idx").on(t.topicId).where(sql`status = 'live'`),
@@ -108,7 +112,7 @@ export const lesson = pgTable(
   "lesson",
   {
     id: text("id").primaryKey(), // 'spring-01', 'gcp-02'
-    kind: text("kind", { enum: ["code", "design"] }).notNull(),
+    kind: text("kind", { enum: lessonKinds }).notNull(),
     track: text("track").notNull(), // content track, or 'gcp' / 'aws'
     category: text("category"), // system designs only: ai, business, data, classic
     position: integer("position").notNull(),
@@ -122,7 +126,7 @@ export const lesson = pgTable(
   },
   (t) => [
     unique("lesson_kind_track_position").on(t.kind, t.track, t.position),
-    oneOf("lesson_kind_check", t.kind, ["code", "design"]),
+    oneOf("lesson_kind_check", t.kind, lessonKinds),
     oneOf("lesson_status_check", t.status, lessonStatus),
     check(
       "lesson_body_check",

@@ -24,8 +24,6 @@ export const syllabusSchema = z
       ctx.addIssue({ code: "custom", path: ["topics"], message: `number ${n} is used twice` });
   });
 
-export type Syllabus = z.infer<typeof syllabusSchema>;
-
 /** The number is part of the id, with at least two digits: 'java-01'. */
 export const makeTopicId = (track: string, n: number) =>
   `${track}-${String(n).padStart(2, "0")}`;

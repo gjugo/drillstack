@@ -15,12 +15,14 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
+import { defaultTimezone, levels, modes } from "../../config/settings";
+
 import { user } from "./auth";
 import { question, topic } from "./content";
 import { oneOf } from "./helpers";
 
-const levels = ["junior", "mid", "senior"] as const;
-const modes = ["quiz", "flash"] as const;
+const topicStates = ["off", "priority"] as const;
+const sessionKinds = ["daily", "mix"] as const;
 const areas = ["quiz", "tutorial", "code", "design"] as const;
 const contentKinds = ["tutorial", "code", "design"] as const;
 
@@ -40,7 +42,7 @@ export const userSettings = pgTable(
     userId: userId().primaryKey(),
     level: text("level", { enum: levels }).notNull().default("senior"),
     mode: text("mode", { enum: modes }).notNull().default("quiz"),
-    timezone: text("timezone").notNull().default("Europe/Zagreb"),
+    timezone: text("timezone").notNull().default(defaultTimezone),
     quiet: boolean("quiet").notNull().default(false),
     nickname: text("nickname").unique(),
     onLeaderboard: boolean("on_leaderboard").notNull().default(false),
@@ -76,11 +78,11 @@ export const topicChoice = pgTable(
     topicId: text("topic_id")
       .notNull()
       .references(() => topic.id),
-    state: text("state", { enum: ["off", "priority"] }).notNull(),
+    state: text("state", { enum: topicStates }).notNull(),
   },
   (t) => [
     primaryKey({ columns: [t.userId, t.topicId] }),
-    oneOf("topic_choice_state_check", t.state, ["off", "priority"]),
+    oneOf("topic_choice_state_check", t.state, topicStates),
   ],
 );
 
@@ -103,7 +105,7 @@ export const quizSession = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     userId: userId(),
-    kind: text("kind", { enum: ["daily", "mix"] }).notNull(),
+    kind: text("kind", { enum: sessionKinds }).notNull(),
     day: date("day").notNull(),
     mode: text("mode", { enum: modes }).notNull(),
     required: integer("required").notNull(), // questions needed to finish the day's set
@@ -111,7 +113,7 @@ export const quizSession = pgTable(
   },
   (t) => [
     unique("quiz_session_user_kind_day").on(t.userId, t.kind, t.day),
-    oneOf("quiz_session_kind_check", t.kind, ["daily", "mix"]),
+    oneOf("quiz_session_kind_check", t.kind, sessionKinds),
     oneOf("quiz_session_mode_check", t.mode, modes),
   ],
 );

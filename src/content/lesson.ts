@@ -175,6 +175,11 @@ export const designBodySchema = z
     });
   });
 
+/** A lesson as it is written later. The plan has its title, level and place. */
+const written = { id: text, minutes: z.int().positive() };
+export const codeLessonSchema = z.strictObject({ ...written, body: codeBodySchema });
+export const designLessonSchema = z.strictObject({ ...written, body: designBodySchema });
+
 export type CodeBody = z.infer<typeof codeBodySchema>;
 export type DesignBody = z.infer<typeof designBodySchema>;
 export type LessonBody = CodeBody | DesignBody;

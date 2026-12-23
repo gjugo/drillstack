@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { eq } from "drizzle-orm";
 
+import { defaultTimezone } from "@/config/settings";
 import type { Database } from "@/db/client";
 import { user, userSettings } from "@/db/schema";
 
@@ -24,5 +25,5 @@ export async function getTimezone(db: Database, userId: string) {
     .select({ timezone: userSettings.timezone })
     .from(userSettings)
     .where(eq(userSettings.userId, userId));
-  return settings?.timezone ?? "Europe/Zagreb";
+  return settings?.timezone ?? defaultTimezone;
 }

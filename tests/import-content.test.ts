@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 
-import { count, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, test } from "vitest";
 
 import type { Database } from "@/db/client";
@@ -34,16 +34,12 @@ describe.each(exports)("$name", ({ name, read }) => {
 
   test.skipIf(name !== "the real export")("the database has what the manifest promises", async () => {
     const manifest = JSON.parse(readFileSync("seed/manifest.json", "utf8"));
-    const [questions] = await db.select({ n: count() }).from(question);
-    const [open] = await db.select({ n: count() }).from(question).where(eq(question.type, "open"));
-    const [topics] = await db.select({ n: count() }).from(topic);
-    const [tutorials] = await db.select({ n: count() }).from(tutorial);
     const live = await db.select().from(lesson).where(eq(lesson.status, "live"));
     expect({
-      questions: questions.n,
-      open: open.n,
-      topics: topics.n,
-      tutorials: tutorials.n,
+      questions: await db.$count(question),
+      open: await db.$count(question, eq(question.type, "open")),
+      topics: await db.$count(topic),
+      tutorials: await db.$count(tutorial),
       code: live.filter((l) => l.kind === "code").length,
       design: live.filter((l) => l.kind === "design").length,
     }).toEqual({
@@ -137,10 +133,10 @@ describe("a small export", () => {
       ]),
     );
     expect(reasons(report)).toEqual({
-      "java-002": "wrong: wrong options must be different",
-      "java-003": "wrong: a wrong option equals the answer",
+      "java-002": "body.wrong: wrong options must be different",
+      "java-003": "body.wrong: a wrong option equals the answer",
       "java-004": "topic java-99 does not exist",
-      "java-005": "doc.url: must be an https link",
+      "java-005": "body.doc.url: must be an https link",
       "java-006": "same text as question java-001",
       "java-007": expect.stringContaining("extra"),
       "java-008": "tutorial java-02 does not exist",

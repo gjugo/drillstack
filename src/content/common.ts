@@ -10,7 +10,8 @@ export const notedLink = link.extend({ note: text });
 export const term = z.strictObject({ term: text, text });
 
 export const day = z.iso.date();
-export const topicLevel = z.enum(["intro", "basic", "medium", "advanced"]);
+export const topicLevels = ["intro", "basic", "medium", "advanced"] as const;
+export const topicLevel = z.enum(topicLevels);
 
 export const topicId = z.string().regex(/^[a-z]+-\d{2,}$/, "must look like java-17");
 export const tutorialId = z

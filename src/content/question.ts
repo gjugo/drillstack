@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import { z } from "zod";
 
-import { duplicates, link, text } from "./common";
+import { duplicates, link, text, topicId, tutorialId } from "./common";
 
 const shared = {
   answer: text, // the model answer of an open prompt
@@ -33,6 +33,23 @@ export const openBodySchema = z.strictObject({
 export type ChoiceBody = z.infer<typeof choiceBodySchema>;
 export type OpenBody = z.infer<typeof openBodySchema>;
 export type QuestionBody = ChoiceBody | OpenBody;
+
+export const questionTypes = ["choice", "open"] as const;
+
+const item = {
+  id: text,
+  topicId,
+  trackId: text,
+  tutorialId: tutorialId.nullable(),
+  tag: text,
+  level: z.int().min(1).max(3),
+  prompt: text,
+};
+
+export const questionSchema = z.discriminatedUnion("type", [
+  z.strictObject({ ...item, type: z.literal("choice"), body: choiceBodySchema }),
+  z.strictObject({ ...item, type: z.literal("open"), body: openBodySchema }),
+]);
 
 /** Finds repeats that differ only in case, spacing or closing punctuation. */
 export function promptHash(prompt: string, code = "") {

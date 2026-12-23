@@ -17,7 +17,8 @@ import {
 
 import { cardSchema, profileSchema } from "./artifact";
 import type { Document } from "./content";
-import { ImportReport, sameValues } from "./report";
+import { idsOf } from "./ids";
+import { compare, ImportReport } from "./report";
 
 export type ProgressExport = { cards: Document[]; profile: unknown };
 
@@ -34,7 +35,7 @@ export async function importProgress(db: Database, userId: string, files: Progre
 
   await db.transaction(async (tx) => {
     // review cards
-    const questions = new Set((await tx.select({ id: question.id }).from(question)).map((q) => q.id));
+    const questions = await idsOf(tx, question);
     const cards = new Map(
       (await tx.select().from(reviewCard).where(eq(reviewCard.userId, userId))).map((c) => [c.questionId, c]),
     );
@@ -91,9 +92,9 @@ export async function importProgress(db: Database, userId: string, files: Progre
     }
 
     // finished content
-    const lessons = await tx.select({ id: lesson.id, kind: lesson.kind }).from(lesson);
+    const lessons = await tx.select({ id: lesson.id, kind: lesson.kind, track: lesson.track }).from(lesson);
     const content = {
-      tutorial: new Set((await tx.select({ id: tutorial.id }).from(tutorial)).map((t) => t.id)),
+      tutorial: await idsOf(tx, tutorial),
       code: new Set(lessons.filter((l) => l.kind === "code").map((l) => l.id)),
       design: new Set(lessons.filter((l) => l.kind === "design").map((l) => l.id)),
     };
@@ -137,15 +138,15 @@ export async function importProgress(db: Database, userId: string, files: Progre
     report.add("settings", "level and mode", settings.length ? "created" : "unchanged");
 
     // chosen tracks
-    const lessonTracks = async (kind: "code" | "design", off: Record<string, unknown>) =>
-      (await tx.selectDistinct({ track: lesson.track }).from(lesson).where(eq(lesson.kind, kind)).orderBy(lesson.track))
-        .map((l) => l.track)
+    const lessonTracks = (kind: "code" | "design", off: Record<string, unknown>) =>
+      [...new Set(lessons.filter((l) => l.kind === kind).map((l) => l.track))]
+        .sort()
         .filter((track) => !off[track]);
     const areas = [
       { area: "quiz" as const, tracks: profile.tracks },
       { area: "tutorial" as const, tracks: profile.tut.tracks },
-      { area: "code" as const, tracks: await lessonTracks("code", profile.code.off) },
-      { area: "design" as const, tracks: await lessonTracks("design", profile.arch.off) },
+      { area: "code" as const, tracks: lessonTracks("code", profile.code.off) },
+      { area: "design" as const, tracks: lessonTracks("design", profile.arch.off) },
     ];
     for (const { area, tracks } of areas) {
       const chosen = await tx
@@ -158,7 +159,7 @@ export async function importProgress(db: Database, userId: string, files: Progre
     }
 
     // topics switched off or marked as priority
-    const topics = new Set((await tx.select({ id: topic.id }).from(topic)).map((t) => t.id));
+    const topics = await idsOf(tx, topic);
     const states = [
       ...Object.keys(profile.tut.off).map((topicId) => ({ topicId, state: "off" as const })),
       ...Object.keys(profile.tut.prio).map((topicId) => ({ topicId, state: "priority" as const })),
@@ -179,6 +180,3 @@ export async function importProgress(db: Database, userId: string, files: Progre
 
   return { report, exportedPoints: profile.xp };
 }
-
-const compare = (stored: object | undefined, row: object) =>
-  !stored ? "created" : sameValues(stored, row) ? "unchanged" : "updated";
