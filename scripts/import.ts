@@ -2,6 +2,7 @@
  * Loads the export of the artifact: pnpm db:seed [--content-only] [folder]
  * Safe to run repeatedly.
  */
+import { existsSync } from "node:fs";
 import { parseArgs } from "node:util";
 
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -21,6 +22,11 @@ const { values, positionals } = parseArgs({
   allowPositionals: true,
 });
 const dir = positionals[0] ?? "seed";
+
+if (!existsSync(dir)) {
+  console.log(`Nothing to import: there is no ${dir}/ folder. Unpack drillstack-export.zip first.`);
+  process.exit(0);
+}
 
 loadEnv();
 const url = process.env.DATABASE_URL;

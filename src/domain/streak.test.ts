@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 
 import { describe, expect, test } from "vitest";
@@ -23,9 +23,11 @@ describe("streak", () => {
   });
 });
 
-test("agrees with the old app", () => {
+// The old app is not in the repository, so this runs on the owner's computer only.
+const oldApp = "reference/interview-drill.html";
+test.skipIf(!existsSync(oldApp))("agrees with the old app", () => {
   // Runs the original rules (object L) from the reference HTML.
-  const html = readFileSync("reference/interview-drill.html", "utf8");
+  const html = readFileSync(oldApp, "utf8");
   const start = html.indexOf("const L={");
   const end = html.indexOf("if(typeof module", start);
   expect(start).toBeGreaterThan(0);

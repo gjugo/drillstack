@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, test } from "vitest";
 
@@ -18,12 +20,13 @@ import { ensureAdmin } from "@/services/users";
 
 import { readContent, readProgress } from "../scripts/read-export";
 import { createTestDb, dump } from "./db";
+import { exampleExport } from "./fixtures/export";
 
 let db: Database;
 let userId: string;
 beforeEach(async () => {
   db = await createTestDb();
-  await importContent(db, readContent("seed"));
+  await importContent(db, exampleExport());
   userId = (await ensureAdmin(db, "Admin@Example.com")).id;
 });
 
@@ -54,7 +57,7 @@ const example = (): ProgressExport => ({
       off: { "java-02": 1 },
       prio: { "java-03": 1 },
     },
-    code: { done: { "spring-01": "2026-12-21" }, off: { react: 1 } },
+    code: { done: { "java-01": "2026-12-21" }, off: { react: 1 } },
     arch: { done: { "gcp-01": "2026-12-21" }, off: {} },
   },
 });
@@ -75,7 +78,7 @@ describe("an example profile", () => {
       { userId, day: "2026-12-21", answered: 4, correct: 4, points: 60, reviewDone: false, mixDone: true },
     ]);
     expect(await db.select().from(contentDone).orderBy(contentDone.kind)).toEqual([
-      { userId, kind: "code", contentId: "spring-01", doneOn: "2026-12-21" },
+      { userId, kind: "code", contentId: "java-01", doneOn: "2026-12-21" },
       { userId, kind: "design", contentId: "gcp-01", doneOn: "2026-12-21" },
       { userId, kind: "tutorial", contentId: "java-01", doneOn: "2026-12-20" },
     ]);
@@ -119,13 +122,19 @@ describe("an example profile", () => {
 // Personal files are not in the repository, so this runs on the owner's computer only.
 const real = readProgress("seed");
 test.skipIf(!real)("the real progress gives the points and streak of the artifact", async () => {
+  const manifest = JSON.parse(readFileSync("seed/manifest.json", "utf8"));
+  await importContent(db, readContent("seed"));
   const { report, exportedPoints } = await importProgress(db, userId, real!);
   expect(report.rejected).toEqual([]);
   // The old app would show these values on the day of the export.
   const totals = await getTotals(db, userId, "2026-12-23");
-  expect(totals).toEqual({ points: 1182, days: 7, streak: { current: 4, best: 4 } });
-  expect(exportedPoints).toBe(1182);
-  expect(await db.select().from(reviewCard)).toHaveLength(91);
+  expect(totals).toEqual({
+    points: manifest.points,
+    days: manifest.days_practised,
+    streak: { current: 4, best: 4 },
+  });
+  expect(exportedPoints).toBe(manifest.points);
+  expect(await db.select().from(reviewCard)).toHaveLength(manifest.review_cards);
 
   const before = await dump(db);
   await importProgress(db, userId, real!);

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 import { count, eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, test } from "vitest";
@@ -9,10 +9,17 @@ import { importContent, type ContentExport } from "@/services/import/content";
 
 import { readContent } from "../scripts/read-export";
 import { createTestDb, dump } from "./db";
+import { exampleExport } from "./fixtures/export";
 
-describe("the real export", () => {
-  const files = readContent("seed");
-  const manifest = JSON.parse(readFileSync("seed/manifest.json", "utf8"));
+// The real export is not in the repository, so it is only tested where it exists.
+const hasSeed = existsSync("seed/manifest.json");
+const exports = [
+  { name: "the example export", read: exampleExport },
+  ...(hasSeed ? [{ name: "the real export", read: () => readContent("seed") }] : []),
+];
+
+describe.each(exports)("$name", ({ name, read }) => {
+  const files = read();
   let db: Database;
   let report: Awaited<ReturnType<typeof importContent>>;
 
@@ -25,7 +32,8 @@ describe("the real export", () => {
     expect(report.rejected).toEqual([]);
   });
 
-  test("the database has what the manifest promises", async () => {
+  test.skipIf(name !== "the real export")("the database has what the manifest promises", async () => {
+    const manifest = JSON.parse(readFileSync("seed/manifest.json", "utf8"));
     const [questions] = await db.select({ n: count() }).from(question);
     const [open] = await db.select({ n: count() }).from(question).where(eq(question.type, "open"));
     const [topics] = await db.select({ n: count() }).from(topic);
@@ -76,7 +84,7 @@ describe("the real export", () => {
 
   test("a second import changes nothing", async () => {
     const before = await dump(db);
-    const second = await importContent(db, readContent("seed"));
+    const second = await importContent(db, read());
     expect(new Set(second.items.map((item) => item.result))).toEqual(new Set(["unchanged"]));
     expect(await dump(db)).toEqual(before);
   });
@@ -172,17 +180,17 @@ describe("a small export", () => {
   });
 
   test("a planned lesson goes live when its text arrives", async () => {
-    const real = readContent("seed");
+    const real = exampleExport();
     const plan = real.code.filter((file) => file.name === "plan");
     await importContent(db, { ...make([makeQuestion(1)]), code: plan });
-    const spring = () => db.select().from(lesson).where(eq(lesson.id, "spring-01"));
-    expect((await spring())[0]).toMatchObject({ status: "planned", body: null });
+    const hello = () => db.select().from(lesson).where(eq(lesson.id, "java-01"));
+    expect((await hello())[0]).toMatchObject({ status: "planned", body: null });
 
     await importContent(db, { ...make([makeQuestion(1)]), code: real.code });
-    expect((await spring())[0]).toMatchObject({ status: "live", minutes: expect.any(Number) });
+    expect((await hello())[0]).toMatchObject({ status: "live", minutes: expect.any(Number) });
 
     // an older export without the text must not take it away
     await importContent(db, { ...make([makeQuestion(1)]), code: plan });
-    expect((await spring())[0].body).not.toBeNull();
+    expect((await hello())[0].body).not.toBeNull();
   });
 });

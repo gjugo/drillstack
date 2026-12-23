@@ -1,10 +1,9 @@
-import { readFileSync } from "node:fs";
-
 import { expect, test } from "vitest";
 
+import { systemDesign } from "../../tests/fixtures/export";
 import { diagramSchema, tableModelSchema } from "./lesson";
 
-const design = () => JSON.parse(readFileSync("seed/arch/aws-01.json", "utf8"));
+const design = () => structuredClone(systemDesign);
 const messages = (result: { error?: { issues: { message: string }[] } }) =>
   result.error?.issues.map((issue) => issue.message);
 
@@ -21,7 +20,7 @@ test("a diagram may only connect boxes that exist, one per cell", () => {
 });
 
 test("a table model may only link tables that exist", () => {
-  const model = design().steps.find((step: { model?: object }) => step.model).model;
+  const model = design().steps.find((step) => step.model)!.model!;
   expect(tableModelSchema.safeParse(model).success).toBe(true);
   model.links[0].from = "missing.id";
   expect(messages(tableModelSchema.safeParse(model))).toEqual(['table "missing" does not exist']);
