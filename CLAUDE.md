@@ -25,8 +25,9 @@ Node 24 (`nvm use`), pnpm and Docker.
 | `pnpm db:generate --name <name>` | Writes a migration after a change in `src/db/schema` |
 | `pnpm auth:generate` | Rewrites `src/db/schema/auth.ts` after a change in the Better Auth plugins |
 | `pnpm dev` | App on http://localhost:3000, test page at `/styleguide` |
+| `pnpm dev:phone` | The same for a phone in the same Wi-Fi; prints the sign-in link as a QR code |
 | `pnpm lint`, `pnpm typecheck`, `pnpm test` | Checks; unit and database tests need no Docker |
-| `pnpm test:e2e` | Builds, then runs Playwright on port 3100 |
+| `pnpm test:e2e` | Builds, then runs Playwright on port 3100 in the database `drillstack_e2e`, which it creates anew |
 | `pnpm db:reset`, `pnpm db:stop` | Rebuild the local database from `seed/`, or stop it |
 
 ## Good to know
@@ -35,6 +36,8 @@ Node 24 (`nvm use`), pnpm and Docker.
 - `src/db/migrations/0000_init.sql` has two parts written by hand (index `INCLUDE`, role check). Drizzle does not know them.
 - Tests use PGlite, a newer Postgres than the 17 in Docker. Avoid SQL that 17 does not have; CI migrates both.
 - shadcn/ui uses Base UI here: `render={<Button />}` instead of `asChild`.
+- Links that look like buttons are `LinkButton`; `buttonVariants()` alone does not merge classes.
+- A question never leaves the server together with its answer; `tests/e2e/day.spec.ts` checks it.
 - Cache Components is on: read per-user data inside `<Suspense>`.
 
 ## Adversarial review
