@@ -1,11 +1,10 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { Steps } from "@/components/lesson/steps";
 import { FinishButton } from "@/components/learning/finish-button";
-import { SectionPage } from "@/components/section-page";
+import { Page } from "@/components/page";
 import { SoonRow } from "@/components/soon-row";
-import { Links, Prose } from "@/components/text";
+import { Links, Prose, TextLink } from "@/components/text";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { LessonBody } from "@/content/lesson";
 import { cachedLesson } from "@/lib/cached";
@@ -14,7 +13,7 @@ import { getTracks } from "@/services/choices";
 import { getDoneOn, type LessonKind } from "@/services/learning";
 import { getSettings } from "@/services/users";
 
-import { lessonMeta } from "./lessons-screen";
+import { lessonMeta, lessonTexts } from "./lessons-screen";
 
 type Props<B extends LessonBody> = {
   kind: LessonKind;
@@ -32,9 +31,9 @@ export async function LessonFrame<B extends LessonBody>({ kind, params, lead, pa
   if (!lesson) notFound();
   const [tracks, doneOn, { quiet }] = await Promise.all([getTracks(kind), getDoneOn(user.id, kind, id), getSettings(user.id)]);
   const body = lesson.body as B;
-  const list = kind === "code" ? "/coding" : "/design";
+  const { href, all } = lessonTexts[kind];
   return (
-    <SectionPage section={kind}>
+    <Page section={kind}>
       <Card>
         <CardHeader>
           <CardDescription>{lessonMeta({ ...lesson, trackTitle: tracks.find((t) => t.id === lesson.track)?.title ?? lesson.track })}</CardDescription>
@@ -60,9 +59,9 @@ export async function LessonFrame<B extends LessonBody>({ kind, params, lead, pa
           </CardContent>
         </Card>
       )}
-      <Link href={list} className="inline-flex min-h-11 items-center self-start text-section underline underline-offset-4">
-        {kind === "code" ? "All examples" : "All designs"}
-      </Link>
-    </SectionPage>
+      <TextLink href={href} className="self-start">
+        {all}
+      </TextLink>
+    </Page>
   );
 }

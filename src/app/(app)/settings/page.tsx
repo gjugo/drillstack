@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { Page, PageTitle } from "@/components/page";
 import { QuizOptions } from "@/components/quiz/options-panel";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,8 +17,8 @@ export default async function SettingsPage() {
   const { level, mode, timezone, quiet } = await getSettings(user.id);
   const timezones = [...new Set([timezone, ...Intl.supportedValuesOf("timeZone")])].sort();
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 sm:p-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
+    <Page>
+      <PageTitle>Settings</PageTitle>
       <Panel title="Questions" about="For the next review or practice; a set in progress keeps its settings.">
         <QuizOptions level={level} mode={mode} />
       </Panel>
@@ -31,7 +32,7 @@ export default async function SettingsPage() {
       <Panel title="Account" about={`Signed in as ${user.email}`}>
         <SignOutButton />
       </Panel>
-    </main>
+    </Page>
   );
 }
 

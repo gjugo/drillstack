@@ -7,7 +7,7 @@ import { getDb, type Database } from "@/db/client";
 import { user, userSettings } from "@/db/schema";
 import { localDay } from "@/domain/day";
 
-type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
+import type { Tx } from "./import/ids";
 
 export type Settings = { level: Level; mode: Mode; timezone: string; quiet: boolean };
 

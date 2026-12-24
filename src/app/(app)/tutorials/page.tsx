@@ -4,12 +4,13 @@ import Link from "next/link";
 import { ContentCard } from "@/components/learning/content-card";
 import { LevelSwitch, TopicControls } from "@/components/learning/topic-controls";
 import { TrackChips } from "@/components/learning/track-chips";
-import { SectionPage } from "@/components/section-page";
+import { Page } from "@/components/page";
 import { SoonRow } from "@/components/soon-row";
+import { TextLink } from "@/components/text";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { topicLevelNames } from "@/config/labels";
-import { topicLevels } from "@/content/common";
+import { maxTutorialParts, topicLevels } from "@/content/common";
 import { requireUser } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { getTutorials, type TopicItem } from "@/services/learning";
@@ -25,7 +26,7 @@ export default async function TutorialsPage({ searchParams }: PageProps<"/tutori
   const shown = tracks.find((t) => t.id === wanted) ?? tracks.find((t) => t.isChosen) ?? tracks[0];
 
   return (
-    <SectionPage section="tutorial">
+    <Page section="tutorial">
       <Card>
         <CardHeader>
           <CardTitle>
@@ -63,7 +64,7 @@ export default async function TutorialsPage({ searchParams }: PageProps<"/tutori
               <h2 className="text-xl">Topics and priorities</h2>
             </CardTitle>
             <CardDescription className="text-base">
-              Uncheck topics you don’t want as tutorials. A star makes a topic a priority: it comes first, gets up to three extra
+              Uncheck topics you don’t want as tutorials. A star makes a topic a priority: it comes first, gets up to {maxTutorialParts - 1} extra
               parts, and its questions are preferred.
             </CardDescription>
           </CardHeader>
@@ -92,7 +93,7 @@ export default async function TutorialsPage({ searchParams }: PageProps<"/tutori
           </CardContent>
         </Card>
       )}
-    </SectionPage>
+    </Page>
   );
 }
 
@@ -125,14 +126,13 @@ function Topics({ topics }: { topics: TopicItem[] }) {
 
 function Topic({ topic: { title, focus, parts } }: { topic: TopicItem }) {
   const [first, ...extra] = parts;
-  const link = "inline-flex min-h-11 items-center underline underline-offset-4 hover:text-section";
   return (
     <>
       <span className="flex flex-wrap items-center gap-x-3">
         {first ? (
-          <Link href={`/tutorials/${first.id}`} className={cn(link, "text-base font-medium")}>
+          <TextLink quiet href={`/tutorials/${first.id}`} className="text-base font-medium">
             {title}
-          </Link>
+          </TextLink>
         ) : (
           <span className="inline-flex min-h-11 items-center text-base">{title}</span>
         )}
@@ -140,10 +140,10 @@ function Topic({ topic: { title, focus, parts } }: { topic: TopicItem }) {
       </span>
       {focus && <span className="block text-muted-foreground">{focus}</span>}
       {extra.map((p) => (
-        <Link key={p.id} href={`/tutorials/${p.id}`} className={cn(link, "mr-4")}>
+        <TextLink quiet key={p.id} href={`/tutorials/${p.id}`} className="mr-4">
           Part {p.part}: {p.title}
           {p.doneOn && " (read)"}
-        </Link>
+        </TextLink>
       ))}
     </>
   );

@@ -1,9 +1,8 @@
-import Link from "next/link";
-
 import { ContentCard } from "@/components/learning/content-card";
 import { TrackChips } from "@/components/learning/track-chips";
-import { SectionPage } from "@/components/section-page";
+import { Page } from "@/components/page";
 import { SoonRow } from "@/components/soon-row";
+import { TextLink } from "@/components/text";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { categoryNames, topicLevelNames } from "@/config/labels";
@@ -12,7 +11,7 @@ import { getLessons, type LessonKind } from "@/services/learning";
 
 type Lesson = Awaited<ReturnType<typeof getLessons>>["tracks"][number]["lessons"][number];
 
-const texts = {
+export const lessonTexts = {
   code: {
     href: "/coding",
     today: "Today’s example",
@@ -37,10 +36,10 @@ export const lessonMeta = (l: Pick<Lesson, "category" | "level" | "minutes"> & {
 export async function LessonsScreen({ kind }: { kind: LessonKind }) {
   const user = await requireUser();
   const { doneToday, next, tracks } = await getLessons(user.id, kind);
-  const { href, today, about, empty, all, areas } = texts[kind];
+  const { href, today, about, empty, all, areas } = lessonTexts[kind];
   const card = (l: Lesson) => <ContentCard key={l.id} href={`${href}/${l.id}`} title={l.title} meta={lessonMeta(l)} status={l.doneOn ? "Done" : "New"} />;
   return (
-    <SectionPage section={kind}>
+    <Page section={kind}>
       <Card>
         <CardHeader>
           <CardTitle>
@@ -81,9 +80,9 @@ export async function LessonsScreen({ kind }: { kind: LessonKind }) {
                   <li key={l.id} className="py-2">
                     <span className="flex flex-wrap items-center gap-x-3">
                       {l.isWritten ? (
-                        <Link href={`${href}/${l.id}`} className="inline-flex min-h-11 items-center text-base font-medium underline underline-offset-4 hover:text-section">
+                        <TextLink quiet href={`${href}/${l.id}`} className="text-base font-medium">
                           {l.title}
-                        </Link>
+                        </TextLink>
                       ) : (
                         <span className="text-base">{l.title}</span>
                       )}
@@ -103,6 +102,6 @@ export async function LessonsScreen({ kind }: { kind: LessonKind }) {
           </div>
         </CardContent>
       </Card>
-    </SectionPage>
+    </Page>
   );
 }

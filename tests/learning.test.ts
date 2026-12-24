@@ -2,24 +2,18 @@ import { eq } from "drizzle-orm";
 import { beforeEach, expect, test } from "vitest";
 
 import type { Database } from "@/db/client";
-import { contentDone, dailyProgress, lesson, user } from "@/db/schema";
-import { localDay } from "@/domain/day";
+import { contentDone, dailyProgress, lesson } from "@/db/schema";
 import { chooseTrack, getChosenTracks, setTopicState } from "@/services/choices";
-import { importContent } from "@/services/import/content";
 import { finishContent, getLesson, getLessons, getTutorial, getTutorials } from "@/services/learning";
 import { getProgress } from "@/services/progress";
 import { getSettings, saveSettings } from "@/services/users";
 
-import { createTestDb } from "./db";
-import { fullExport } from "./fixtures/export";
+import { createFilledDb, today } from "./db";
 
 let db: Database;
-const today = localDay("Europe/Zagreb");
 
 beforeEach(async () => {
-  db = await createTestDb();
-  await importContent(db, fullExport());
-  await db.insert(user).values(["ann", "bob"].map((id) => ({ id, name: id, email: `${id}@example.com` })));
+  db = await createFilledDb();
 });
 
 test("tutorials: next, read today, and extra parts only for a priority topic", async () => {

@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 
 import type { Mode } from "@/config/settings";
 import type { QuestionBody } from "@/content/question";
@@ -14,7 +14,7 @@ import {
   track,
   tutorial,
 } from "@/db/schema";
-import { addDays, type Day } from "@/domain/day";
+import { addDays, localDay, type Day } from "@/domain/day";
 import {
   nextCard,
   nextOpenCard,
@@ -43,6 +43,7 @@ const extraSize = 5;
 export type OpenQuestion = {
   id: string;
   type: Question["type"];
+  trackId: string;
   trackTitle: string;
   tag: string;
   level: QuestionLevel;
@@ -179,6 +180,16 @@ async function pickMore(db: Database, userId: string, session: Session, settings
   return mixSet(pool, await chosenQuizTracks(db, userId), session.day, settings, new Set([...own, ...daily]), extraSize);
 }
 
+/** The ids of a new set for today. */
+async function pickSet(db: Database, userId: string, kind: QuizKind, pool: Pool, today: Day, settings: Settings) {
+  if (kind === "daily") return reviewSet(pool, today, settings);
+  const daily = await questionIds(db, await getSession(db, userId, "daily", today));
+  const tracks = await chosenQuizTracks(db, userId);
+  const ids = mixSet(pool, tracks, today, settings, daily, setSize);
+  const open = pickOpen({ questions: pool.questions.filter((q) => tracks.includes(q.trackId)), cards: pool.cards });
+  return ids.length && open && !daily.has(open) ? [...ids, open] : ids;
+}
+
 async function addItems(db: Database, sessionId: string, from: number, ids: string[]) {
   const rows = await db.select({ id: question.id, body: question.body }).from(question).where(inArray(question.id, ids));
   const bodies = new Map(rows.map((r) => [r.id, r.body]));
@@ -193,18 +204,9 @@ const shuffledOptions = (body: QuestionBody) => ("wrong" in body ? shuffle([body
 export const startQuiz = (userId: string, kind: QuizKind, db: Database = getDb()) =>
   asUser(db, userId, async (tx) => {
     const settings = await getSettings(userId, tx);
-    const today = await getToday(userId, tx);
+    const today = localDay(settings.timezone);
     if (await getSession(tx, userId, kind, today)) return;
-    const pool = await getPool(tx, userId);
-    let ids: string[];
-    if (kind === "daily") ids = reviewSet(pool, today, settings);
-    else {
-      const daily = await questionIds(tx, await getSession(tx, userId, "daily", today));
-      const tracks = await chosenQuizTracks(tx, userId);
-      ids = mixSet(pool, tracks, today, settings, daily, setSize);
-      const open = pickOpen({ questions: pool.questions.filter((q) => tracks.includes(q.trackId)), cards: pool.cards });
-      if (ids.length && open && !daily.has(open)) ids.push(open);
-    }
+    const ids = await pickSet(tx, userId, kind, await getPool(tx, userId), today, settings);
     if (!ids.length) throw new UserError("There are no questions for your choice right now.");
     const [session] = await tx
       .insert(quizSession)
@@ -217,7 +219,7 @@ export const startQuiz = (userId: string, kind: QuizKind, db: Database = getDb()
 export const extendQuiz = (userId: string, kind: QuizKind, db: Database = getDb()) =>
   asUser(db, userId, async (tx) => {
     const settings = await getSettings(userId, tx);
-    const session = await getSession(tx, userId, kind, await getToday(userId, tx));
+    const session = await getSession(tx, userId, kind, localDay(settings.timezone));
     if (!session) throw new UserError("This set belongs to another day. Start a new one.");
     const items = await getItems(tx, session.id);
     if (items.some((i) => i.isCorrect === null)) return; // a second click
@@ -273,14 +275,11 @@ async function getOptions(db: Database, sessionId: string, item: { position: num
 /** Where the user stands today: before, during or after the set. */
 export async function getQuiz(userId: string, kind: QuizKind, db: Database = getDb()) {
   const settings = await getSettings(userId, db);
-  const today = await getToday(userId, db);
+  const today = localDay(settings.timezone);
   const session = await getSession(db, userId, kind, today);
   if (!session) {
     const pool = await getPool(db, userId);
-    const ids =
-      kind === "daily"
-        ? reviewSet(pool, today, settings)
-        : mixSet(pool, await chosenQuizTracks(db, userId), today, settings, new Set(), setSize);
+    const ids = await pickSet(db, userId, kind, pool, today, settings);
     return { status: "ready" as const, settings, available: ids.length, hasRead: pool.covered.length > 0 };
   }
 
@@ -296,6 +295,7 @@ export async function getQuiz(userId: string, kind: QuizKind, db: Database = get
     const open: OpenQuestion = {
       id: q.id,
       type: q.type,
+      trackId: q.trackId,
       trackTitle: row.trackTitle,
       tag: q.tag,
       level: q.level as QuestionLevel,
@@ -315,18 +315,14 @@ export async function getQuiz(userId: string, kind: QuizKind, db: Database = get
     };
   }
 
-  const { streak } = await getTotals(db, userId, today);
-  const [day] = await db
-    .select({ points: dailyProgress.points })
-    .from(dailyProgress)
-    .where(and(eq(dailyProgress.userId, userId), eq(dailyProgress.day, today)));
+  const { streak, pointsToday } = await getTotals(db, userId, today);
   return {
     status: "finished" as const,
     settings,
     right: items.filter((i) => i.isCorrect).length,
     total: items.length,
     missed: items.filter((i) => !i.isCorrect && i.type === "choice").length,
-    pointsToday: day?.points ?? 0,
+    pointsToday,
     streak: streak.current,
     more: (await pickMore(db, userId, session, settings)).length,
   };
@@ -392,17 +388,16 @@ function judge(
 
 /**
  * Only a real first attempt counts for the leaderboard: multiple choice in quiz
- * mode, never answered before (imported cards included) and never looked at.
+ * mode, never answered before (every answer leaves a card) and never looked at.
  */
 async function isFirstAttempt(db: Database, userId: string, q: Question, mode: Mode, card: Card | undefined) {
   if (q.type !== "choice" || mode !== "quiz" || card) return false;
-  const answered = await db.$count(answer, and(eq(answer.userId, userId), eq(answer.questionId, q.id)));
   const [{ revealed }] = await db
     .select({ revealed: sql<number>`count(${sessionItem.revealedAt})::int` })
     .from(sessionItem)
     .innerJoin(quizSession, eq(quizSession.id, sessionItem.sessionId))
     .where(and(eq(quizSession.userId, userId), eq(sessionItem.questionId, q.id)));
-  return !answered && !revealed;
+  return !revealed;
 }
 
 /**
@@ -443,40 +438,39 @@ export const submitAnswer = (
       .values({ userId, questionId, ...next })
       .onConflictDoUpdate({ target: [reviewCard.userId, reviewCard.questionId], set: next });
 
-    const before = await getDone(tx, userId);
     const bonus = await finishSet(tx, session);
-    const change = { answered: 1, correct: isCorrect ? 1 : 0, points: points + bonus.points };
+    const before = bonus && (await getDone(tx, userId));
+    const change = { answered: 1, correct: isCorrect ? 1 : 0, points: points + (bonus?.points ?? 0) };
     await tx
       .insert(dailyProgress)
-      .values({ userId, day: session.day, ...change, ...bonus.done })
+      .values({ userId, day: session.day, ...change, ...bonus?.done })
       .onConflictDoUpdate({
         target: [dailyProgress.userId, dailyProgress.day],
         set: {
           answered: sql`${dailyProgress.answered} + ${change.answered}`,
           correct: sql`${dailyProgress.correct} + ${change.correct}`,
           points: sql`${dailyProgress.points} + ${change.points}`,
-          ...bonus.done,
+          ...bonus?.done,
         },
       });
 
     return {
       isCorrect,
       points,
-      bonus: bonus.points,
+      bonus: bonus?.points ?? 0,
       isComeback: isCorrect && Boolean(card && card.wrongCount > 0 && card.box <= 1),
       returnsOn: next.dueOn,
       solution,
       isLast: await isLastOpen(),
-      celebration: celebrate(before, await getDone(tx, userId), session.day),
+      celebration: before && celebrate(before, await getDone(tx, userId), session.day),
     };
   });
 
 /** Closes the set after its last required question. Returns what that means for the day. */
 async function finishSet(tx: Database, session: Session) {
-  const nothing = { points: 0, done: {} };
-  if (session.completedAt) return nothing;
+  if (session.completedAt) return null;
   const answered = await tx.$count(answer, eq(answer.sessionId, session.id));
-  if (answered < session.required) return nothing;
+  if (answered < session.required) return null;
   await tx.update(quizSession).set({ completedAt: new Date() }).where(eq(quizSession.id, session.id));
 
   const mixDone = session.kind === "mix" ? { mixDone: true } : {};
@@ -492,11 +486,15 @@ async function finishSet(tx: Database, session: Session) {
 
 /** How far today's sets are, from 0 to 1, for the rings on the home page. */
 export async function getQuizShares(userId: string, db: Database = getDb()) {
-  const today = await getToday(userId, db);
-  const share = async (kind: QuizKind) => {
-    const session = await getSession(db, userId, kind, today);
-    if (!session) return 0;
-    return Math.min(1, (await db.$count(answer, eq(answer.sessionId, session.id))) / session.required);
+  const sets = await db
+    .select({ kind: quizSession.kind, required: quizSession.required, answered: count(answer.id) })
+    .from(quizSession)
+    .leftJoin(answer, eq(answer.sessionId, quizSession.id))
+    .where(and(eq(quizSession.userId, userId), eq(quizSession.day, await getToday(userId, db))))
+    .groupBy(quizSession.id);
+  const share = (kind: QuizKind) => {
+    const set = sets.find((s) => s.kind === kind);
+    return set ? Math.min(1, set.answered / set.required) : 0;
   };
-  return { review: await share("daily"), mix: await share("mix") };
+  return { review: share("daily"), mix: share("mix") };
 }

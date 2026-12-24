@@ -39,7 +39,7 @@ type Pick = {
 
 const targetLevel: Record<Level, QuestionLevel> = { junior: 1, mid: 2, senior: 3 };
 const distanceTo = (level: Level) => (q: Candidate) => Math.abs(q.level - targetLevel[level]);
-const compare = (a: string | null = "", b: string | null = "") =>
+const compare = (a?: string | null, b?: string | null) =>
   (a ?? "") < (b ?? "") ? -1 : (a ?? "") > (b ?? "") ? 1 : 0;
 
 /** Days until a right answer returns, per box. A wrong one returns the next day. */

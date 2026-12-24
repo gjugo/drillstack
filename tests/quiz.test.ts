@@ -2,24 +2,19 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import type { Database } from "@/db/client";
-import { answer, dailyProgress, question, quizSession, reviewCard, sessionItem, user } from "@/db/schema";
-import { addDays, localDay } from "@/domain/day";
-import { importContent } from "@/services/import/content";
+import { answer, dailyProgress, question, quizSession, reviewCard, sessionItem } from "@/db/schema";
+import { addDays } from "@/domain/day";
 import { finishContent } from "@/services/learning";
 import { extendQuiz, getQuiz, revealSolution, startQuiz, submitAnswer, type QuizKind } from "@/services/quiz";
 import { saveSettings } from "@/services/users";
 
-import { createTestDb } from "./db";
-import { fullExport } from "./fixtures/export";
+import { createFilledDb, today } from "./db";
 
 let db: Database;
 const [ann, bob] = ["ann", "bob"];
-const today = localDay("Europe/Zagreb");
 
 beforeEach(async () => {
-  db = await createTestDb();
-  await importContent(db, fullExport());
-  await db.insert(user).values([ann, bob].map((id) => ({ id, name: id, email: `${id}@example.com` })));
+  db = await createFilledDb();
 });
 
 async function current(kind: QuizKind = "daily", userId = ann) {
@@ -92,7 +87,7 @@ describe("before the answer", () => {
   test("nothing gives it away", async () => {
     await startReview();
     const { question: q } = await firstChoice();
-    expect(Object.keys(q).sort()).toEqual(["code", "id", "level", "options", "prompt", "solution", "tag", "trackTitle", "type"]);
+    expect(Object.keys(q).sort()).toEqual(["code", "id", "level", "options", "prompt", "solution", "tag", "trackId", "trackTitle", "type"]);
     expect(q.solution).toBeNull();
     expect(q.options).toHaveLength(4);
     expect(JSON.stringify(q)).not.toContain("Secret");

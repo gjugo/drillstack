@@ -13,10 +13,13 @@ export const day = z.iso.date();
 export const topicLevels = ["intro", "basic", "medium", "advanced"] as const;
 export const topicLevel = z.enum(topicLevels);
 
+/** The normal tutorial, and extra parts for priority topics. The database checks it too. */
+export const maxTutorialParts = 4;
+
 export const topicId = z.string().regex(/^[a-z]+-\d{2,}$/, "must look like java-17");
 export const tutorialId = z
   .string()
-  .regex(/^[a-z]+-\d{2,}(-p[2-4])?$/, "must look like java-17 or java-17-p2");
+  .regex(new RegExp(`^[a-z]+-\\d{2,}(-p[2-${maxTutorialParts}])?$`), "must look like java-17 or java-17-p2");
 
 /** Reports every value that occurs more than once. */
 export function duplicates(values: string[]) {

@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { cn } from "@/lib/utils";
 
 /** Plain text from the content; line breaks are kept. */
@@ -22,13 +24,20 @@ export function Terms({ items }: { items: { term: string; text: string }[] }) {
   );
 }
 
+const link = "inline-flex min-h-11 items-center break-words underline underline-offset-4";
+
+/** A link to another screen. The quiet one takes the colour of the section on hover only. */
+export const TextLink = ({ quiet, className, ...props }: React.ComponentProps<typeof Link> & { quiet?: boolean }) => (
+  <Link className={cn(link, quiet ? "hover:text-section" : "text-section", className)} {...props} />
+);
+
 export function ExternalLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
     <a
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex min-h-11 items-center break-words text-section underline underline-offset-4"
+      className={cn(link, "text-section")}
     >
       {children}
     </a>

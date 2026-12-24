@@ -2,7 +2,7 @@ import { Ring } from "@/components/progress/ring";
 import { Card, CardContent } from "@/components/ui/card";
 import { sections } from "@/config/sections";
 import { addMonths, daysOfMonth, formatDay, monthOf, weekday } from "@/domain/day";
-import { sectionsDone } from "@/domain/rewards";
+import { isFullDay, sectionsDone } from "@/domain/rewards";
 import { cn } from "@/lib/utils";
 
 import { Goal, PeriodNav, Summary, type PeriodProps } from "./summary";
@@ -26,20 +26,20 @@ export function MonthView({ back, ...progress }: PeriodProps) {
           ))}
           {days.map((day) => {
             const count = sectionsDone(done, day);
-            const isFull = count === sections.length;
+            const isFull = isFullDay(done, day);
             return (
               <Ring key={day} share={isFull ? 0 : count / sections.length} className={cn("mx-auto size-10", day > today && "opacity-40", isFull && "rounded-full bg-gold text-black")}>
                 <span aria-hidden className={cn("text-sm tabular-nums", day === today && "font-bold underline")}>
                   {Number(day.slice(8))}
                 </span>
                 <span className="sr-only">
-                  {formatDay(day, { day: "numeric", month: "long" })}: {day > today ? "still to come" : `${count} of 5 done`}
+                  {formatDay(day, { day: "numeric", month: "long" })}: {day > today ? "still to come" : `${count} of ${sections.length} done`}
                 </span>
               </Ring>
             );
           })}
         </div>
-        <p className="text-sm text-muted-foreground">Each ring fills with the sections finished that day; a gold day has all five.</p>
+        <p className="text-sm text-muted-foreground">Each ring fills with the sections finished that day; a gold day has all of them.</p>
         <Goal prize="trophy" period={days} done={done} today={today} />
         <Summary word="month" period={days} before={daysOfMonth(addMonths(month, -1))} {...progress} />
       </CardContent>

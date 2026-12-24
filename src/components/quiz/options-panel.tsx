@@ -1,22 +1,15 @@
 "use client";
 
-import { useOptimistic } from "react";
-
 import { saveSettingsAction } from "@/app/(app)/actions";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { levelNames, modeNames } from "@/config/labels";
 import { levels, modes, type Level, type Mode } from "@/config/settings";
-import { useAction } from "@/lib/use-action";
+import { choicePoints, questionLevels } from "@/domain/scoring";
+import { useOptimisticAction } from "@/lib/use-action";
 
 /** Difficulty and mode of the next set. */
 export function QuizOptions(props: { level: Level; mode: Mode }) {
-  const { run } = useAction({ allowMore: true });
-  const [{ level, mode }, change] = useOptimistic(props, (now, next: Partial<typeof props>) => ({ ...now, ...next }));
-  const save = (next: Partial<typeof props>) =>
-    run(() => {
-      change(next);
-      return saveSettingsAction(next);
-    });
+  const [{ level, mode }, save] = useOptimisticAction(props, saveSettingsAction, (now, next: Partial<typeof props>) => ({ ...now, ...next }));
   return (
     <div className="flex flex-col gap-3">
       <ToggleGroup aria-label="Difficulty" variant="section" value={[level]} onValueChange={([next]) => next && save({ level: next as Level })}>
@@ -26,7 +19,10 @@ export function QuizOptions(props: { level: Level; mode: Mode }) {
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
-      <p className="text-sm text-muted-foreground">{levelNames[level].hint}</p>
+      <p className="text-sm text-muted-foreground">
+        {levelNames[level].hint} A right answer pays{" "}
+        {questionLevels.map((l) => choicePoints(l, true, mode)).join(", ")} points: easy, medium, hard.
+      </p>
       <ToggleGroup aria-label="Mode" variant="section" value={[mode]} onValueChange={([next]) => next && save({ mode: next as Mode })}>
         {modes.map((id) => (
           <ToggleGroupItem key={id} value={id}>

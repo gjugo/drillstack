@@ -1,29 +1,28 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import Link from "next/link";
 
+import { LinkButton } from "@/components/link-button";
 import { MedalArt, TrophyArt } from "@/components/progress/art";
-import { buttonVariants } from "@/components/ui/button";
+import { Bar } from "@/components/progress/bar";
+import { Figures } from "@/components/progress/figures";
 import type { Day } from "@/domain/day";
 import { isFullDay, sectionsDone, standing, type DoneMap } from "@/domain/rewards";
+import { plural } from "@/lib/plural";
 import type { getAccuracy, getProgress } from "@/services/progress";
 
 export type PeriodProps = Pick<Awaited<ReturnType<typeof getProgress>>, "today" | "days" | "done"> & { back: number };
 
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
-
 export function PeriodNav({ view, back, title }: { view: "week" | "month"; back: number; title: string }) {
   const link = (to: number) => `/progress?view=${view}&back=${to}`;
-  const button = buttonVariants({ variant: "ghost", size: "icon" });
   return (
     <div className="flex items-center justify-between">
-      <Link href={link(back + 1)} scroll={false} className={button} aria-label={`Previous ${view}`}>
+      <LinkButton href={link(back + 1)} variant="ghost" size="icon" scroll={false} aria-label={`Previous ${view}`}>
         <ChevronLeft aria-hidden />
-      </Link>
+      </LinkButton>
       <h2 className="text-lg font-semibold">{title}</h2>
       {back > 0 ? (
-        <Link href={link(back - 1)} scroll={false} className={button} aria-label={`Next ${view}`}>
+        <LinkButton href={link(back - 1)} variant="ghost" size="icon" scroll={false} aria-label={`Next ${view}`}>
           <ChevronRight aria-hidden />
-        </Link>
+        </LinkButton>
       ) : (
         <span className="size-11" />
       )}
@@ -56,9 +55,7 @@ export function Goal({ prize, period, done, today }: { prize: "medal" | "trophy"
           {isOpen ? `${plural(daysForNext - fullDays, "more full day")} (${fullDays} of ${daysForNext}).` : `${plural(fullDays, "full day")}.`}
         </p>
         {isOpen && (
-          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
-            <div className="h-full bg-gold" style={{ width: `${(fullDays / daysForNext) * 100}%` }} />
-          </div>
+          <Bar share={fullDays / daysForNext} fill="bg-gold" className="mt-1" />
         )}
       </div>
     </div>
@@ -85,14 +82,7 @@ export function Summary({ word, period, before, days, done, today }: { word: str
   const when = isRunning ? `at this point the ${word} before` : `the ${word} before`;
   return (
     <div className="flex flex-col gap-3 border-t pt-4">
-      <dl className="grid grid-cols-3 gap-3 sm:grid-cols-5">
-        {figures.map(({ label, value }) => (
-          <div key={label} className="flex flex-col-reverse">
-            <dt className="text-sm text-muted-foreground">{label}</dt>
-            <dd className="text-xl font-semibold tabular-nums">{value}</dd>
-          </div>
-        ))}
-      </dl>
+      <Figures items={figures} size="md" className="sm:grid-cols-5" />
       <p className="text-sm text-muted-foreground">
         {difference === 0
           ? `As many sections as ${when}.`
@@ -118,9 +108,7 @@ export function Accuracy({ tracks }: { tracks: Awaited<ReturnType<typeof getAccu
               <span className="text-muted-foreground tabular-nums">
                 {share} % of {answered}
               </span>
-              <span className="col-span-2 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
-                <span className="block h-full bg-primary" style={{ width: `${share}%` }} />
-              </span>
+              <Bar share={right / answered} fill="bg-primary" className="col-span-2" />
             </li>
           );
         })}

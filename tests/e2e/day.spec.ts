@@ -74,7 +74,7 @@ test("a full day: all five sections, then the badge", async ({ signedInPage: pag
   await expect(dialog).toBeHidden();
 
   await page.goto("/home");
-  await expect(page.getByText("All five done. A perfect day!")).toBeVisible();
+  await expect(page.getByText("Everything done. A perfect day!")).toBeVisible();
   await expect(page.getByText("1-day streak")).toBeVisible();
   await page.goto("/progress?view=rewards");
   await expect(page.getByRole("heading", { name: "Badges: 1 of 7 collected" })).toBeVisible();

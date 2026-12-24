@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { Page, PageTitle } from "@/components/page";
 import { BadgeArt, badgeName, StarArt } from "@/components/progress/art";
 import { Ring } from "@/components/progress/ring";
 import { sectionIcons } from "@/components/section-icon";
@@ -9,14 +10,13 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { sections, type SectionId } from "@/config/sections";
 import { weekday } from "@/domain/day";
 import { sectionsDone } from "@/domain/rewards";
+import { plural } from "@/lib/plural";
 import { requireUser } from "@/lib/session";
 import { getLessons, getTutorials } from "@/services/learning";
 import { getProgress } from "@/services/progress";
 import { getQuizShares } from "@/services/quiz";
 
 export const metadata: Metadata = { title: "Home" };
-
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 export default async function HomePage() {
   const user = await requireUser();
@@ -47,9 +47,9 @@ export default async function HomePage() {
   };
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 sm:p-6">
+    <Page>
       <header className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Today</h1>
+        <PageTitle>Today</PageTitle>
         <p className="text-muted-foreground tabular-nums">
           {points} points · {streak.current}-day streak (best {streak.best})
         </p>
@@ -78,7 +78,7 @@ export default async function HomePage() {
               <span className="block text-base font-medium">
                 {left ? `Today’s prize: the ${badgeName(weekday(today))} badge` : `${badgeName(weekday(today))} badge earned!`}
               </span>
-              <span className="text-muted-foreground">{left ? `${count} of 5 done, ${plural(left, "section")} to go.` : "All five done. A perfect day!"}</span>
+              <span className="text-muted-foreground">{left ? `${count} of ${sections.length} done, ${plural(left, "section")} to go.` : "Everything done. A perfect day!"}</span>
             </p>
           </div>
         </CardContent>
@@ -106,6 +106,6 @@ export default async function HomePage() {
           );
         })}
       </div>
-    </main>
+    </Page>
   );
 }

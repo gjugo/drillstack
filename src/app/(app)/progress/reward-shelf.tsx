@@ -1,10 +1,12 @@
 import { BadgeArt, MedalArt, TrophyArt } from "@/components/progress/art";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatDay } from "@/domain/day";
-import { badges, rewards, type DoneMap } from "@/domain/rewards";
+import { badges, needed, rewards, type DoneMap } from "@/domain/rewards";
+import { plural } from "@/lib/plural";
 
 const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-const days = (count: number) => `${count} full day${count === 1 ? "" : "s"}`;
+const days = (count: number) => plural(count, "full day");
+const { medal, trophy } = needed;
 
 export function RewardShelf({ done }: { done: DoneMap }) {
   const { trophies, medals, badges: won } = rewards(done);
@@ -17,7 +19,7 @@ export function RewardShelf({ done }: { done: DoneMap }) {
               <Item key={period} art={<TrophyArt tier={tier} />} title={formatDay(`${period}-01`, { month: "long", year: "numeric" })} text={`${tier}, ${days(fullDays)}`} />
             ))
           ) : (
-            <Item art={<TrophyArt isLocked />} title="Your first" text="10 full days in a month" />
+            <Item art={<TrophyArt isLocked />} title="Your first" text={`${days(trophy.bronze)} in a month`} />
           )}
         </Shelf>
         <Shelf title="Medals">
@@ -26,7 +28,7 @@ export function RewardShelf({ done }: { done: DoneMap }) {
               <Item key={period} art={<MedalArt tier={tier} />} title={`Week of ${formatDay(period, { day: "numeric", month: "short" })}`} text={`${tier}, ${days(fullDays)}`} />
             ))
           ) : (
-            <Item art={<MedalArt isLocked />} title="Your first" text="3 full days in a week" />
+            <Item art={<MedalArt isLocked />} title="Your first" text={`${days(medal.bronze)} in a week`} />
           )}
         </Shelf>
         <Shelf title={`Badges: ${won.filter(Boolean).length} of 7 collected`}>
@@ -35,8 +37,8 @@ export function RewardShelf({ done }: { done: DoneMap }) {
           ))}
         </Shelf>
         <p className="text-sm text-muted-foreground">
-          A full day has all five sections. Medals: bronze for 3 full days in a week, silver for 5, gold for 7. Trophies: bronze for
-          10 full days in a month, silver for 18, gold for 25.
+          A full day has every section. Medals: bronze for {medal.bronze} full days in a week, silver for {medal.silver}, gold for{" "}
+          {medal.gold}. Trophies: bronze for {trophy.bronze} full days in a month, silver for {trophy.silver}, gold for {trophy.gold}.
         </p>
       </CardContent>
     </Card>

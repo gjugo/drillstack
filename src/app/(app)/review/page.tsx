@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
 
-import { SectionPage } from "@/components/section-page";
+import { Page } from "@/components/page";
 
 import { QuizScreen } from "../quiz-screen";
 
 export const metadata: Metadata = { title: "Daily review" };
 
-export default function Page() {
+export default function ReviewPage() {
   return (
-    <SectionPage section="review">
+    <Page section="review">
       <QuizScreen kind="daily" />
-    </SectionPage>
+    </Page>
   );
 }

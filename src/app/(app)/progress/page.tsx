@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { Page, PageTitle } from "@/components/page";
+import { Figures } from "@/components/progress/figures";
 import { requireUser } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { getAccuracy, getProgress } from "@/services/progress";
@@ -29,16 +31,9 @@ export default async function ProgressPage({ searchParams }: PageProps<"/progres
     { label: "Best streak", value: progress.streak.best },
   ];
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 sm:p-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Progress</h1>
-      <dl className="grid grid-cols-3 gap-3">
-        {figures.map(({ label, value }) => (
-          <div key={label} className="flex flex-col-reverse">
-            <dt className="text-sm text-muted-foreground">{label}</dt>
-            <dd className="text-3xl font-semibold tabular-nums">{value}</dd>
-          </div>
-        ))}
-      </dl>
+    <Page>
+      <PageTitle>Progress</PageTitle>
+      <Figures items={figures} size="xl" />
       <nav aria-label="Period" className="flex gap-1 rounded-lg bg-muted p-1">
         {views.map(({ id, label }) => (
           <Link
@@ -55,6 +50,6 @@ export default async function ProgressPage({ searchParams }: PageProps<"/progres
       {view === "month" && <MonthView {...progress} back={back} />}
       {view === "rewards" && <RewardShelf done={progress.done} />}
       <Accuracy tracks={accuracy} />
-    </main>
+    </Page>
   );
 }

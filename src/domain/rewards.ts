@@ -9,7 +9,7 @@ export type Tier = "bronze" | "silver" | "gold";
 type Prize = "medal" | "trophy";
 
 /** Full days needed in one week for a medal, in one month for a trophy. */
-const needed: Record<Prize, Record<Tier, number>> = {
+export const needed: Record<Prize, Record<Tier, number>> = {
   medal: { bronze: 3, silver: 5, gold: 7 },
   trophy: { bronze: 10, silver: 18, gold: 25 },
 };
@@ -23,13 +23,9 @@ export const isFullDay = (done: DoneMap, day: Day) => sectionsDone(done, day) ==
 
 /** What was won with this many full days, and what comes next. */
 export function standing(prize: Prize, fullDays: number) {
-  return {
-    won: tiers.findLast((tier) => fullDays >= needed[prize][tier]),
-    next: tiers.find((tier) => fullDays < needed[prize][tier]),
-    daysForNext: tiers.map((tier) => needed[prize][tier]).find((days) => fullDays < days),
-  };
+  const next = tiers.find((tier) => fullDays < needed[prize][tier]);
+  return { won: tiers.findLast((tier) => fullDays >= needed[prize][tier]), next, daysForNext: next && needed[prize][next] };
 }
-
 function count<K>(keys: K[]) {
   const counts = new Map<K, number>();
   for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1);

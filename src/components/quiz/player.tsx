@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { answerAction, revealAction } from "@/app/(app)/actions";
 import { CodeBlock } from "@/components/code-block";
+import { Bar } from "@/components/progress/bar";
 import { pickPhrase, throwStars, useCelebration } from "@/components/progress/celebration";
 import { ReadAloud } from "@/components/read-aloud";
 import { SoonRow } from "@/components/soon-row";
@@ -18,11 +19,15 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import type { FeatureId } from "@/config/features";
 import { combos } from "@/config/phrases";
+import { formatDay } from "@/domain/day";
 import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
 import type { AnswerResult, GivenAnswer, Quiz } from "@/services/quiz";
 
 import { Explanation } from "./solution";
+
+/** Its questions are design questions, whatever the track is called. */
+const designTrack = "design";
 
 type Props = Extract<Quiz, { status: "question" }>;
 type Answered = { shown: Props; result: AnswerResult; given: GivenAnswer; phrase: string };
@@ -78,9 +83,7 @@ export function QuizPlayer(props: Props) {
               {shown.number} of {shown.total}
             </p>
           </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
-            <div className="h-full bg-section transition-[width]" style={{ width: `${((shown.number - (isAnswered ? 0 : 1)) / shown.total) * 100}%` }} />
-          </div>
+          <Bar share={(shown.number - (isAnswered ? 0 : 1)) / shown.total} />
         </CardHeader>
         <CardContent className="flex flex-col gap-4 text-base">
           <h1 className="text-xl leading-snug font-semibold whitespace-pre-line">{q.prompt}</h1>
@@ -214,7 +217,7 @@ function SelfJudged({ question: q, sessionId, answered, onJudge }: Props & { ans
 
 function verdict({ shown, result }: Answered) {
   if (shown.question.type === "open") return result.isCorrect ? "Solid answer" : "Worth another pass";
-  return result.isCorrect ? "Correct" : "Not quite. This one comes back tomorrow";
+  return result.isCorrect ? "Correct" : "Not quite";
 }
 
 function After({ onNext, isMoving, ...answered }: Answered & { onNext: () => void; isMoving: boolean }) {
@@ -222,7 +225,7 @@ function After({ onNext, isMoving, ...answered }: Answered & { onNext: () => voi
   const { question: q } = shown;
   const next = useRef<HTMLButtonElement>(null);
   useEffect(() => next.current?.focus({ preventScroll: true }), []);
-  const isDesign = q.type === "open" || q.trackTitle === "System design";
+  const isDesign = q.type === "open" || q.trackId === designTrack;
   const later: FeatureId[] = [...(isDesign ? (["simplify"] as const) : []), "walkthrough", "ask"];
   return (
     <>
@@ -236,6 +239,9 @@ function After({ onNext, isMoving, ...answered }: Answered & { onNext: () => voi
           <p className="text-muted-foreground" data-no-read>
             {phrase}
           </p>
+        )}
+        {result.returnsOn && (
+          <p className="text-muted-foreground">Comes back on {formatDay(result.returnsOn, { weekday: "long", day: "numeric", month: "long" })}.</p>
         )}
       </div>
       <Explanation solution={result.solution} />

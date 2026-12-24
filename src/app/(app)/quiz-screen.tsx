@@ -1,9 +1,11 @@
 import { TrackChips } from "@/components/learning/track-chips";
+import { Figures } from "@/components/progress/figures";
 import { QuizOptions } from "@/components/quiz/options-panel";
 import { QuizPlayer } from "@/components/quiz/player";
 import { StartButton } from "@/components/quiz/start-button";
 import { LinkButton } from "@/components/link-button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { plural } from "@/lib/plural";
 import { requireUser } from "@/lib/session";
 import { getChosenTracks } from "@/services/choices";
 import { getQuiz, type Quiz, type QuizKind } from "@/services/quiz";
@@ -11,12 +13,12 @@ import { getQuiz, type Quiz, type QuizKind } from "@/services/quiz";
 const texts = {
   daily: {
     title: "Daily review",
-    about: "from the tutorials you’ve read. Missed ones come back the next day, right ones after a week, three weeks and two months.",
+    about: "from the tutorials you’ve read. Missed ones come back the next day, right ones after longer and longer breaks.",
     start: "Start today’s review",
   },
   mix: {
     title: "Mixed practice",
-    about: "on everything, including topics you haven’t read about, and one open design prompt. It earns points but isn’t part of the daily review.",
+    about: "on everything, including topics you haven’t read about, with one open design prompt. It earns points but isn’t part of the daily review.",
     start: "Start mixed practice",
   },
 };
@@ -62,7 +64,7 @@ function Ready({ kind, quiz: { available, hasRead, settings }, tracks }: Props<"
           <h1 className="text-xl">{title}</h1>
         </CardTitle>
         <CardDescription className="text-base">
-          {available ? `${available} question${available === 1 ? "" : "s"} ${about}` : "Nothing needs repeating today. Read another tutorial to get new questions."}
+          {available ? `${plural(available, "question")} ${about}` : "Nothing needs repeating today. Read another tutorial to get new questions."}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
@@ -93,14 +95,7 @@ function Finished({ kind, quiz: { right, total, pointsToday, streak, missed, mor
         </CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
-        <dl className="grid grid-cols-3 gap-3">
-          {figures.map(({ value, label }) => (
-            <div key={label} className="flex flex-col-reverse">
-              <dt className="text-sm text-muted-foreground">{label}</dt>
-              <dd className="text-2xl font-semibold tabular-nums">{value}</dd>
-            </div>
-          ))}
-        </dl>
+        <Figures items={figures} />
         {more > 0 ? (
           <>
             {tracks}
@@ -112,7 +107,7 @@ function Finished({ kind, quiz: { right, total, pointsToday, streak, missed, mor
         <div className="flex flex-wrap gap-3">
           {more > 0 && (
             <StartButton kind={kind} more>
-              {more} more question{more === 1 ? "" : "s"}
+              {plural(more, "more question")}
             </StartButton>
           )}
           {kind === "daily" && (

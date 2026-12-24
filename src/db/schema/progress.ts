@@ -15,16 +15,11 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
-import { defaultTimezone, levels, modes } from "../../config/settings";
+import { areas, contentKinds, defaultTimezone, levels, modes, quizKinds, topicStates } from "../../config/settings";
 
 import { user } from "./auth";
 import { question, topic } from "./content";
 import { oneOf } from "./helpers";
-
-const topicStates = ["off", "priority"] as const;
-const sessionKinds = ["daily", "mix"] as const;
-const areas = ["quiz", "tutorial", "code", "design"] as const;
-const contentKinds = ["tutorial", "code", "design"] as const;
 
 const userId = () =>
   text("user_id")
@@ -109,7 +104,7 @@ export const quizSession = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     userId: userId(),
-    kind: text("kind", { enum: sessionKinds }).notNull(),
+    kind: text("kind", { enum: quizKinds }).notNull(),
     day: date("day").notNull(),
     mode: text("mode", { enum: modes }).notNull(),
     required: integer("required").notNull(), // questions needed to finish the day's set
@@ -117,7 +112,7 @@ export const quizSession = pgTable(
   },
   (t) => [
     unique("quiz_session_user_kind_day").on(t.userId, t.kind, t.day),
-    oneOf("quiz_session_kind_check", t.kind, sessionKinds),
+    oneOf("quiz_session_kind_check", t.kind, quizKinds),
     oneOf("quiz_session_mode_check", t.mode, modes),
   ],
 );

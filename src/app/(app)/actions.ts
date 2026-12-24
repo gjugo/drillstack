@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 
-import { levels, modes } from "@/config/settings";
+import { areas, contentKinds, levels, modes, quizKinds, topicStates } from "@/config/settings";
 import { topicId } from "@/content/common";
 import { requireUser } from "@/lib/session";
 import { chooseTrack, setTopicState } from "@/services/choices";
@@ -28,8 +28,8 @@ async function run<S extends z.ZodType, T>(schema: S, input: unknown, change: (u
 }
 
 const id = z.string().min(1).max(200);
-const quizKind = z.enum(["daily", "mix"]);
-const contentKind = z.enum(["tutorial", "code", "design"]);
+const quizKind = z.enum(quizKinds);
+const contentKind = z.enum(contentKinds);
 
 export async function startQuizAction(input: { kind: string }) {
   const result = await run(z.object({ kind: quizKind }), input, (userId, { kind }) => startQuiz(userId, kind));
@@ -67,7 +67,7 @@ export async function finishAction(input: { kind: string; id: string }) {
   return result;
 }
 
-const trackInput = z.object({ area: z.enum(["quiz", "tutorial", "code", "design"]), trackId: id, isChosen: z.boolean() });
+const trackInput = z.object({ area: z.enum(areas), trackId: id, isChosen: z.boolean() });
 
 export async function chooseTrackAction(input: z.input<typeof trackInput>) {
   const result = await run(trackInput, input, (userId, { area, trackId, isChosen }) => chooseTrack(userId, area, trackId, isChosen));
@@ -77,7 +77,7 @@ export async function chooseTrackAction(input: z.input<typeof trackInput>) {
 
 const topicInput = z.object({
   topicIds: z.array(topicId).min(1).max(100),
-  state: z.enum(["off", "priority"]).nullable(),
+  state: z.enum(topicStates).nullable(),
 });
 
 export async function setTopicStateAction(input: z.input<typeof topicInput>) {

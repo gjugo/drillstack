@@ -55,7 +55,7 @@ function describe(reward: NewReward) {
   const days = "fullDays" in reward ? `${reward.fullDays} full days` : "";
   switch (reward.kind) {
     case "badge":
-      return { art: <BadgeArt weekday={reward.weekday} className="size-28" />, title: `${badgeName(reward.weekday)} badge!`, text: "A full day: all five sections done." };
+      return { art: <BadgeArt weekday={reward.weekday} className="size-28" />, title: `${badgeName(reward.weekday)} badge!`, text: "A full day: every section done." };
     case "medal":
       return { art: <MedalArt tier={reward.tier} className="size-28" />, title: `${reward.tier} medal!`, text: `${days} this week.` };
     case "trophy":

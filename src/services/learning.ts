@@ -1,5 +1,6 @@
 import { and, asc, eq, isNotNull } from "drizzle-orm";
 
+import { maxTutorialParts } from "@/content/common";
 import { getDb, type Database } from "@/db/client";
 import { contentDone, lesson, topic, tutorial } from "@/db/schema";
 import { nextContent } from "@/domain/next-content";
@@ -11,8 +12,6 @@ import { asUser, getToday } from "./users";
 
 export type LessonKind = (typeof lesson.$inferSelect)["kind"];
 export type ContentKind = (typeof contentDone.$inferSelect)["kind"];
-
-const maxParts = 4;
 
 /** One tutorial with its place in the reading order. The same for everyone. */
 export async function getTutorial(id: string, db: Database = getDb()) {
@@ -75,7 +74,7 @@ export async function getTutorials(userId: string, db: Database = getDb()) {
     priority: withState("priority"),
     history: history.map((h) => h.id),
     isAvailable: (id) => written.has(id),
-    parts: maxParts,
+    parts: maxTutorialParts,
   });
   const trackOf = new Map(topics.map((t) => [t.id, tracks.find((x) => x.id === t.trackId)?.title ?? t.trackId]));
   const card = (id: string | undefined) => {
@@ -146,7 +145,11 @@ export async function getLessons(userId: string, kind: LessonKind, db: Database 
 }
 
 export async function getDoneOn(userId: string, kind: ContentKind, id: string, db: Database = getDb()) {
-  return (await getHistory(db, userId, kind)).find((h) => h.id === id)?.doneOn ?? null;
+  const [row] = await db
+    .select({ doneOn: contentDone.doneOn })
+    .from(contentDone)
+    .where(and(eq(contentDone.userId, userId), eq(contentDone.kind, kind), eq(contentDone.contentId, id)));
+  return row?.doneOn ?? null;
 }
 
 /** Marks a tutorial as read or a lesson as done. A second time changes nothing. */

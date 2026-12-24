@@ -159,7 +159,7 @@ test.skipIf(!real)("the real progress gives the points and streak of the artifac
     .map(([day]) => day);
   expect(finished).not.toEqual([]);
   const totals = await getTotals(db, userId, today);
-  expect(totals).toEqual({
+  expect(totals).toMatchObject({
     points: manifest.points,
     days: manifest.days_practised,
     streak: streak(finished, today),

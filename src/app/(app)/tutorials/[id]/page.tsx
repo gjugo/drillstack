@@ -1,6 +1,5 @@
 import { Check, X } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { CodeBlock } from "@/components/code-block";
@@ -8,9 +7,9 @@ import { ContentCard } from "@/components/learning/content-card";
 import { FinishButton } from "@/components/learning/finish-button";
 import { PriorityToggle } from "@/components/learning/topic-controls";
 import { ReadAloud } from "@/components/read-aloud";
-import { SectionPage } from "@/components/section-page";
+import { Page } from "@/components/page";
 import { SoonRow } from "@/components/soon-row";
-import { Label, Links, Prose, Terms } from "@/components/text";
+import { Label, Links, Prose, Terms, TextLink } from "@/components/text";
 import { LinkButton } from "@/components/link-button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { topicLevelNames } from "@/config/labels";
@@ -33,7 +32,7 @@ export default async function TutorialPage({ params }: PageProps<"/tutorials/[id
   const { body } = tutorial;
 
   return (
-    <SectionPage section="tutorial">
+    <Page section="tutorial">
       <Card data-read-area>
         <CardHeader>
           <div className="flex flex-wrap justify-between gap-2 text-muted-foreground" data-no-read>
@@ -96,10 +95,10 @@ export default async function TutorialPage({ params }: PageProps<"/tutorials/[id
           <SoonRow features={["walkthrough", "ask"]} />
         </CardContent>
       </Card>
-      <Link href="/tutorials" className="inline-flex min-h-11 items-center self-start text-section underline underline-offset-4">
+      <TextLink href="/tutorials" className="self-start">
         All topics
-      </Link>
-    </SectionPage>
+      </TextLink>
+    </Page>
   );
 }
 
