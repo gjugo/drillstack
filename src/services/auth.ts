@@ -1,11 +1,17 @@
+import { cimd } from "@better-auth/cimd";
+import { fetchClientMetadataResource } from "@better-auth/cimd/node";
+import { mcp } from "@better-auth/mcp";
+import { verifyOAuthQueryParams } from "@better-auth/oauth-provider";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
-import { magicLink } from "better-auth/plugins";
+import { jwt, magicLink } from "better-auth/plugins";
+import { eq } from "drizzle-orm";
 import { renderUnicodeCompact } from "uqr";
 
 import { env } from "@/config/env";
+import { contentScope, mcpClients, mcpPath } from "@/config/mcp";
 import { site } from "@/config/site";
 import { getDb, type Database } from "@/db/client";
 import * as schema from "@/db/schema";
@@ -17,7 +23,19 @@ type AuthOptions = {
   /** The only address that may register for now. */
   adminEmail: string;
   sendLink: (link: { email: string; url: string }) => void | Promise<void>;
+  /** Loads the public description of an MCP client. Tests replace it. */
+  fetchClientMetadata?: typeof fetchClientMetadataResource;
 };
+
+/**
+ * The address that access tokens for the MCP server are made for. OAuth wants
+ * https or this computer; `pnpm dev:phone` has neither, so MCP is off there.
+ */
+export function mcpResource(baseURL: string) {
+  const url = new URL(mcpPath, baseURL);
+  if (url.protocol === "http:") url.hostname = "localhost";
+  return url.href;
+}
 
 export function createAuth(db: Database, options: AuthOptions) {
   const adminEmail = options.adminEmail.toLowerCase();
@@ -35,6 +53,7 @@ export function createAuth(db: Database, options: AuthOptions) {
     appName: site.name,
     baseURL: options.baseURL,
     secret: options.secret,
+    disabledPaths: ["/token"], // would hand out tokens signed with the key of the MCP tokens
     database: drizzleAdapter(db, { provider: "pg", schema }),
     user: {
       additionalFields: {
@@ -71,6 +90,22 @@ export function createAuth(db: Database, options: AuthOptions) {
           if (isAdmin(email)) void deliver({ email, url });
         },
       }),
+      jwt({ disableSettingJwtHeader: true }),
+      mcp({
+        loginPage: "/sign-in",
+        consentPage: "/consent",
+        resource: mcpResource(options.baseURL),
+        scopes: [contentScope, "offline_access"], // nothing about the person
+        grantTypes: ["authorization_code", "refresh_token"],
+        // Clients come from the list in the configuration, never from users.
+        clientPrivileges: () => false,
+        resourcePrivileges: () => false,
+      }),
+      cimd({
+        fetchClientMetadataResource: options.fetchClientMetadata ?? fetchClientMetadataResource,
+        metadataProfile: "mcp-2026-07-28",
+        isMetadataDocumentUrlAllowed: (url) => mcpClients.includes(url),
+      }),
       nextCookies(), // must stay last
     ],
   });
@@ -96,4 +131,26 @@ export function getAuth() {
     adminEmail: ADMIN_EMAIL,
     sendLink: printLink,
   }));
+}
+
+/** Who asks for access and where the answer goes. Null if the request was changed or is too old. */
+export async function readConsentRequest(params: URLSearchParams, auth = getAuth(), db = getDb()) {
+  // Only the signed values count; anyone could have added others.
+  const signed = new Set(["sig", "ba_param", ...params.getAll("ba_param")]);
+  const query = new URLSearchParams([...params].filter(([name]) => signed.has(name)));
+  const { secret } = await auth.$context;
+  if (!(await verifyOAuthQueryParams(query.toString(), secret))) return null;
+
+  const clientId = query.get("client_id") ?? "";
+  const [client] = await db
+    .select({ name: schema.oauthClient.name })
+    .from(schema.oauthClient)
+    .where(eq(schema.oauthClient.clientId, clientId));
+  if (!client || !mcpClients.includes(clientId)) return null;
+  return {
+    query: query.toString(),
+    clientName: client.name ?? "this program",
+    clientHost: new URL(clientId).host,
+    returnHost: new URL(query.get("redirect_uri") ?? "").host,
+  };
 }

@@ -23,8 +23,28 @@ const sendErrors: Record<number, string> = {
 const sendError = (status: number) =>
   sendErrors[status] ?? "The server could not send the link. Its log says why.";
 
+/**
+ * A program that wants access sends people here first. The link then leads back
+ * to its request, which Better Auth checks again from the start.
+ */
+function afterSignIn(params: URLSearchParams) {
+  if (!params.has("client_id")) return "/home";
+  const query = new URLSearchParams(params);
+  // The signature is only for this page, and the sign-in it asked for is done.
+  for (const name of [...query.keys()]) if (/^(sig|exp|error|ba_.*)$/.test(name)) query.delete(name);
+  if (query.get("prompt") === "login") query.delete("prompt");
+  return `/api/auth/oauth2/authorize?${query}`;
+}
+
+function withoutError(params: URLSearchParams) {
+  const query = new URLSearchParams(params);
+  query.delete("error");
+  return query;
+}
+
 export function SignInForm() {
-  const linkError = useSearchParams().get("error");
+  const params = useSearchParams();
+  const linkError = params.get("error");
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const [failure, setFailure] = useState<string>();
 
@@ -33,8 +53,8 @@ export function SignInForm() {
     const { error } = await authClient.signIn
       .magicLink({
         email: String(form.get("email")),
-        callbackURL: "/home",
-        errorCallbackURL: "/sign-in",
+        callbackURL: afterSignIn(params),
+        errorCallbackURL: params.has("client_id") ? `/sign-in?${withoutError(params)}` : "/sign-in",
       })
       .catch(() => ({ error: { status: unreachable } }));
     setFailure(error ? sendError(error.status) : undefined);

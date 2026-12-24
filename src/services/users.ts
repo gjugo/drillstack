@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { defaultTimezone, type Level, type Mode } from "@/config/settings";
 import { getDb, type Database } from "@/db/client";
@@ -23,6 +23,10 @@ export async function ensureAdmin(db: Database, adminEmail: string) {
     .onConflictDoNothing({ target: user.email });
   const [admin] = await db.select().from(user).where(eq(user.email, email));
   return admin;
+}
+
+export async function isAdmin(userId: string, db: Database = getDb()) {
+  return (await db.$count(user, and(eq(user.id, userId), eq(user.role, "admin")))) > 0;
 }
 
 /**
