@@ -99,6 +99,12 @@ export function createAuth(db: Database, options: AuthOptions) {
                 code: "REGISTRATION_CLOSED",
                 message: "Registration is closed.",
               });
+            // Google may not have checked it. Such an account would also keep the real owner from becoming the admin.
+            if (!user.emailVerified)
+              throw new APIError("FORBIDDEN", {
+                code: "EMAIL_NOT_VERIFIED",
+                message: "The address is not verified.",
+              });
             return { data: { ...user, role: "user" } };
           },
         },

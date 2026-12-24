@@ -14,6 +14,7 @@ const linkErrors: Record<string, string> = {
   REGISTRATION_CLOSED: "Registration is closed for now.",
   account_not_linked: "Sign in with a link by e-mail once. After that, Google works too.",
   access_denied: "You did not finish signing in with Google.",
+  EMAIL_NOT_VERIFIED: "Google has not checked this address. Use a link by e-mail.",
 };
 
 const unreachable = 0;
@@ -61,9 +62,8 @@ export function SignInForm({ hasGoogle, isPrinted }: { hasGoogle: boolean; isPri
     const { error } = await authClient.signIn
       .social({ provider: "google", ...targets })
       .catch(() => ({ error: { status: unreachable } }));
-    // Without an error the browser is on its way to Google.
-    if (!error) return;
-    setFailure(sendError(error.status, "Google sign-in did not start. Use a link by e-mail."));
+    setFailure(error ? sendError(error.status, "Google sign-in did not start. Use a link by e-mail.") : undefined);
+    // Without an error the browser is on its way to Google. "Back" shows the page as it was left, so it must stay usable.
     setState("idle");
   }
 

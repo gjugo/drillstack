@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { getTableConfig } from "drizzle-orm/pg-core";
 import { beforeEach, describe, expect, test } from "vitest";
 
@@ -108,14 +109,15 @@ describe("the export", () => {
   test("has something from every table about the user, but no secrets and nobody else", async () => {
     const { questionId } = await live("ann");
     await live("bob");
+    await db.update(schema.user).set({ image: "https://example.com/ann.jpg" }).where(eq(schema.user.id, "ann")); // from Google
     const data = (await exportAccount("ann", db))!;
     expect(data).toMatchObject({
-      profile: { email: "ann@example.com", role: "user" },
+      profile: { email: "ann@example.com", role: "user", image: "https://example.com/ann.jpg" },
       settings: { level: "mid", timezone: "Europe/Vienna" },
       reports: [{ questionId, text: "Typo, says ann" }],
       sets: [{ questions: expect.arrayContaining([expect.objectContaining({ questionId })]) }],
       programsWithAccess: [{ program: "claude" }],
-      signInMethods: [{ provider: "google" }],
+      signInMethods: [{ provider: "google", accountId: "x" }],
     });
     for (const [name, value] of Object.entries(data)) if (Array.isArray(value)) expect(value.length, name).toBeGreaterThan(0);
     const text = JSON.stringify(data);

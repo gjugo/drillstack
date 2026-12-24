@@ -1,3 +1,8 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+
 import { describe, expect, test } from "vitest";
 
 import { readEnv } from "@/config/env";
@@ -29,6 +34,23 @@ test("an import reaches production only when asked to, and never by mistake", ()
   expect(() => databaseFor("production", {})).toThrow("missing");
   expect(() => databaseFor("prod", { DATABASE_URL: cloud })).toThrow("Unknown target");
 });
+
+test("a computer does not migrate a database in the cloud, even if .env.local came from Vercel", () => {
+  const dir = mkdtempSync(join(tmpdir(), "drillstack-"));
+  try {
+    writeFileSync(join(dir, ".env.local"), "VERCEL=1\nDATABASE_URL=postgres://a:b@db.invalid/x\n");
+    const { PATH } = process.env;
+    const { status, stderr } = spawnSync(resolve("node_modules/.bin/tsx"), [resolve("scripts/migrate.ts")], {
+      cwd: dir,
+      env: { PATH } as unknown as NodeJS.ProcessEnv,
+      encoding: "utf8",
+    });
+    expect(stderr).toContain("Refused: the database is not on localhost.");
+    expect(status).not.toBe(0);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+}, 20_000);
 
 describe("settings", () => {
   const base = {

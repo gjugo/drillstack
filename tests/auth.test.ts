@@ -120,8 +120,9 @@ describe("with open registration", () => {
 
   test("nobody becomes the admin without proof of the address, or by asking for the role", async () => {
     const { internalAdapter } = await auth.$context;
-    const created = await internalAdapter.createUser({ email: "admin@example.com", name: "", emailVerified: false }, { method: "magic-link" });
-    expect(created).toMatchObject({ role: "user" });
+    await expect(
+      internalAdapter.createUser({ email: "admin@example.com", name: "", emailVerified: false }, { method: "magic-link" }),
+    ).rejects.toThrow("not verified");
 
     await requestLink("eve@example.com");
     const cookie = cookieOf(await open(sent.at(-1)!.url));
@@ -132,7 +133,7 @@ describe("with open registration", () => {
         body: JSON.stringify({ role: "admin" }),
       }),
     );
-    expect((await db.select().from(user)).map((u) => u.role)).toEqual(["user", "user"]);
+    expect((await db.select().from(user)).map((u) => u.role)).toEqual(["user"]);
   });
 });
 
@@ -188,8 +189,8 @@ describe("Google", () => {
   const segment = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
 
   /** The way to Google and back; Google itself is replaced. */
-  async function signIn(profile: { email: string; email_verified: boolean }) {
-    auth = makeAuth((link) => void sent.push(link), { google: { clientId: "client", clientSecret: "secret" } });
+  async function signIn(profile: { email: string; email_verified: boolean }, more: Partial<Options> = {}) {
+    auth = makeAuth((link) => void sent.push(link), { google: { clientId: "client", clientSecret: "secret" }, ...more });
     const start = await auth.handler(
       new Request(`${baseURL}/api/auth/sign-in/social`, {
         method: "POST",
@@ -236,6 +237,15 @@ describe("Google", () => {
     await requestLink("admin@example.com");
     await open(sent[0].url);
     expect(errorOf(await signIn({ email: "admin@example.com", email_verified: false }))).toBe("account_not_linked");
+  });
+
+  test("with open registration, an unchecked address creates no account that would keep the admin out", async () => {
+    const response = await signIn({ email: "admin@example.com", email_verified: false }, { isOpen: true });
+    expect(errorOf(response)).toBe("EMAIL_NOT_VERIFIED");
+    expect(await db.select().from(user)).toEqual([]);
+    await requestLink("admin@example.com");
+    await open(sent[0].url);
+    expect(await db.select().from(user)).toMatchObject([{ role: "admin" }]);
   });
 
   test("an account of the import needs a link by e-mail first", async () => {

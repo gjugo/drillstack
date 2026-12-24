@@ -41,6 +41,19 @@ test("the Google button leads to Google", async ({ page }) => {
   await clickUntil(page, "Continue with Google", () => expect.poll(() => target, { timeout: 2000 }).toContain("client_id=test-client"));
 });
 
+test("the form still works for somebody who comes back from Google", async ({ page }) => {
+  let asked = 0;
+  // Without content the browser stays on the page, as after "Back" on a phone.
+  await page.route("https://accounts.google.com/**", (route) => {
+    asked++;
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto("/sign-in");
+  await clickUntil(page, "Continue with Google", () => expect.poll(() => asked, { timeout: 2000 }).toBeGreaterThan(0));
+  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Send sign-in link" })).toBeEnabled();
+});
+
 test("a refused Google sign-in says what to do", async ({ page }) => {
   await page.goto("/sign-in?error=account_not_linked");
   await expect(page.getByText("Sign in with a link by e-mail once")).toBeVisible();
