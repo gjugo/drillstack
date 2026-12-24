@@ -16,7 +16,7 @@ import { getDrafts, getRecentImports } from "@/services/content-status";
 import { getOpenReports } from "@/services/reports";
 import { getSettings } from "@/services/users";
 
-import { HideButton, ReleaseButton, ResolveButton } from "./buttons";
+import { HideButton, ReleaseButton, ResolveButton, TestErrorButton } from "./buttons";
 
 export const metadata: Metadata = { title: "Content" };
 
@@ -61,11 +61,17 @@ export default async function AdminPage() {
         <DraftGroup type="design" name="system design" items={links("/design", drafts.design)} />
       </Section>
       <RecentChanges rows={changes} timezone={timezone} />
+      <Section title="Error e-mails">
+        <p className="text-muted-foreground">
+          Errors of the server reach you by e-mail when the app is online. This causes one on purpose; a test sends at most one e-mail an hour.
+        </p>
+        <TestErrorButton />
+      </Section>
     </Page>
   );
 }
 
-type SectionProps = { title: string; empty: string; isEmpty: boolean; children: React.ReactNode };
+type SectionProps = { title: string; empty?: string; isEmpty?: boolean; children: React.ReactNode };
 
 const Section = ({ title, empty, isEmpty, children }: SectionProps) => (
   <section className="flex flex-col gap-3">

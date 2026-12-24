@@ -2,6 +2,11 @@
 
 One dated entry of 2–3 lines per implementation, newest first.
 
+## 2026-12-25: A test for the error e-mails
+
+The Content page has a button for the admin that causes an error on the server, to check that error e-mails arrive.
+An error e-mail that could not be sent no longer uses up its hour, so the next test after a repair sends one.
+
 ## 2026-12-24: Daily limit for sign-in links
 
 20 links a day from one network and 60 to one mailbox, instead of per hour, so that a stranger cannot use up the 100 e-mails a day of Resend's free plan.
