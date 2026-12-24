@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { inArray, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 
 import { limits, type Limit } from "@/config/limits";
 import { getDb, type Database } from "@/db/client";
@@ -44,6 +44,10 @@ const keyOf = (what: keyof typeof limits, who: string) => `${what}:${who.toLower
 
 export const countUse = (what: keyof typeof limits, who: string, db: Database = getDb()) =>
   consume(db, keyOf(what, who), limits[what]);
+
+/** For something that was counted but did not happen: it can be tried again at once. */
+export const forgetUse = (what: keyof typeof limits, who: string, db: Database = getDb()) =>
+  db.delete(rateLimit).where(eq(rateLimit.key, hashed(keyOf(what, who))));
 
 /** Everything that is counted for one person. */
 export const forgetLimits = (db: Database, { id, email }: { id: string; email: string }) =>

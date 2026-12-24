@@ -22,6 +22,19 @@ test("the admin hears about an error once an hour, without the values in it", as
   expect(sent).toHaveLength(10);
 });
 
+test("an e-mail that could not be sent does not use up the hour, but counts for the day", async () => {
+  const db = await createTestDb();
+  const sent: Mail[] = [];
+  const broken = { db, to: "admin@example.com", send: async () => Promise.reject(new Error("Resend answered 403")) };
+  const repaired = { ...broken, send: async (mail: Mail) => void sent.push(mail) };
+  await expect(reportError(failure(), broken)).rejects.toThrow("403");
+  await reportError(failure(), repaired);
+  expect(sent).toHaveLength(1);
+
+  for (let i = 0; i < 8; i++) await expect(reportError(failure("/other"), broken)).rejects.toThrow("403");
+  await expect(reportError(failure("/other"), broken)).resolves.toBeUndefined(); // ten were tried today
+});
+
 test("without an e-mail service nothing happens", async () => {
   await expect(reportError(failure(), { db: await createTestDb(), to: "admin@example.com", send: null })).resolves.toBeUndefined();
 });
