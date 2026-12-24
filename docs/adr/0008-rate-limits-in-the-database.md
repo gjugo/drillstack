@@ -1,7 +1,7 @@
 # 0008: Rate limits are counted in Postgres
 
 - Date: 2026-12-24
-- Status: accepted
+- Status: accepted; the limits for sign-in links count per day since step 6a
 
 ## Context
 
@@ -9,7 +9,7 @@ Sign-in, page actions, the MCP server and the data download need limits. Counter
 
 ## Decision
 
-One table, `rate_limit`, with one upsert per request. Better Auth uses it for its limits per network address. The limits per person are in `src/config/limits.ts`. Sign-in links are also limited per network and hour, and per e-mail address, so nobody can flood a mailbox from many networks. The limit per address is three times the one per network: a single network cannot use up the links of somebody else. Keys are stored as hashes, and expired rows are deleted along the way.
+One table, `rate_limit`, with one upsert per request. Better Auth uses it for its limits per network address. The limits per person are in `src/config/limits.ts`. Sign-in links are also limited per network and per e-mail address, both for a day, so nobody can flood a mailbox from many networks. The limit per address is three times the one per network: a single network cannot use up the links of somebody else. Resend sends 100 e-mails a day on the free plan; 60 links and 10 error reports to the admin stay below that, which limits per hour did not. The day starts with the first request, so somebody with several networks can still pass 100 by asking just before and just after it ends. Keys are stored as hashes, and expired rows are deleted along the way.
 
 ## Alternatives
 
@@ -18,4 +18,4 @@ One table, `rate_limit`, with one upsert per request. Better Auth uses it for it
 
 ## Consequences
 
-Each counted request writes one row. Somebody with several networks can still use up the links of another person's address, who then has to wait up to an hour; an existing session is not affected. Google sign-in in phase 6 gives a second way in. Behind a proxy the client address must arrive in `x-forwarded-for`, which phase 6 has to check.
+Each counted request writes one row. Somebody with several networks can still use up the links of another person's address, who then has to wait up to a day; an existing session is not affected. Google sign-in gives a second way in. With open registration many addresses together can still use up the e-mails of a day; step 6d has to deal with that. Behind a proxy the client address must arrive in `x-forwarded-for`, which phase 6 has to check.

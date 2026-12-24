@@ -2,6 +2,10 @@
 
 One dated entry of 2–3 lines per implementation, newest first.
 
+## 2026-12-24: Daily limit for sign-in links
+
+20 links a day from one network and 60 to one mailbox, instead of per hour, so that a stranger cannot use up the 100 e-mails a day of Resend's free plan.
+
 ## 2026-12-24: Step 6a, ready to go online
 
 Sign-in links by e-mail through Resend, Google sign-in, error reports by e-mail, a health check, security headers, and settings for Vercel and Neon. Locally nothing changes: links are still printed.

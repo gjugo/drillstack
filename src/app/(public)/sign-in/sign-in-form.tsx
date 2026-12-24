@@ -21,7 +21,7 @@ const unreachable = 0;
 const sendErrors: Record<number, string> = {
   [unreachable]: "The server did not answer. Check the connection, then try again.",
   400: "This is not a complete e-mail address.",
-  429: "Too many attempts. Wait a few minutes, then try again.",
+  429: "Too many attempts. Try again in a few minutes, or tomorrow if that does not help.",
 };
 const sendError = (status: number, otherwise = "The server could not send the link. Its log says why.") =>
   sendErrors[status] ?? otherwise;
