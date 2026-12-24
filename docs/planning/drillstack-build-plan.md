@@ -50,7 +50,7 @@ The rule that keeps this simple: pages and MCP tools never touch the database di
 | Database | Postgres from Neon, via the Vercel Marketplace | Relational data, leaderboard queries, development branches |
 | Database access | Drizzle ORM with SQL migrations | Close to SQL, typed, small |
 | Login | Better Auth | Users stay in our own database; it can also act as the OAuth server for MCP |
-| MCP server | `mcp-handler` v2 or the official MCP SDK v2 | Decided by the tests in phase 3 |
+| MCP server | Official MCP SDK v2 with `@better-auth/mcp` | Decided by the tests in phase 3, see ADR 0005 |
 | Validation | Zod v4 | Same schemas for MCP input, forms and generated content |
 | Tests | Vitest, PGlite for database tests, Playwright | PGlite runs real Postgres in the test process |
 
@@ -528,11 +528,13 @@ ADMIN_EMAIL=<your e-mail>
 
 **Done when:** you can do a full day in the local app, also on your phone in the same Wi-Fi, a double click scores once, a tap on a "Soon" button only shows its hint, and the page source of an unanswered question does not contain the answer.
 
-### Phase 3: MCP server
+### Phase 3: MCP server ✅
 
-- [ ] One harmless tool behind OAuth first, called with the MCP Inspector and with Claude Code on your computer. This decides between `mcp-handler` and the official SDK.
-- [ ] All tools from section 5, with tests for valid, invalid and repeated input.
-- [ ] Draft the new prompts of the four content tasks in `docs/tasks/`. Keep the quality rules; replace only reading and saving, and drop anything about walkthroughs. Try each one by hand from Claude Code against the local server.
+**Finished** (PR 3).
+
+- [x] One harmless tool behind OAuth first, called with the MCP Inspector and with Claude Code on your computer. This decides between `mcp-handler` and the official SDK.
+- [x] All tools from section 5, with tests for valid, invalid and repeated input.
+- [x] Draft the new prompts of the four content tasks in `docs/tasks/`. Keep the quality rules; replace only reading and saving, and drop anything about walkthroughs. Try each one by hand from Claude Code against the local server.
 
 **Done when:** each of the four prompts saves one real item into the local database, and a deliberately broken question is rejected with a useful message.
 

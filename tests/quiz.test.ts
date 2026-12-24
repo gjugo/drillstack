@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import type { Database } from "@/db/client";
-import { answer, dailyProgress, question, quizSession, reviewCard, sessionItem } from "@/db/schema";
+import { answer, dailyProgress, question, quizSession, reviewCard, sessionItem, tutorial } from "@/db/schema";
 import { addDays } from "@/domain/day";
 import { finishContent } from "@/services/learning";
 import { extendQuiz, getQuiz, revealSolution, startQuiz, submitAnswer, type QuizKind } from "@/services/quiz";
@@ -120,6 +120,22 @@ describe("before the answer", () => {
     const submit = submitAnswer(ann, { sessionId, questionId: q.id, given: { option: 0 } }, db);
     await expect(submit).rejects.toThrow("just been corrected");
     expect((await current()).question.options).toContain("Corrected");
+  });
+
+  test("a question that became an open prompt can still be answered", async () => {
+    await startReview();
+    const { sessionId, question: q } = await firstChoice();
+    await db.update(question).set({ type: "open", body: { answer: "Because.", rubric: ["One"] } }).where(eq(question.id, q.id));
+    expect((await current()).question.options).toBeNull();
+    await revealSolution(ann, sessionId, q.id, db);
+    const { isCorrect } = await submitAnswer(ann, { sessionId, questionId: q.id, given: { ticked: [0] } }, db);
+    expect(isCorrect).toBe(true);
+  });
+
+  test("the answer does not link to a hidden tutorial", async () => {
+    await startReview();
+    await db.update(tutorial).set({ status: "retired" }).where(eq(tutorial.id, "java-01"));
+    expect((await answerCurrent()).solution.tutorial).toBeNull();
   });
 });
 

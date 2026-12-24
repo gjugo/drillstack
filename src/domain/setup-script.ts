@@ -1,12 +1,7 @@
+import { isSafeFolder, isSafePath } from "@/content/common";
 import type { CodeBody } from "@/content/lesson";
 
 export const practiceFolder = "~/prog/practice";
-
-const isSafePath = (path: string | undefined): path is string =>
-  path !== undefined &&
-  /^[\w@.()[\]-]+(\/[\w@.()[\]-]+)*$/.test(path) &&
-  !path.split("/").some((part) => part === ".." || part === ".");
-const isSafeFolder = (name: string) => /^[a-z0-9][a-z0-9-]{1,40}$/.test(name);
 
 type File = CodeBody["files"][number];
 

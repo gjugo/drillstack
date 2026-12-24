@@ -1,9 +1,11 @@
 import { z } from "zod";
 
-import { duplicates, link, notedLink, term, text } from "./common";
+import { code, command, duplicates, isSafeFolder, isSafePath, link, note, notedLink, optionalCommand, printable, term, text } from "./common";
 
 const issue = (path: PropertyKey[], message: string) =>
   ({ code: "custom", path, message }) as const;
+
+const filePath = z.string().refine(isSafePath, "must be a path below the project folder, such as src/app.ts");
 
 // coding examples --------------------------------------------------------
 
@@ -14,7 +16,7 @@ export const codeBodySchema = z.strictObject({
     .array(
       z.strictObject({
         name: text,
-        path: text.optional(),
+        path: filePath.optional(),
         about: text,
         // joined with line breaks, the parts give the complete file
         parts: z
@@ -22,7 +24,7 @@ export const codeBodySchema = z.strictObject({
             z.strictObject({
               title: text,
               text,
-              code: text,
+              code,
               imports: z.array(z.strictObject({ name: text, text })).optional(),
             }),
           )
@@ -31,19 +33,19 @@ export const codeBodySchema = z.strictObject({
     )
     .min(1),
   concepts: z.array(term).min(1),
-  run: text.optional(),
+  run: command.optional(),
   setup: z.strictObject({
-    dir: text,
-    needs: z.array(z.strictObject({ name: text, check: text })),
-    create: text,
-    install: z.string(),
+    dir: z.string().refine(isSafeFolder, "must be a short folder name, such as spring-crud"),
+    needs: z.array(z.strictObject({ name: text, check: command })),
+    create: command,
+    install: optionalCommand,
     extra: z
-      .array(z.strictObject({ path: text, about: text, code: text }))
+      .array(z.strictObject({ path: filePath, about: text, code }))
       .optional(),
-    start: text,
-    open: z.string(),
-    check: z.array(z.strictObject({ cmd: text, expect: text })),
-    note: z.string(),
+    start: command,
+    open: printable,
+    check: z.array(z.strictObject({ cmd: command, expect: text })),
+    note,
     docker: z.boolean().optional(),
     tested: z.boolean(),
   }),
@@ -63,7 +65,7 @@ export const diagramSchema = z
         z.strictObject({
           id: text,
           label: text,
-          note: z.string(),
+          note,
           kind: z.enum(["client", "edge", "compute", "data", "msg", "ai", "ops", "ext"]),
           row: z.int().nonnegative(),
           col: z.int().nonnegative(),
@@ -74,7 +76,7 @@ export const diagramSchema = z
       z.strictObject({
         from: text,
         to: text,
-        label: z.string().optional(),
+        label: printable.optional(),
         style: z.literal("async").optional(),
       }),
     ),
@@ -102,7 +104,7 @@ export const tableModelSchema = z
       .array(
         z.strictObject({
           name: text,
-          note: z.string(),
+          note,
           columns: z
             .array(
               z.strictObject({
@@ -157,7 +159,7 @@ export const designBodySchema = z
     brief: text,
     diagrams: z.strictObject({ arch: diagramSchema, deploy: diagramSchema }),
     services: z.record(
-      z.string(),
+      printable,
       z.strictObject({ name: text, what: text, why: text, instead: text }),
     ),
     steps: z
@@ -176,9 +178,9 @@ export const designBodySchema = z
               z.strictObject({
                 name: text,
                 lang: text,
-                code: text,
+                code,
                 notes: z.array(term),
-                cli: text.optional(),
+                cli: command.optional(),
               }),
             )
             .optional(),

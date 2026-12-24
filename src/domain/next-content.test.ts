@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import { hasOldApp, oldRules, seeded } from "../../tests/old-app";
 
-import { nextContent } from "./next-content";
+import { mostWanted, nextContent, upcoming } from "./next-content";
 
 const topics = new Map([
   ["java", ["java-01", "java-02", "java-03"]],
@@ -26,6 +26,15 @@ test("skips topics that are off or not written yet", () => {
   expect(nextContent({ ...plan, off: new Set(["java-01"]) })).toBe("java-02");
   expect(nextContent({ ...plan, isAvailable: (id) => id === "react-02" })).toBe("react-02");
   expect(nextContent({ ...plan, isAvailable: () => false })).toBeUndefined();
+});
+
+test("a hidden part does not block the parts after it", () => {
+  const priority = new Set(["java-01"]);
+  const next = (hidden: string[], history: string[]) =>
+    nextContent({ ...plan, tracks: ["java"], priority, history, hidden: new Set(hidden), isAvailable: (id) => !hidden.includes(id) });
+  expect(next([], ["java-01"])).toBe("java-01-p2");
+  expect(next(["java-01-p2"], ["java-01"])).toBe("java-01-p3");
+  expect(next(["java-01"], [])).toBe("java-01-p2");
 });
 
 test.skipIf(!hasOldApp)("agrees with the old app", () => {
@@ -62,4 +71,14 @@ test.skipIf(!hasOldApp)("agrees with the old app", () => {
       history.push(next);
     }
   }
+});
+
+test("looks ahead as if every item on the way was finished", () => {
+  expect(upcoming(plan)).toEqual(["java-01", "react-01", "java-02", "react-02", "java-03"]);
+  expect(upcoming(plan, 2)).toEqual(["java-01", "react-01"]);
+  expect(upcoming({ ...plan, history: ["java-01"], priority: new Set(["react-02"]) }, 2)).toEqual(["react-02", "react-02-p2"]);
+});
+
+test("what most users wait for comes first", () => {
+  expect(mostWanted([["a", "b"], ["b", "c"], []])).toEqual(["b", "a", "c"]);
 });

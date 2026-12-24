@@ -2,13 +2,13 @@ import { createHash } from "node:crypto";
 
 import { z } from "zod";
 
-import { duplicates, link, text, topicId, tutorialId } from "./common";
+import { code, duplicates, link, text, topicId, tutorialId } from "./common";
 
 const shared = {
   answer: text, // the model answer of an open prompt
-  code: text.optional(), // shown with the question
+  code: code.optional(), // shown with the question
   about: text.optional(),
-  example: text.optional(),
+  example: code.optional(),
   doc: link.optional(),
 };
 
@@ -40,7 +40,7 @@ const item = {
   id: text,
   topicId,
   trackId: text,
-  tutorialId: tutorialId.nullable(),
+  tutorialId: tutorialId.nullable().default(null), // the tutorial that has the answer
   tag: text,
   level: z.int().min(1).max(3),
   prompt: text,
@@ -58,3 +58,11 @@ export function promptHash(prompt: string, code = "") {
     .update(`${plain}\n${normalise(code)}`)
     .digest("hex");
 }
+
+/** A checked question as it is stored. */
+export function parseQuestion(raw: unknown) {
+  const question = questionSchema.parse(raw);
+  return { ...question, promptHash: promptHash(question.prompt, question.body.code) };
+}
+
+export type StoredQuestion = ReturnType<typeof parseQuestion>;

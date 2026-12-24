@@ -3,7 +3,7 @@ import { z } from "zod";
 import { levels, modes } from "@/config/settings";
 import { day, text, topicLevel, tutorialId } from "@/content/common";
 import { codeLessonSchema, designLessonSchema } from "@/content/lesson";
-import { promptHash, questionSchema } from "@/content/question";
+import { parseQuestion } from "@/content/question";
 import { makeTopicId } from "@/content/syllabus";
 import { parseTutorialId, tutorialSchema } from "@/content/tutorial";
 
@@ -43,7 +43,7 @@ const compact = (value: object) =>
 export function toQuestion(raw: unknown) {
   const { id, track, topic, level, syl, tut, type, q, a, x, ex, ...rest } =
     anyObject.parse(raw);
-  const question = questionSchema.parse({
+  return parseQuestion({
     id,
     trackId: track,
     topicId: syl,
@@ -54,7 +54,6 @@ export function toQuestion(raw: unknown) {
     prompt: q,
     body: compact({ ...rest, answer: a, wrong: x, example: ex }),
   });
-  return { ...question, promptHash: promptHash(question.prompt, question.body.code) };
 }
 
 const tutorialKeys = z.looseObject({ track: text, n: z.int().positive(), added: day });

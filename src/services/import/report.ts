@@ -20,7 +20,7 @@ export class ImportReport {
     try {
       return convert();
     } catch (error) {
-      this.add(type, id, "rejected", describe(error));
+      this.add(type, id, "rejected", storable(describe(error)));
     }
   }
 
@@ -39,6 +39,9 @@ export class ImportReport {
   }
 }
 
+/** A reason may quote the rejected item, with characters that Postgres refuses. */
+const storable = (text: string) => text.toWellFormed().replaceAll("\0", "\ufffd");
+
 function describe(error: unknown) {
   if (error instanceof ZodError)
     return error.issues
@@ -49,7 +52,7 @@ function describe(error: unknown) {
 }
 
 /** What has to happen so that the stored row has every value of the new one. */
-export function compare(stored: object | undefined, next: object) {
+export function compare(stored: object | undefined, next: object): Exclude<Result, "rejected"> {
   if (!stored) return "created";
   const same = Object.entries(next).every(([key, value]) =>
     isDeepStrictEqual((stored as Record<string, unknown>)[key], value),

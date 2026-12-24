@@ -4,7 +4,7 @@
 
 A web app for practising technical interviews: quiz questions, tutorials, coding examples and system designs across ten tracks such as Java, Spring, React, security and system design. Your answers earn points, and daily reviews build a streak.
 
-**Status:** a full day of practice works for one user: daily review, tutorials, mixed practice, coding examples, system designs and rewards. Buttons marked "Soon" have no function yet. Everything runs on your own computer for now. The full plan is in [docs/planning/drillstack-build-plan.md](docs/planning/drillstack-build-plan.md).
+**Status:** a full day of practice works for one user: daily review, tutorials, mixed practice, coding examples, system designs and rewards. Claude can add new content through an MCP server. Buttons marked "Soon" have no function yet. Everything runs on your own computer for now. The full plan is in [docs/planning/drillstack-build-plan.md](docs/planning/drillstack-build-plan.md).
 
 ## Tech stack
 
@@ -12,6 +12,7 @@ A web app for practising technical interviews: quiz questions, tutorials, coding
 - **UI:** Tailwind CSS 4, shadcn/ui on Base UI
 - **Data:** Postgres 17 in Docker, Drizzle ORM, Zod
 - **Sign-in:** Better Auth with magic links
+- **MCP server:** official TypeScript SDK, with Better Auth as the OAuth server
 - **Tests:** Vitest with PGlite, Playwright
 
 ## Run it locally
@@ -39,6 +40,10 @@ To sign in, enter that address on the sign-in page and open the link printed in 
 
 `pnpm db:stop` stops the database. `pnpm db:reset` deletes it and builds it again from `seed/`.
 
+## New content from Claude
+
+The app has an MCP server at `/api/mcp`, for the admin only. How to connect Claude Code and run the four content prompts is in [docs/tasks](docs/tasks/README.md). It does not work with `pnpm dev:phone`.
+
 ## Tests
 
 ```bash
@@ -57,6 +62,7 @@ Before the first browser test run, install the browser with `pnpm exec playwrigh
 | `src/app`, `src/components` | Pages and UI |
 | `src/services` | Application logic; the only code that uses the database |
 | `src/domain` | Pure rules, such as scoring, reviews and rewards |
+| `src/mcp` | The tools Claude can use |
 | `src/content` | Zod schemas for questions, tutorials and lessons |
 | `src/db` | Database schema and migrations |
 | `scripts` | Database and import commands |

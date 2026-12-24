@@ -1,9 +1,11 @@
+import { makeTutorialId } from "@/content/tutorial";
+
 /** 'java-17-p2' is part 2 of topic 'java-17', which belongs to track 'java'. */
 const topicOf = (id: string) => id.replace(/-p\d+$/, "");
 const trackOf = (id: string) => topicOf(id).replace(/-\d+$/, "");
 const isExtraPart = (id: string) => id !== topicOf(id);
 
-type ContentPlan = {
+export type ContentPlan = {
   /** Chosen tracks. They take turns. */
   tracks: string[];
   /** Topics per track in reading order. For lessons the lessons themselves. */
@@ -12,7 +14,8 @@ type ContentPlan = {
   priority?: ReadonlySet<string>;
   /** Finished items, oldest first. */
   history: string[];
-  isAvailable: (id: string) => boolean;
+  /** Items that were taken away again. They count as finished, or the parts after them would never come. */
+  hidden?: ReadonlySet<string>;
   /** Priority topics continue with extra parts up to this number. */
   parts?: number;
 };
@@ -27,10 +30,11 @@ export function nextContent({
   off = new Set(),
   priority = new Set(),
   history,
+  hidden = new Set(),
   isAvailable,
   parts = 1,
-}: ContentPlan): string | undefined {
-  const done = new Set(history);
+}: ContentPlan & { isAvailable: (id: string) => boolean }): string | undefined {
+  const done = new Set([...history, ...hidden]);
   const last = history.at(-1) ?? "";
   const isFree = (id: string) => !done.has(id) && isAvailable(id);
 
@@ -43,7 +47,7 @@ export function nextContent({
       if (!priority.has(id)) regular.push(id);
       else if (!done.has(id)) first.push(id);
       else {
-        const ids = Array.from({ length: parts - 1 }, (_, i) => `${id}-p${i + 2}`);
+        const ids = Array.from({ length: parts - 1 }, (_, i) => makeTutorialId(id, i + 2));
         extra.push(...ids.filter((part) => !done.has(part)).slice(0, 1));
       }
     }
@@ -68,4 +72,24 @@ export function nextContent({
     const id = first ?? (isExtraPart(last) ? (regular ?? extra) : (extra ?? regular));
     if (id) return id;
   }
+}
+
+/** The items a user will reach next, written or not, as if they finished each one on the way. */
+export function upcoming(plan: ContentPlan, steps = 12): string[] {
+  const history = [...plan.history];
+  const ids: string[] = [];
+  while (ids.length < steps) {
+    const id = nextContent({ ...plan, history, isAvailable: () => true });
+    if (!id) break;
+    ids.push(id);
+    history.push(id);
+  }
+  return ids;
+}
+
+/** Joins what several users reach next. The items that most of them wait for lead. */
+export function mostWanted(perUser: string[][]): string[] {
+  const waiting = new Map<string, number>();
+  for (const id of perUser.flat()) waiting.set(id, (waiting.get(id) ?? 0) + 1);
+  return [...waiting].sort(([, a], [, b]) => b - a).map(([id]) => id);
 }
