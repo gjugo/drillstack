@@ -583,13 +583,13 @@ A `.vercel.app` address cannot be used to send e-mail, because Resend asks for a
 **6a. Go live for you alone**
 
 - [x] Vercel login for the personal account, and `ADMIN_EMAIL` equal to the address of the Resend account.
-- [ ] Vercel project and Neon database, both in Frankfurt, with a separate database branch for previews.
+- [x] Vercel project and Neon database, both in Frankfurt, with a separate database branch for previews.
 - [x] Production secrets in Vercel, different from the local ones. Migrations run as part of the deployment.
-- [ ] Sign-in links through Resend. The sender is a setting, so that the change to our own domain needs no code. Locally the links are still printed in the terminal.
+- [x] Sign-in links through Resend. The sender is a setting, so that the change to our own domain needs no code. Locally the links are still printed in the terminal.
 - [ ] Google sign-in with the production address.
 - [x] Tell Better Auth which header holds the real client address (`advanced.ipAddress`), and check that a forged `x-forwarded-for` does not get around the sign-in limits (ADR 0008).
 - [ ] Security headers, error tracking, and an alert when the site is down.
-- [ ] Import the content into production with an explicit `--target production` switch that asks for confirmation.
+- [x] Import the content into production with an explicit `--target production` switch that asks for confirmation.
 
 **6b. Connect the scheduled tasks**
 
