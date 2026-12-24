@@ -11,6 +11,7 @@ import { deleteAccount } from "@/services/account";
 import { getAuth } from "@/services/auth";
 import { chooseTrack, setTopicState, startAccount } from "@/services/choices";
 import { UserError } from "@/services/errors";
+import { joinBoard, leaveBoard } from "@/services/leaderboard";
 import { finishContent, getTutorials } from "@/services/learning";
 import { extendQuiz, revealSolution, startQuiz, submitAnswer } from "@/services/quiz";
 import { reportQuestion } from "@/services/reports";
@@ -94,6 +95,21 @@ function isTimezone(timeZone: string) {
 
 export async function saveSettingsAction(input: z.input<typeof settingsInput>) {
   const result = await runAction(settingsInput, input, ({ id: userId }, changes) => saveSettings(userId, changes));
+  refresh();
+  return result;
+}
+
+/** Whether the nickname is allowed is for the service to say, with a message. */
+const nicknameInput = z.object({ nickname: z.string().max(200) });
+
+export async function joinBoardAction(input: z.input<typeof nicknameInput>) {
+  const result = await runAction(nicknameInput, input, ({ id: userId }, { nickname }) => joinBoard(userId, nickname));
+  refresh();
+  return result;
+}
+
+export async function leaveBoardAction() {
+  const result = await runAction(z.undefined(), undefined, async ({ id: userId }) => void (await leaveBoard(userId)));
   refresh();
   return result;
 }
