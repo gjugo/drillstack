@@ -1,11 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const port = 3100;
-const baseURL = `http://localhost:${port}`;
+import { authSecret, baseURL, databaseUrl, port } from "./tests/e2e/env";
 
 /** Runs against the production build: `pnpm test:e2e` builds first. */
 export default defineConfig({
   testDir: "tests/e2e",
+  globalSetup: "./tests/e2e/setup.ts",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? "github" : "list",
@@ -20,7 +20,12 @@ export default defineConfig({
   webServer: {
     command: `pnpm start --port ${port}`,
     url: `${baseURL}/styleguide`,
-    env: { BETTER_AUTH_URL: baseURL, ADMIN_EMAIL: "e2e@example.com" },
+    env: {
+      BETTER_AUTH_URL: baseURL,
+      BETTER_AUTH_SECRET: authSecret,
+      ADMIN_EMAIL: "e2e@example.com",
+      DATABASE_URL: databaseUrl,
+    },
     reuseExistingServer: false,
   },
 });
