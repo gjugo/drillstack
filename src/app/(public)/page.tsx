@@ -1,6 +1,4 @@
-import Link from "next/link";
-
-import { buttonVariants } from "@/components/ui/button";
+import { LinkButton } from "@/components/link-button";
 import { site } from "@/config/site";
 
 export default function LandingPage() {
@@ -9,15 +7,10 @@ export default function LandingPage() {
       <h1 className="text-4xl font-semibold tracking-tight">{site.name}</h1>
       <p className="text-lg text-muted-foreground">{site.tagline}</p>
       <div className="flex flex-wrap gap-3">
-        <Link href="/sign-in" className={buttonVariants()}>
-          Sign in
-        </Link>
-        <Link
-          href="/styleguide"
-          className={buttonVariants({ variant: "outline" })}
-        >
+        <LinkButton href="/sign-in">Sign in</LinkButton>
+        <LinkButton href="/styleguide" variant="outline">
           Style guide
-        </Link>
+        </LinkButton>
       </div>
     </main>
   );
