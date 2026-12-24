@@ -23,9 +23,11 @@ test("answers that no reader could give do not count", () => {
 });
 
 test("nicknames are short, readable and not made to look like another", () => {
-  for (const name of ["Ann", "Željko Š", "dev_42", "Jean-Luc", "a".repeat(20)]) expect(parseNickname(name)).toBe(name);
+  for (const name of ["Ann", "Željko Š", "Đorđe", "dev_42", "Jean-Luc", "a".repeat(20)]) expect(parseNickname(name)).toBe(name);
   expect(parseNickname("  Ann  ")).toBe("Ann");
   expect(parseNickname("Ａｎｎ")).toBe("Ann"); // wide letters
   for (const name of ["", "ab", "a".repeat(21), "a  b", "-ann", "ann.", "Аnn" /* Cyrillic A */, "ann@example.com", "a\u202enn", "<b>ann</b>", "ann\nbob"])
     expect(parseNickname(name)).toBeNull();
+  // Latin letters too, but they look like "Ang", "Ali", "Ann!" and "Đuro".
+  for (const name of ["An\u0261", "A\u01c0i", "Ann\u01c3", "\u00d0uro"]) expect(parseNickname(name)).toBeNull();
 });

@@ -13,7 +13,7 @@ A leaderboard shows something about people to others, and it is only fun if poin
 - It counts `answer.ranked`: the first answer to a multiple-choice question in quiz mode. Earlier ones count too when somebody joins later.
 - Two simple checks. The server notes when it first shows a question (`session_item.shown_at`); an answer less than a second later is not ranked. Neither is one after 100 ranked answers in 24 hours. Both still earn personal points, and nobody is accused of anything.
 - Weeks and months start at midnight UTC, the same moment for everybody. Streaks and stars go on using each user's own time zone.
-- Nicknames have Latin letters and digits only and are unique without regard to case, so that one cannot be made to look like another.
+- Nicknames have only digits and the letters A to Z, also with accents, plus a few like Đ, Ł and ß. They are unique without regard to case. This keeps out look-alikes from other alphabets; a capital I and a small l can still look the same.
 
 ## Alternatives
 

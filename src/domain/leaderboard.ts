@@ -19,11 +19,22 @@ export const maxRankedPerDay = 100;
 export const isPlausible = ({ shownAt, answeredAt, rankedToday }: { shownAt: Date | null; answeredAt: Date; rankedToday: number }) =>
   shownAt !== null && answeredAt.getTime() - shownAt.getTime() >= minAnswerTime && rankedToday < maxRankedPerDay;
 
-export const nicknameRule = "A nickname has 3 to 20 letters or digits. Single spaces, dots, hyphens and underscores may stand between them.";
+export const nicknameRule =
+  "A nickname has 3 to 20 letters (A to Z, also with accents) or digits. Single spaces, dots, hyphens and underscores may stand between them.";
 
-/** The nickname as it is saved, or null if it is not allowed. Latin letters only: others can look the same. */
+/** A to Z, and common letters that are not one of these with an accent. "Ð" is left out, because it looks like "Đ". */
+const letters = "A-Za-zÆæØøŒœßÞþĐđŁł";
+const wordsWithoutAccents = new RegExp(`^[${letters}\\d]+([ ._-][${letters}\\d]+)*$`);
+const accent = /\p{M}/gu;
+
+/**
+ * The nickname as it is saved, or null if it is not allowed. Other letters can
+ * look the same, even Latin ones: "ɡ" (U+0261) is not a "g".
+ */
 export function parseNickname(typed: string) {
   const name = typed.normalize("NFKC").trim();
-  const isAllowed = name.length >= 3 && name.length <= 20 && /^[\p{Script=Latin}\d]+([ ._-][\p{Script=Latin}\d]+)*$/u.test(name);
+  const bare = name.normalize("NFD").replace(accent, "");
+  // An accent that is still a character of its own belongs to no real letter.
+  const isAllowed = name.length >= 3 && name.length <= 20 && name.search(accent) < 0 && wordsWithoutAccents.test(bare);
   return isAllowed ? name : null;
 }

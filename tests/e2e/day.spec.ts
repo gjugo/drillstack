@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import type { Page } from "@playwright/test";
 
 import { answer as answers, question, quizSession, sessionItem, trackChoice } from "@/db/schema";
@@ -134,6 +134,25 @@ test("nothing that is sent for an unanswered question gives the answer away", as
   // and the answers do come after answering
   await page.getByRole("button", { name: "Right" }).click();
   await expect(page.getByText(body.why!)).toBeVisible();
+});
+
+test("a question counts as shown when it is opened, not when its page is loaded ahead", async ({ signedInPage: page, user, db }) => {
+  const day = localDay(defaultTimezone);
+  const [{ id: sessionId }] = await db.insert(quizSession).values({ userId: user.id, kind: "mix", day, mode: "quiz", required: 1 }).returning();
+  await db.insert(sessionItem).values({ sessionId, questionId: "bulk-java-1", position: 0 });
+  const shown = () => db.$count(sessionItem, and(eq(sessionItem.sessionId, sessionId), isNotNull(sessionItem.shownAt)));
+
+  const isAhead = (url: string, headers: Record<string, string>) => new URL(url).pathname === "/mix" && headers["next-router-prefetch"] !== undefined;
+  const ahead = page.waitForResponse((r) => isAhead(r.url(), r.request().headers()));
+  await page.goto("/home");
+  await ahead;
+  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(1000); // the server may go on after its answer
+  expect(await shown()).toBe(0);
+
+  await page.goto("/mix");
+  await expect(card(page)).toBeVisible();
+  expect(await shown()).toBe(1);
 });
 
 test("the keys 1 to 4 answer", async ({ signedInPage: page }) => {
