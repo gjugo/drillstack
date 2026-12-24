@@ -513,9 +513,9 @@ ADMIN_EMAIL=<your e-mail>
 
 **Done when:** all exported questions are in the database or listed with a reason, a second import changes nothing, and total points and streak match the artifact.
 
-### Phase 2: the app itself
+### Phase 2: the app itself ✅
 
-**Built** (PR 2). Still open from "Done when": a full day on a real phone.
+**Finished** (PR 2).
 
 - [x] Domain functions from section 4, tests first.
 - [x] Daily review and mixed practice, with scoring on the server.
