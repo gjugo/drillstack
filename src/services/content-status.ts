@@ -1,26 +1,23 @@
 import { and, asc, desc, eq, gte, sql } from "drizzle-orm";
 
+import type { ContentType } from "@/config/settings";
+import { parseTutorialId } from "@/content/tutorial";
 import { getDb, type Database } from "@/db/client";
 import { contentImport, lesson, question, topic, track, tutorial, user } from "@/db/schema";
-import { missingNext } from "@/domain/next-content";
+import { mostWanted, upcoming, type ContentPlan } from "@/domain/next-content";
 import { similarity } from "@/domain/similarity";
 
+import { byId } from "./import/ids";
 import { getLessonPlan, getTutorialPlan, type LessonKind } from "./learning";
 
 /** What the content has and lacks. Nothing here says which user wants what. */
 
-export const contentTypes = ["question", "tutorial", "code", "design"] as const;
-export type ContentType = (typeof contentTypes)[number];
-
 const listed = 10;
 const enoughQuestions = 5;
 
-/** The ids that users will reach next, those that most of them wait for first. */
-async function wantedBy(db: Database, missing: (userId: string) => Promise<string[]>) {
-  const waiting = new Map<string, number>();
-  for (const { id } of await db.select({ id: user.id }).from(user).orderBy(user.createdAt))
-    for (const item of await missing(id)) waiting.set(item, (waiting.get(item) ?? 0) + 1);
-  return [...waiting].sort(([, a], [, b]) => b - a).map(([id]) => id);
+async function getWanted(db: Database, planOf: (userId: string) => Promise<ContentPlan>) {
+  const users = await db.select({ id: user.id }).from(user).orderBy(user.createdAt);
+  return mostWanted(await Promise.all(users.map(async ({ id }) => upcoming(await planOf(id)))));
 }
 
 /** Wanted items first, then the rest in its own order. */
@@ -46,18 +43,27 @@ const getSyllabus = (db: Database) =>
     .innerJoin(track, eq(track.id, topic.trackId))
     .orderBy(track.position, topic.position);
 
-const wantedTutorials = (db: Database, isWritten: (id: string) => boolean) =>
-  wantedBy(db, async (userId) => missingNext((await getTutorialPlan(userId, db)).plan, isWritten));
+const wantedTutorials = (db: Database) =>
+  getWanted(db, async (userId) => (await getTutorialPlan(userId, db)).plan);
 
 async function tutorialStatus(db: Database) {
   const topics = await getSyllabus(db);
-  const tutorials = await db.select().from(tutorial).orderBy(tutorial.part);
+  const tutorials = await db
+    .select({
+      id: tutorial.id,
+      topicId: tutorial.topicId,
+      title: tutorial.title,
+      intro: sql<string>`${tutorial.body}->>'intro'`,
+      concepts: sql<{ term: string }[]>`${tutorial.body}->'concepts'`,
+    })
+    .from(tutorial)
+    .orderBy(tutorial.part);
   // Hidden ones count as written: their id is taken.
   const written = new Set(tutorials.map((t) => t.id));
-  const topicOf = new Map(topics.map((t) => [t.id, t]));
+  const topicOf = byId(topics);
 
   const describe = (id: string) => {
-    const [topicId, part] = id.split("-p");
+    const { topicId, part } = parseTutorialId(id);
     const place = topicOf.get(topicId);
     if (!place) return undefined;
     const { trackId, title, focus, level } = place;
@@ -68,18 +74,18 @@ async function tutorialStatus(db: Database) {
       topic: title,
       focus,
       level,
-      part: Number(part ?? 1),
+      part,
       topicsBefore: inTrack.slice(0, inTrack.indexOf(place)).slice(-8).map((t) => t.title),
       partsBefore: tutorials
         .filter((t) => t.topicId === topicId)
-        .map(({ title, body }) => ({ title, intro: body.intro, concepts: body.concepts.map((c) => c.term) })),
+        .map(({ title, intro, concepts }) => ({ title, intro, concepts: concepts.map((c) => c.term) })),
     };
   };
   const missing = topics.filter((t) => !written.has(t.id));
   return {
     tracks: countPerTrack(topics, (t) => ({ topics: 1, written: written.has(t.id) ? 1 : 0 })),
     next: ranked(
-      await wantedTutorials(db, (id) => written.has(id)),
+      (await wantedTutorials(db)).filter((id) => !written.has(id)),
       missing.slice(0, listed * 2).flatMap((t) => describe(t.id) ?? []),
       describe,
     ),
@@ -110,8 +116,8 @@ async function questionStatus(db: Database) {
     .filter((t) => t.questions < enoughQuestions);
   // Questions come up once their topic was read, so topics with a tutorial are worth most.
   short.sort((a, b) => Number(!!b.tutorials.length) - Number(!!a.tutorials.length));
-  const wanted = new Set((await wantedTutorials(db, () => false)).map((id) => id.split("-p")[0]));
-  const byId = new Map(short.map((t) => [t.id, t]));
+  const wanted = new Set((await wantedTutorials(db)).map((id) => parseTutorialId(id).topicId));
+  const shortOf = byId(short);
   return {
     tracks: countPerTrack(live, (q) => ({
       questions: 1,
@@ -120,25 +126,37 @@ async function questionStatus(db: Database) {
       level2: q.level === 2 ? 1 : 0,
       level3: q.level === 3 ? 1 : 0,
     })),
-    next: ranked([...wanted], short, (id) => byId.get(id)),
+    next: ranked([...wanted], short, (id) => shortOf.get(id)),
   };
 }
 
 async function lessonStatus(kind: LessonKind, db: Database) {
-  const lessons = await db.select().from(lesson).where(eq(lesson.kind, kind)).orderBy(lesson.track, lesson.position);
+  const lessons = await db
+    .select({
+      id: lesson.id,
+      trackId: lesson.track,
+      category: lesson.category,
+      title: lesson.title,
+      focus: lesson.focus,
+      level: lesson.level,
+      status: lesson.status,
+    })
+    .from(lesson)
+    .where(eq(lesson.kind, kind))
+    .orderBy(lesson.track, lesson.position);
   const planned = lessons
     .filter((l) => l.status === "planned")
-    .map(({ id, track, category, title, focus, level }) => ({ id, track, ...(category && { category }), title, focus, level }));
-  const byId = new Map(planned.map((l) => [l.id, l]));
-  const wanted = await wantedBy(db, async (userId) =>
-    missingNext((await getLessonPlan(userId, kind, db)).plan, (id) => !byId.has(id)),
+    .map(({ id, trackId, category, title, focus, level }) => ({ id, trackId, ...(category && { category }), title, focus, level }));
+  const plannedOf = byId(planned);
+  const wanted = await getWanted(db, async (userId) =>
+    (await getLessonPlan(userId, kind, db)).plan,
   );
   return {
-    tracks: countPerTrack(lessons.map((l) => ({ ...l, trackId: l.track })), (l) => ({
+    tracks: countPerTrack(lessons, (l) => ({
       planned: 1,
       written: l.status === "planned" ? 0 : 1,
     })),
-    next: ranked(wanted, planned, (id) => byId.get(id)),
+    next: ranked(wanted, planned, (id) => plannedOf.get(id)),
   };
 }
 

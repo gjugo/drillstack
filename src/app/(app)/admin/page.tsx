@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Page, PageTitle } from "@/components/page";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { formatDay, localDay } from "@/domain/day";
 import { requireUser } from "@/lib/session";
 import { getRecentImports } from "@/services/content-status";
 import { getSettings } from "@/services/users";
@@ -16,9 +17,8 @@ export default async function AdminPage() {
   const user = await requireUser();
   if (user.role !== "admin") notFound();
   const [rows, { timezone }] = await Promise.all([getRecentImports(days), getSettings(user.id)]);
-  const dayOf = new Intl.DateTimeFormat("en-GB", { dateStyle: "full", timeZone: timezone });
   const timeOf = new Intl.DateTimeFormat("en-GB", { timeStyle: "short", timeZone: timezone });
-  const perDay = Map.groupBy(rows, (row) => dayOf.format(row.createdAt));
+  const perDay = Map.groupBy(rows, (row) => localDay(timezone, row.createdAt));
   return (
     <Page>
       <PageTitle>New content</PageTitle>
@@ -28,7 +28,7 @@ export default async function AdminPage() {
       {!rows.length && <p>Nothing came in.</p>}
       {[...perDay].map(([day, items]) => (
         <section key={day} className="flex flex-col gap-2">
-          <h2 className="text-lg font-semibold">{day}</h2>
+          <h2 className="text-lg font-semibold">{formatDay(day, { dateStyle: "full" })}</h2>
           <Card>
             <CardContent>
               <ul className="flex flex-col divide-y">

@@ -6,6 +6,7 @@ import { createAuth } from "@/services/auth";
 import { ensureAdmin } from "@/services/users";
 
 import { createTestDb } from "./db";
+import { cookieOf } from "./oauth";
 
 const baseURL = "http://localhost:3000";
 let db: Database;
@@ -36,9 +37,6 @@ const requestLink = (email: string) =>
   );
 
 const open = (url: string) => auth.handler(new Request(url));
-
-const cookieOf = (response: Response) =>
-  response.headers.getSetCookie().map((cookie) => cookie.split(";")[0]).join("; ");
 
 test("the admin signs in with a link that works once", async () => {
   expect((await requestLink("admin@example.com")).status).toBe(200);

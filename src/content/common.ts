@@ -14,13 +14,12 @@ const printable = z
 /** Code and output. Surrounding white space is kept as written. */
 export const code = printable.regex(/\S/, "must not be empty");
 
-const before = String.raw`\|&?\s*(\S*/)?(env\s+)?(\S*/)?`; // a pipe, and a path to the program
 const dangerous = [
   /\bsudo\b/,
   /\beval\b/,
-  new RegExp(String.raw`${before}(ba|z|da|k|fi)?sh\b`), // curl ... | bash
-  // Reading data is fine: curl ... | python3 -m json.tool
-  new RegExp(String.raw`${before}(python[\d.]*|node|deno|bun|perl|ruby|php|osascript)(?!\S|\s+-\w*[mcepn]\b)`),
+  /\|&?\s*(\S*\/)?(ba|z|da|k|fi)?sh\b/,
+  // A download may only go into programs that read or unpack it.
+  /\b(curl|wget)\b[^]*(?<!\|)\|(?!\|)(?!\s*(jq|grep|head|tail|wc|sort|tar|python3? -m json\.tool)\b)/,
   /(\$\(|`|<\()[^)`]*\b(curl|wget)\b/, // bash -c "$(curl ...)"
 ];
 

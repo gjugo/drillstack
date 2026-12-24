@@ -1,23 +1,10 @@
-import { createHash } from "node:crypto";
-
-import { mcpClients, mcpPath } from "@/config/mcp";
 import { createAuth } from "@/services/auth";
 
+import { authorizeQuery, challengeOf, clientMetadata } from "../oauth";
 import { authSecret, baseURL } from "./env";
 import { expect, test } from "./fixtures";
 
-const [clientId] = mcpClients;
-const request = new URLSearchParams({
-  response_type: "code",
-  client_id: clientId,
-  redirect_uri: "http://localhost:51234/callback",
-  scope: "content offline_access",
-  prompt: "consent",
-  state: "some-state",
-  resource: baseURL + mcpPath,
-  code_challenge: createHash("sha256").update("verifier").digest("base64url"),
-  code_challenge_method: "S256",
-});
+const request = authorizeQuery(baseURL, { code_challenge: challengeOf("verifier") });
 
 test("the consent page says who asks and refuses a changed request", async ({ db, signedInPage: page, context }) => {
   // The same database and secret as the running app, but without a call to claude.ai.
@@ -26,14 +13,7 @@ test("the consent page says who asks and refuses a changed request", async ({ db
     secret: authSecret,
     adminEmail: "nobody@example.com",
     sendLink: () => {},
-    fetchClientMetadata: async () =>
-      Response.json({
-        client_id: clientId,
-        client_name: "Claude Code",
-        redirect_uris: ["http://localhost/callback"],
-        application_type: "native",
-        token_endpoint_auth_method: "none",
-      }),
+    fetchClientMetadata: async (url) => clientMetadata(String(url)),
   });
   const cookie = (await context.cookies()).map((c) => `${c.name}=${c.value}`).join("; ");
   const response = await auth.handler(new Request(`${baseURL}/api/auth/oauth2/authorize?${request}`, { headers: { cookie } }));

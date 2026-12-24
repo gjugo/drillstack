@@ -1,15 +1,14 @@
-import { revalidateTag } from "next/cache";
 import { z } from "zod";
 
+import { contentTypes } from "@/config/settings";
 import { text, topicId } from "@/content/common";
 import { codeLessonSchema, designLessonSchema } from "@/content/lesson";
 import { questionSchema } from "@/content/question";
 import { tutorialSchema } from "@/content/tutorial";
-import { contentTag } from "@/lib/cached";
-import { retireContent, saveLesson, saveQuestions, saveTutorial } from "@/services/authoring";
-import { contentTypes, findSimilarQuestions, getContentStatus, getExamples } from "@/services/content-status";
+import { expireSaved } from "@/lib/cached";
+import { retireContent, saveLesson, saveQuestions, saveTutorial, type SavedItem } from "@/services/authoring";
+import { findSimilarQuestions, getContentStatus, getExamples } from "@/services/content-status";
 
-type Saved = Awaited<ReturnType<typeof saveTutorial>>;
 type Tool<S extends z.ZodType> = {
   name: string;
   title: string;
@@ -41,11 +40,9 @@ const replace = z
   .default(false)
   .describe("Set to true only to change an item that exists already. Without it, existing items are never changed.");
 
-/** Changed items must not stay in the cache of the pages. */
-function report(items: Saved) {
-  for (const { type, id, result } of items)
-    if (type !== "question" && (result === "created" || result === "updated"))
-      revalidateTag(contentTag(type as "tutorial" | "code" | "design", id), { expire: 0 });
+/** One line per item, and the pages show the change at once. */
+function report(items: SavedItem[]) {
+  expireSaved(items);
   return {
     isError: items.every((item) => item.result === "rejected"),
     results: items.map(({ id, result, detail }) => ({ id, result, ...(detail && { detail }) })),

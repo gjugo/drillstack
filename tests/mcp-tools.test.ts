@@ -100,6 +100,15 @@ describe("save_questions", () => {
     expect((await logged()).map((row) => row[2])).toEqual(["created", "unchanged", "rejected", "updated"]);
   });
 
+  test("a replaced question frees its old text", async () => {
+    await call("save_questions", { questions: [makeQuestion("java-a", { prompt: "Old text?" })] });
+    await call("save_questions", { questions: [makeQuestion("java-a", { prompt: "New text?" })], replace: true });
+    const { results } = await call("save_questions", {
+      questions: [makeQuestion("java-b", { prompt: "Old text?" }), makeQuestion("java-c", { prompt: "New text?" })],
+    });
+    expect(results.map((r) => r.result)).toEqual(["created", "rejected"]);
+  });
+
   test("takes at most 20", async () => {
     await expect(async () => call("save_questions", { questions: Array(21).fill({}) })).rejects.toThrow();
   });
@@ -211,6 +220,14 @@ describe("retire_content", () => {
     const { tracks } = await getTutorials("ann", db);
     expect(tracks.flatMap((t) => t.topics).flatMap((t) => t.parts).map((p) => p.id)).not.toContain(id);
     expect((await call("retire_content", { type: "tutorial", id, reason: "wrong" })).results[0].result).toBe("unchanged");
+  });
+
+  test("a changed item stays hidden, and the answer says so", async () => {
+    await call("save_questions", { questions: [makeQuestion("java-a")] });
+    await call("retire_content", { type: "question", id: "java-a", reason: "wrong" });
+    const { results } = await call("save_questions", { questions: [makeQuestion("java-a", {}, { why: "New." })], replace: true });
+    expect(results).toEqual([{ id: "java-a", result: "updated", detail: "question 1: this item is hidden and stays so" }]);
+    expect(await db.$count(question, eq(question.status, "retired"))).toBe(1);
   });
 
   test("only what exists", async () => {

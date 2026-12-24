@@ -1,27 +1,24 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { vi } from "vitest";
 
-import { mcpClients } from "@/config/mcp";
+import { mcpPath } from "@/config/mcp";
+
+import { authorizeQuery, challengeOf, claudeCode, cookieOf, redirectUri } from "./oauth";
 
 export const baseURL = "http://localhost:3000";
-export const resource = `${baseURL}/api/mcp`;
-export const [claudeCode] = mcpClients;
-export const redirectUri = "http://localhost:51234/callback";
+export const resource = baseURL + mcpPath;
 
 /** The routes of the app, without a server. */
 export async function send(url: string, init?: RequestInit) {
   const request = new Request(url, init);
   const { pathname } = new URL(url);
   if (pathname.startsWith("/.well-known/")) return (await import("@/app/.well-known/[...path]/route")).GET(request);
-  if (pathname === "/api/mcp") return (await import("@/app/api/mcp/route")).POST(request);
+  if (pathname === mcpPath) return (await import("@/app/api/mcp/route")).POST(request);
   const { GET, POST } = await import("@/app/api/auth/[...all]/route");
   return request.method === "POST" ? POST(request) : GET(request);
 }
-
-export const cookieOf = (response: Response) =>
-  response.headers.getSetCookie().map((cookie) => cookie.split(";")[0]).join("; ");
 
 export const postJson = (path: string, body: object, cookie = "") =>
   send(`${baseURL}${path}`, {
@@ -43,18 +40,7 @@ export async function signIn(email: string, callbackURL = "/home") {
 
 export function authorizeRequest(change: Record<string, string> = {}) {
   const verifier = randomBytes(32).toString("base64url");
-  const query = new URLSearchParams({
-    response_type: "code",
-    client_id: claudeCode,
-    redirect_uri: redirectUri,
-    scope: "content offline_access",
-    prompt: "consent",
-    state: "some-state",
-    resource,
-    code_challenge: createHash("sha256").update(verifier).digest("base64url"),
-    code_challenge_method: "S256",
-    ...change,
-  });
+  const query = authorizeQuery(baseURL, { code_challenge: challengeOf(verifier), ...change });
   return { verifier, url: `${baseURL}/api/auth/oauth2/authorize?${query}` };
 }
 

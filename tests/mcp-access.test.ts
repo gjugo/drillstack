@@ -5,7 +5,8 @@ import type { Database } from "@/db/client";
 import { oauthClient, user } from "@/db/schema";
 
 import { createFilledDb } from "./db";
-import { askToken, authorizeRequest, baseURL, claudeCode, connect, cookieOf, getTokens, postJson, redirectUri, resource, send, signIn } from "./mcp";
+import { askToken, authorizeRequest, baseURL, connect, getTokens, postJson, resource, send, signIn } from "./mcp";
+import { claudeCode, cookieOf, redirectUri } from "./oauth";
 
 const admin = "admin@example.com";
 const state = vi.hoisted(() => ({ db: undefined as unknown, fetched: [] as string[] }));
@@ -14,15 +15,7 @@ vi.mock("@/db/client", () => ({ getDb: () => state.db }));
 vi.mock("@better-auth/cimd/node", () => ({
   fetchClientMetadataResource: async (url: string | URL) => {
     state.fetched.push(String(url));
-    return Response.json({
-      client_id: String(url),
-      client_name: "Claude Code",
-      redirect_uris: ["http://localhost/callback", "http://127.0.0.1/callback"],
-      grant_types: ["authorization_code", "refresh_token"],
-      response_types: ["code"],
-      application_type: "native",
-      token_endpoint_auth_method: "none",
-    });
+    return (await import("./oauth")).clientMetadata(String(url));
   },
 }));
 

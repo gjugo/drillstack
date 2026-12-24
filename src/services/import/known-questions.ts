@@ -1,25 +1,29 @@
+import { inArray } from "drizzle-orm";
+
 import type { StoredQuestion } from "@/content/question";
 import { parseTutorialId } from "@/content/tutorial";
 import { question, topic, track, tutorial } from "@/db/schema";
 
-import { idsOf, type Tx } from "./ids";
+import { byId, idsOf, type Tx } from "./ids";
 
-/** What is stored already, to check new questions against. */
-export async function loadKnownQuestions(tx: Tx) {
+/**
+ * What is stored already, to check new questions against. With `ids` only
+ * these come with their full content.
+ */
+export async function loadKnownQuestions(tx: Tx, ids?: string[]) {
   const tracks = await idsOf(tx, track);
   const topics = await idsOf(tx, topic);
   const tutorials = await idsOf(tx, tutorial);
-  const questions = new Map<string, StoredQuestion>();
+  const questions = byId(await tx.select().from(question).where(ids && inArray(question.id, ids)));
+  const hashes = new Map<string, string>();
   const idByHash = new Map<string, string>();
 
-  function remember(row: StoredQuestion) {
-    const stored = questions.get(row.id);
-    if (stored) idByHash.delete(stored.promptHash);
-    questions.set(row.id, row);
-    idByHash.set(row.promptHash, row.id);
+  function remember({ id, promptHash }: { id: string; promptHash: string }) {
+    idByHash.delete(hashes.get(id) ?? "");
+    hashes.set(id, promptHash);
+    idByHash.set(promptHash, id);
   }
-  // The database only has rows that passed the schema.
-  for (const row of await tx.select().from(question)) remember(row as StoredQuestion);
+  for (const row of await tx.select({ id: question.id, promptHash: question.promptHash }).from(question)) remember(row);
 
   /** Throws the reason why a question cannot be saved. */
   function check({ id, trackId, topicId, tutorialId, promptHash }: StoredQuestion) {

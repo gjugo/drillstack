@@ -46,8 +46,6 @@ async function getHistory(db: Database, userId: string, kind: ContentKind) {
     .orderBy(asc(contentDone.doneOn), asc(contentDone.finishedAt), asc(contentDone.contentId));
 }
 
-type Plan = Omit<ContentPlan, "isAvailable">;
-
 /** What decides the order of the user's tutorials. */
 export async function getTutorialPlan(userId: string, db: Database = getDb()) {
   const [tracks, states, history, topics] = await Promise.all([
@@ -57,7 +55,7 @@ export async function getTutorialPlan(userId: string, db: Database = getDb()) {
     db.select().from(topic).orderBy(topic.position),
   ]);
   const withState = (state: string) => new Set([...states].filter(([, s]) => s === state).map(([id]) => id));
-  const plan: Plan = {
+  const plan: ContentPlan = {
     tracks: tracks.filter((t) => t.isChosen).map((t) => t.id),
     topics: new Map(tracks.map((t) => [t.id, topics.filter((x) => x.trackId === t.id).map((x) => x.id)])),
     off: withState("off"),
@@ -88,7 +86,7 @@ export async function getLessonPlan(userId: string, kind: LessonKind, db: Databa
       .where(and(eq(lesson.kind, kind), inArray(lesson.status, ["live", "planned"])))
       .orderBy(lesson.position),
   ]);
-  const plan: Plan = {
+  const plan: ContentPlan = {
     tracks: tracks.filter((t) => t.isChosen).map((t) => t.id),
     topics: new Map(tracks.map((t) => [t.id, lessons.filter((l) => l.track === t.id).map((l) => l.id)])),
     history: history.map((h) => h.id),

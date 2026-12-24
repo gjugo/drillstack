@@ -12,9 +12,10 @@ import {
   toTutorial,
   trackOrder,
 } from "./artifact";
-import { idsOf, type Tx } from "./ids";
+import { changeContent } from "./change";
+import { byId, idOf, idsOf, onlyOnce, type Tx } from "./ids";
 import { loadKnownQuestions } from "./known-questions";
-import { compare, ImportReport } from "./report";
+import { compare, type ImportReport } from "./report";
 
 /** One exported JSON file; the name has no folder and no extension. */
 export type Document = { name: string; data: unknown };
@@ -28,7 +29,6 @@ export type ContentExport = {
 };
 
 const startOfDay = (day: string) => new Date(`${day}T00:00:00Z`);
-const byId = <T extends { id: string }>(rows: T[]) => new Map(rows.map((row) => [row.id, row]));
 
 /** Stored items that are not on the list any more, in their old order. */
 const droppedFrom = <T extends { id: string; position: number }>(stored: T[], listed: { id: string }[]) => {
@@ -36,22 +36,12 @@ const droppedFrom = <T extends { id: string; position: number }>(stored: T[], li
   return stored.filter((row) => !ids.has(row.id)).sort((a, b) => a.position - b.position);
 };
 
-/** Refuses an id that was already used. Call it last, so that a rejected item does not use up its id. */
-function onlyOnce() {
-  const seen = new Set<string>();
-  return (id: string) => {
-    if (seen.has(id)) throw new Error("this id occurs twice in the export");
-    seen.add(id);
-  };
-}
-
 /**
  * Loads the shared content. Safe to run repeatedly: the same export changes
  * nothing, and status and creation date of existing items are kept.
  */
-export async function importContent(db: Database, files: ContentExport) {
-  const report = new ImportReport();
-  await db.transaction(async (tx) => {
+export const importContent = (db: Database, files: ContentExport) =>
+  changeContent(db, async (tx, report) => {
     await importSyllabus(tx, files.syllabus, report);
     await importTutorials(tx, files.tutorials, report);
     await importQuestions(tx, files.packs, report);
@@ -59,13 +49,11 @@ export async function importContent(db: Database, files: ContentExport) {
     await importLessons(tx, "design", files.arch, report);
     await log(tx, report);
   });
-  return report;
-}
 
 async function importSyllabus(tx: Tx, files: Document[], report: ImportReport) {
   const tracks = byId(await tx.select().from(track));
   const topics = byId(await tx.select().from(topic));
-  const checkId = onlyOnce();
+  const checkId = onlyOnce("the export");
 
   for (const { name, data } of files) {
     const syllabus = report.attempt("track", name, () => {
@@ -116,7 +104,7 @@ async function importSyllabus(tx: Tx, files: Document[], report: ImportReport) {
 async function importTutorials(tx: Tx, files: Document[], report: ImportReport) {
   const topics = await idsOf(tx, topic);
   const tutorials = byId(await tx.select().from(tutorial));
-  const checkId = onlyOnce();
+  const checkId = onlyOnce("the export");
 
   for (const { name, data } of files) {
     const parsed = report.attempt("tutorial", name, () => {
@@ -139,7 +127,7 @@ async function importTutorials(tx: Tx, files: Document[], report: ImportReport) 
 
 async function importQuestions(tx: Tx, files: Document[], report: ImportReport) {
   const known = await loadKnownQuestions(tx);
-  const checkId = onlyOnce();
+  const checkId = onlyOnce("the export");
 
   for (const { name, data } of files) {
     const pack = report.attempt("pack", name, () => packSchema.parse(data));
@@ -180,7 +168,7 @@ async function importLessons(
   }
   const planned = report.attempt(kind, "plan", () => planSchema.parse(plan.data).items);
   if (!planned) return;
-  const checkPlannedId = onlyOnce();
+  const checkPlannedId = onlyOnce("the export");
   const items = planned.filter((item) =>
     report.attempt(kind, item.id, () => {
       checkPlannedId(item.id);
@@ -189,7 +177,7 @@ async function importLessons(
   );
 
   const written = new Map<string, ReturnType<typeof toLesson>>();
-  const checkId = onlyOnce();
+  const checkId = onlyOnce("the export");
   for (const { name, data } of files) {
     if (name === "plan") continue;
     const parsed = report.attempt(kind, name, () => {
@@ -247,10 +235,6 @@ async function importLessons(
       await tx.update(lesson).set({ ...row, ...live }).where(eq(lesson.id, row.id));
     report.add(kind, row.id, change);
   }
-}
-
-export function idOf(raw: unknown) {
-  if (typeof raw === "object" && raw && "id" in raw && typeof raw.id === "string") return raw.id;
 }
 
 /** Keeps a trace of changes. Unchanged items are left out: a repeat writes nothing. */

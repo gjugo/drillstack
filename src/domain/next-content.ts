@@ -1,3 +1,5 @@
+import { makeTutorialId } from "@/content/tutorial";
+
 /** 'java-17-p2' is part 2 of topic 'java-17', which belongs to track 'java'. */
 const topicOf = (id: string) => id.replace(/-p\d+$/, "");
 const trackOf = (id: string) => topicOf(id).replace(/-\d+$/, "");
@@ -12,7 +14,6 @@ export type ContentPlan = {
   priority?: ReadonlySet<string>;
   /** Finished items, oldest first. */
   history: string[];
-  isAvailable: (id: string) => boolean;
   /** Priority topics continue with extra parts up to this number. */
   parts?: number;
 };
@@ -29,7 +30,7 @@ export function nextContent({
   history,
   isAvailable,
   parts = 1,
-}: ContentPlan): string | undefined {
+}: ContentPlan & { isAvailable: (id: string) => boolean }): string | undefined {
   const done = new Set(history);
   const last = history.at(-1) ?? "";
   const isFree = (id: string) => !done.has(id) && isAvailable(id);
@@ -43,7 +44,7 @@ export function nextContent({
       if (!priority.has(id)) regular.push(id);
       else if (!done.has(id)) first.push(id);
       else {
-        const ids = Array.from({ length: parts - 1 }, (_, i) => `${id}-p${i + 2}`);
+        const ids = Array.from({ length: parts - 1 }, (_, i) => makeTutorialId(id, i + 2));
         extra.push(...ids.filter((part) => !done.has(part)).slice(0, 1));
       }
     }
@@ -70,18 +71,22 @@ export function nextContent({
   }
 }
 
-/**
- * The items a user will reach next that nobody has written yet, as if the user
- * finished everything on the way.
- */
-export function missingNext(plan: Omit<ContentPlan, "isAvailable">, isWritten: (id: string) => boolean, steps = 12): string[] {
+/** The items a user will reach next, written or not, as if they finished each one on the way. */
+export function upcoming(plan: ContentPlan, steps = 12): string[] {
   const history = [...plan.history];
-  const missing: string[] = [];
-  for (let i = 0; i < steps; i++) {
+  const ids: string[] = [];
+  while (ids.length < steps) {
     const id = nextContent({ ...plan, history, isAvailable: () => true });
     if (!id) break;
-    if (!isWritten(id)) missing.push(id);
+    ids.push(id);
     history.push(id);
   }
-  return missing;
+  return ids;
+}
+
+/** Joins what several users reach next. The items that most of them wait for lead. */
+export function mostWanted(perUser: string[][]): string[] {
+  const waiting = new Map<string, number>();
+  for (const id of perUser.flat()) waiting.set(id, (waiting.get(id) ?? 0) + 1);
+  return [...waiting].sort(([, a], [, b]) => b - a).map(([id]) => id);
 }

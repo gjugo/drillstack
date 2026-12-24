@@ -27,4 +27,7 @@ export function parseTutorialId(id: string) {
   return { topicId, part: Number(part) };
 }
 
+/** The id of the first part is the topic id. */
+export const makeTutorialId = (topicId: string, part: number) => (part > 1 ? `${topicId}-p${part}` : topicId);
+
 export type TutorialBody = z.infer<typeof tutorialBodySchema>;

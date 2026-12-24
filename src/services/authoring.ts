@@ -1,15 +1,16 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
+import type { ContentType } from "@/config/settings";
 import { codeLessonSchema, designLessonSchema } from "@/content/lesson";
 import { parseQuestion } from "@/content/question";
-import { parseTutorialId, tutorialSchema } from "@/content/tutorial";
+import { makeTutorialId, parseTutorialId, tutorialSchema } from "@/content/tutorial";
 import { getDb, type Database } from "@/db/client";
 import { contentImport, lesson, question, topic, tutorial } from "@/db/schema";
 
-import { idOf } from "./import/content";
-import { idsOf, type Tx } from "./import/ids";
+import { changeContent } from "./import/change";
+import { idOf, idsOf, onlyOnce, type Tx } from "./import/ids";
 import { loadKnownQuestions } from "./import/known-questions";
-import { compare, ImportReport, type ItemResult } from "./import/report";
+import { compare, type ItemResult, type Result } from "./import/report";
 import type { LessonKind } from "./learning";
 
 /**
@@ -18,105 +19,115 @@ import type { LessonKind } from "./learning";
  */
 
 type Options = { replace?: boolean };
+export type SavedItem = ItemResult & { type: ContentType };
 
-/** Runs one save after the other, and keeps a line for every item. */
-function write(db: Database, tool: string, change: (tx: Tx, report: ImportReport) => Promise<void>): Promise<ItemResult[]> {
-  return db.transaction(async (tx) => {
-    // Two at once could both find an id or a text unused.
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('content'))`);
-    const report = new ImportReport();
-    await change(tx, report);
+/** An `ImportReport` for items of one type. */
+type Report = {
+  add: (id: string, result: Result, detail?: string) => void;
+  attempt: <T>(id: string, convert: () => T) => T | undefined;
+};
+
+/** What the changes of one tool did, with a line in the database for every item. */
+async function write(
+  db: Database,
+  tool: string,
+  type: ContentType,
+  change: (tx: Tx, report: Report) => Promise<void>,
+): Promise<SavedItem[]> {
+  const { items } = await changeContent(db, async (tx, report) => {
+    await change(tx, {
+      add: (id, result, detail) => report.add(type, id, result, detail),
+      attempt: (id, convert) => report.attempt(type, id, convert),
+    });
     if (report.items.length)
       await tx
         .insert(contentImport)
         .values(report.items.map(({ id, result, detail }) => ({ tool, contentId: id, result, detail })));
-    return report.items;
   });
+  return items.map((item) => ({ ...item, type }));
 }
 
 /** Nothing is overwritten by accident, for example when two runs use the same id. */
-function decide(stored: object | undefined, next: { id: string }, { replace }: Options) {
+function decide(stored: { status: string } | undefined, next: { id: string }, { replace }: Options) {
   const change = compare(stored, next);
   if (change === "updated" && !replace)
     throw new Error(`${next.id} already exists with other content; use a new id, or replace: true to change it`);
-  return change;
+  return { change, detail: stored?.status === "retired" ? "this item is hidden and stays so" : "" };
 }
 
-const hidden = (status: string | undefined) => (status === "retired" ? "this item is hidden and stays so" : "");
-
 export const saveQuestions = (items: unknown[], options: Options = {}, db: Database = getDb()) =>
-  write(db, "save_questions", async (tx, report) => {
-    const known = await loadKnownQuestions(tx);
-    const seen = new Set<string>();
+  write(db, "save_questions", "question", async (tx, report) => {
+    const known = await loadKnownQuestions(tx, items.flatMap((raw) => idOf(raw) ?? []));
+    const checkId = onlyOnce("this call");
     for (const [index, raw] of items.entries()) {
-      const saved = report.attempt("question", idOf(raw) ?? `question ${index + 1}`, () => {
+      const saved = report.attempt(idOf(raw) ?? `question ${index + 1}`, () => {
         const row = parseQuestion(raw);
         known.check(row);
-        const change = decide(known.questions.get(row.id), row, options);
-        if (seen.has(row.id)) throw new Error("this id occurs twice in this call");
-        seen.add(row.id);
-        return { row, change };
+        const decision = decide(known.questions.get(row.id), row, options);
+        checkId(row.id);
+        return { row, ...decision };
       });
       if (!saved) continue;
-      const { row, change } = saved;
+      const { row, change, detail } = saved;
       if (change === "created") await tx.insert(question).values(row);
       else if (change === "updated") await tx.update(question).set(row).where(eq(question.id, row.id));
       known.remember(row);
-      report.add("question", row.id, change);
+      report.add(row.id, change, detail);
     }
   });
 
 export const saveTutorial = (raw: unknown, options: Options = {}, db: Database = getDb()) =>
-  write(db, "save_tutorial", async (tx, report) => {
+  write(db, "save_tutorial", "tutorial", async (tx, report) => {
+    const id = idOf(raw) ?? "";
     const topics = await idsOf(tx, topic);
-    const stored = new Map((await tx.select().from(tutorial)).map((t) => [t.id, t]));
-    const saved = report.attempt("tutorial", idOf(raw) ?? "tutorial", () => {
+    const tutorials = await idsOf(tx, tutorial);
+    const [stored] = await tx.select().from(tutorial).where(eq(tutorial.id, id));
+    const saved = report.attempt(id || "tutorial", () => {
       const parsed = tutorialSchema.parse(raw);
-      const row = { ...parsed, ...parseTutorialId(parsed.id) };
-      if (!topics.has(row.topicId)) throw new Error(`topic ${row.topicId} does not exist`);
-      const before = row.part === 2 ? row.topicId : `${row.topicId}-p${row.part - 1}`;
-      if (row.part > 1 && !stored.has(before)) throw new Error(`write ${before} first`);
-      return { row, change: decide(stored.get(row.id), row, options) };
+      const { topicId, part } = parseTutorialId(parsed.id);
+      if (!topics.has(topicId)) throw new Error(`topic ${topicId} does not exist`);
+      const before = makeTutorialId(topicId, part - 1);
+      if (part > 1 && !tutorials.has(before)) throw new Error(`write ${before} first`);
+      const row = { ...parsed, topicId, part };
+      return { row, ...decide(stored, row, options) };
     });
     if (!saved) return;
-    const { row, change } = saved;
+    const { row, change, detail } = saved;
     if (change === "created") await tx.insert(tutorial).values(row);
-    else if (change === "updated") await tx.update(tutorial).set(row).where(eq(tutorial.id, row.id));
-    report.add("tutorial", row.id, change, hidden(stored.get(row.id)?.status));
+    else if (change === "updated") await tx.update(tutorial).set(row).where(eq(tutorial.id, id));
+    report.add(id, change, detail);
   });
 
 /** Title, level and place come from the plan; only a planned lesson can be written. */
 export const saveLesson = (kind: LessonKind, raw: unknown, options: Options = {}, db: Database = getDb()) =>
-  write(db, kind === "code" ? "save_code_example" : "save_system_design", async (tx, report) => {
-    const planned = new Map((await tx.select().from(lesson).where(eq(lesson.kind, kind))).map((l) => [l.id, l]));
-    const saved = report.attempt(kind, idOf(raw) ?? "lesson", () => {
+  write(db, kind === "code" ? "save_code_example" : "save_system_design", kind, async (tx, report) => {
+    const id = idOf(raw) ?? "";
+    const [stored] = await tx.select().from(lesson).where(and(eq(lesson.kind, kind), eq(lesson.id, id)));
+    const saved = report.attempt(id || "lesson", () => {
       const row = (kind === "code" ? codeLessonSchema : designLessonSchema).parse(raw);
-      const stored = planned.get(row.id);
       if (!stored) throw new Error(`${row.id} is not in the plan; get_content_status lists the ids`);
-      const isNew = stored.status === "planned";
-      return { row, stored, isNew, change: isNew ? ("created" as const) : decide(stored, row, options) };
+      return { row, ...decide(stored.status === "planned" ? undefined : stored, row, options) };
     });
     if (!saved) return;
-    const { row, stored, isNew, change } = saved;
+    const { row, change, detail } = saved;
     if (change !== "unchanged")
       await tx
         .update(lesson)
-        .set({ ...row, ...(isNew && { status: "live" as const, createdAt: new Date() }) })
-        .where(eq(lesson.id, row.id));
-    report.add(kind, row.id, change, hidden(stored.status));
+        .set({ ...row, ...(change === "created" && { status: "live" as const, createdAt: new Date() }) })
+        .where(eq(lesson.id, id));
+    report.add(id, change, detail);
   });
 
-const tables = { question, tutorial, code: lesson, design: lesson };
-export type RetirableType = keyof typeof tables;
+const tables = { question, tutorial, code: lesson, design: lesson } satisfies Record<ContentType, unknown>;
 
 /** Hides an item. It is never deleted: progress refers to it. */
-export const retireContent = (type: RetirableType, id: string, reason: string, db: Database = getDb()) =>
-  write(db, "retire_content", async (tx, report) => {
+export const retireContent = (type: ContentType, id: string, reason: string, db: Database = getDb()) =>
+  write(db, "retire_content", type, async (tx, report) => {
     const table = tables[type];
     const [stored] = await tx.select().from(table).where(eq(table.id, id));
     const exists = stored && stored.status !== "planned" && (!("kind" in stored) || stored.kind === type);
-    if (!exists) return report.add(type, id, "rejected", `there is no ${type} with this id`);
-    if (stored.status === "retired") return report.add(type, id, "unchanged", "was hidden before");
+    if (!exists) return report.add(id, "rejected", `there is no ${type} with this id`);
+    if (stored.status === "retired") return report.add(id, "unchanged", "was hidden before");
     await tx.update(table).set({ status: "retired" }).where(eq(table.id, id));
-    report.add(type, id, "updated", `hidden: ${reason}`);
+    report.add(id, "updated", `hidden: ${reason}`);
   });
