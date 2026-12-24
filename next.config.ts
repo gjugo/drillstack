@@ -1,11 +1,37 @@
 import type { NextConfig } from "next";
 
+const isDev = process.env.NODE_ENV === "development";
+
+/**
+ * Next.js writes inline scripts into prerendered pages, where a nonce is not
+ * possible. The rest still stops scripts, requests and frames of other sites.
+ */
+const contentSecurityPolicy = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' blob: data:",
+  `connect-src 'self'${isDev ? " ws:" : ""}`,
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  // No other site may show the app in a frame and trick someone into a click on "Allow".
+  "frame-ancestors 'none'",
+].join("; ");
+
+const securityHeaders = {
+  "Content-Security-Policy": contentSecurityPolicy,
+  "Permissions-Policy": "camera=(), geolocation=(), microphone=()",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Strict-Transport-Security": "max-age=63072000", // browsers ignore it without https
+  "X-Content-Type-Options": "nosniff",
+};
+
 const nextConfig: NextConfig = {
   // `pnpm dev:phone` opens the app under the address of this computer.
   allowedDevOrigins: process.env.BETTER_AUTH_URL ? [new URL(process.env.BETTER_AUTH_URL).hostname] : [],
-  // No other site may show the app in a frame and trick someone into a click on "Allow".
   headers: async () => [
-    { source: "/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'none'" }] },
+    { source: "/:path*", headers: Object.entries(securityHeaders).map(([key, value]) => ({ key, value })) },
   ],
   cacheComponents: true,
   partialPrefetching: true,

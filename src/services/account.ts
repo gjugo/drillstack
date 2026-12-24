@@ -28,7 +28,7 @@ import { asUser } from "./users";
  */
 export async function exportAccount(userId: string, db: Database = getDb()) {
   const [profile] = await db
-    .select({ email: user.email, name: user.name, role: user.role, createdAt: user.createdAt })
+    .select({ email: user.email, name: user.name, image: user.image, role: user.role, createdAt: user.createdAt })
     .from(user)
     .where(eq(user.id, userId));
   if (!profile) return null;
@@ -55,7 +55,7 @@ export async function exportAccount(userId: string, db: Database = getDb()) {
         .select({ createdAt: session.createdAt, expiresAt: session.expiresAt, ipAddress: session.ipAddress, userAgent: session.userAgent })
         .from(session)
         .where(eq(session.userId, userId)),
-      db.select({ provider: account.providerId, createdAt: account.createdAt }).from(account).where(eq(account.userId, userId)),
+      db.select({ provider: account.providerId, accountId: account.accountId, createdAt: account.createdAt }).from(account).where(eq(account.userId, userId)),
       db
         .select({ program: oauthConsent.clientId, scopes: oauthConsent.scopes, createdAt: oauthConsent.createdAt })
         .from(oauthConsent)

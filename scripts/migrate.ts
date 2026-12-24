@@ -1,13 +1,16 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 
-import { loadEnv } from "./env";
+import { directUrl, isLocalDatabase, loadEnv } from "./env";
 
+// Read before .env.local, which may contain VERCEL too, for example after `vercel env pull`.
+const isDeployment = Boolean(process.env.VERCEL);
 loadEnv();
 
-// Migrations need the direct address, not a connection pooler.
-const url = process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL;
+const url = directUrl();
 if (!url) throw new Error("Set DATABASE_URL_UNPOOLED or DATABASE_URL.");
+// Databases in the cloud are migrated by the deployment, never from a computer.
+if (!isLocalDatabase(url) && !isDeployment) throw new Error("Refused: the database is not on localhost.");
 
 const db = drizzle(url);
 await migrate(db, { migrationsFolder: "src/db/migrations" });

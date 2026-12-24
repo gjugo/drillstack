@@ -20,7 +20,7 @@ test("the consent page says who asks and refuses a changed request", async ({ db
   const consent = response.headers.get("location")!;
 
   const answer = await page.goto(consent);
-  expect(answer?.headers()["content-security-policy"]).toBe("frame-ancestors 'none'");
+  expect(answer?.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
   await expect(page.getByRole("heading", { name: "Allow Claude Code to use Drillstack?" })).toBeVisible();
   await expect(page.getByText("localhost:51234")).toBeVisible();
   await expect(page.getByRole("button", { name: "Allow", exact: true })).toBeVisible();

@@ -22,6 +22,11 @@ export function ensureEnvFile() {
   console.log(`Created ${file}. Set ADMIN_EMAIL in it before you sign in.`);
 }
 
+type Source = Record<string, string | undefined>;
+
+/** Scripts use the direct address of the database, not the one of a connection pooler. */
+export const directUrl = (source: Source = process.env) => source.DATABASE_URL_UNPOOLED || source.DATABASE_URL;
+
 export function isLocalDatabase(url: string | undefined) {
   if (!url || !URL.canParse(url)) return false;
   const { hostname, searchParams } = new URL(url);

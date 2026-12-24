@@ -25,6 +25,10 @@ export default defineConfig({
       BETTER_AUTH_SECRET: authSecret,
       ADMIN_EMAIL: "e2e@example.com",
       DATABASE_URL: databaseUrl,
+      // Never real ones: these win over .env.local, so no test can send an e-mail.
+      RESEND_API_KEY: "",
+      GOOGLE_CLIENT_ID: "test-client",
+      GOOGLE_CLIENT_SECRET: "test-secret",
     },
     reuseExistingServer: false,
   },

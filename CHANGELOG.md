@@ -2,6 +2,11 @@
 
 One dated entry of 2–3 lines per implementation, newest first.
 
+## 2026-12-24: Step 6a, ready to go online
+
+Sign-in links by e-mail through Resend, Google sign-in, error reports by e-mail, a health check, security headers, and settings for Vercel and Neon. Locally nothing changes: links are still printed.
+How to deploy is in `docs/deployment.md`. `pnpm db:seed --target production` imports into the real database after a confirmation.
+
 ## 2026-12-24: Phase 4, features for other users
 
 Registration (closed by default), first steps, data download, account deletion, reports on questions, drafts that the admin releases, and limits on sign-in and API.

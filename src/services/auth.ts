@@ -8,6 +8,7 @@ import { APIError, createAuthMiddleware, getIP, getSessionFromCtx } from "better
 import { nextCookies } from "better-auth/next-js";
 import { jwt, magicLink } from "better-auth/plugins";
 import { eq } from "drizzle-orm";
+import { after } from "next/server.js"; // with the ending, because Playwright loads this file without Next.js
 import { renderUnicodeCompact } from "uqr";
 
 import { env } from "@/config/env";
@@ -15,9 +16,9 @@ import { contentScope, mcpClients, mcpPath } from "@/config/mcp";
 import { site } from "@/config/site";
 import { getDb, type Database } from "@/db/client";
 import * as schema from "@/db/schema";
-import { isPrivateHost } from "@/lib/private-host";
 
 import { consume, countUse } from "./limits";
+import { linkMail, MailError, mailer } from "./mail";
 
 type AuthOptions = {
   baseURL: string;
@@ -27,6 +28,11 @@ type AuthOptions = {
   /** Whether other people may register. */
   isOpen?: boolean;
   sendLink: (link: { email: string; url: string }) => void | Promise<void>;
+  google?: { clientId: string; clientSecret: string };
+  /** The header in which the host puts the real address of the visitor. */
+  addressHeader?: string;
+  /** Keeps the server alive until the work is done. */
+  runInBackground?: (work: Promise<unknown>) => void;
   /** Loads the public description of an MCP client. Tests replace it. */
   fetchClientMetadata?: typeof fetchClientMetadataResource;
 };
@@ -49,12 +55,13 @@ export function createAuth(db: Database, options: AuthOptions) {
     const known = await db.$count(schema.user, eq(schema.user.email, email.toLowerCase()));
     return known > 0 || isAdmin(email) || Boolean(options.isOpen);
   };
+  const runInBackground = options.runInBackground ?? (() => {});
   const deliver = async (link: { email: string; url: string }) => {
     try {
       await options.sendLink(link);
-    } catch {
-      // The error itself may contain the link.
-      console.error("A sign-in link could not be sent.");
+    } catch (error) {
+      // Only errors of our own are known not to contain the link.
+      console.error("A sign-in link could not be sent.", error instanceof MailError ? error.message : "");
     }
   };
 
@@ -64,6 +71,12 @@ export function createAuth(db: Database, options: AuthOptions) {
     secret: options.secret,
     disabledPaths: ["/token"], // would hand out tokens signed with the key of the MCP tokens
     database: drizzleAdapter(db, { provider: "pg", schema }),
+    advanced: {
+      ...(options.addressHeader && { ipAddress: { ipAddressHeaders: [options.addressHeader] } }),
+      ...(options.runInBackground && { backgroundTasks: { handler: options.runInBackground } }),
+    },
+    socialProviders: options.google && { google: { ...options.google, prompt: "select_account" } },
+    account: { updateAccountOnSignIn: false },
     user: {
       additionalFields: {
         role: {
@@ -86,8 +99,20 @@ export function createAuth(db: Database, options: AuthOptions) {
                 code: "REGISTRATION_CLOSED",
                 message: "Registration is closed.",
               });
+            // Google may not have checked it. Such an account would also keep the real owner from becoming the admin.
+            if (!user.emailVerified)
+              throw new APIError("FORBIDDEN", {
+                code: "EMAIL_NOT_VERIFIED",
+                message: "The address is not verified.",
+              });
             return { data: { ...user, role: "user" } };
           },
+        },
+      },
+      account: {
+        create: {
+          // Google is only asked who somebody is, so its tokens are of no use later.
+          before: async (account) => ({ data: { ...account, accessToken: null, refreshToken: null, idToken: null } }),
         },
       },
     },
@@ -112,13 +137,12 @@ export function createAuth(db: Database, options: AuthOptions) {
           // Same answer, equally fast, for every address, so nobody can probe
           // for accounts. That is why all are counted and looked up, and why
           // nothing waits for the delivery or its errors.
-          // Phase 6: wrap it in after(), or a serverless function may stop early.
           const source = ctx?.request ?? ctx?.headers;
           const network = (source && ctx && getIP(source, ctx.context.options)) ?? "unknown";
           // In this order: a refused network does not use up the mailbox.
           const allowed = (await countUse("network", network, db)).allowed && (await countUse("link", email, db)).allowed;
           if (!allowed) throw new APIError("TOO_MANY_REQUESTS", { message: "Too many links." });
-          if (await mayEnter(email)) void deliver({ email, url });
+          if (await mayEnter(email)) runInBackground(deliver({ email, url }));
         },
       }),
       jwt({ disableSettingJwtHeader: true }),
@@ -152,16 +176,19 @@ let auth: ReturnType<typeof createAuth> | undefined;
 
 export function getAuth() {
   if (auth) return auth;
-  const { BETTER_AUTH_URL, BETTER_AUTH_SECRET, ADMIN_EMAIL, REGISTRATION } = env();
-  // An e-mail service comes with phase 6. Links must never end up in real logs.
-  if (!isPrivateHost(new URL(BETTER_AUTH_URL).hostname))
-    throw new Error("Sign-in links are printed, so BETTER_AUTH_URL must be on localhost or in a private network.");
+  const { BETTER_AUTH_URL, BETTER_AUTH_SECRET, ADMIN_EMAIL, REGISTRATION, google } = env();
+  const send = mailer();
   return (auth = createAuth(getDb(), {
     baseURL: BETTER_AUTH_URL,
     secret: BETTER_AUTH_SECRET,
     adminEmail: ADMIN_EMAIL,
     isOpen: REGISTRATION === "open",
-    sendLink: printLink,
+    // A public address always has an e-mail service, see config/env.ts.
+    sendLink: send ? (link) => send(linkMail(link)) : printLink,
+    google,
+    // Vercel replaces what a visitor sends in this header.
+    addressHeader: process.env.VERCEL ? "x-vercel-forwarded-for" : undefined,
+    runInBackground: after,
   }));
 }
 

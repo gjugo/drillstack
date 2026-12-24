@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 
-import { ensureEnvFile, isLocalDatabase, loadEnv } from "./env";
+import { directUrl, ensureEnvFile, isLocalDatabase, loadEnv } from "./env";
 
 function run(command: string, ...args: string[]) {
   const { status } = spawnSync(command, args, { stdio: "inherit" });
@@ -23,7 +23,7 @@ loadEnv();
 const action = process.argv[2];
 if (action === "up") {
   // The migrations run next, on this address.
-  requireLocal(process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL);
+  requireLocal(directUrl());
   up();
 } else if (action === "stop") {
   run("docker", "compose", "stop");

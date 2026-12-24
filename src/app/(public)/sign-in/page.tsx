@@ -25,12 +25,12 @@ export default function SignInPage() {
             <h1>Sign in to {site.name}</h1>
           </CardTitle>
           <CardDescription>
-            You get a link by e-mail. There is no password.
+            There is no password.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <Suspense>
-            <SignInForm />
+            <Form />
           </Suspense>
           <Suspense>
             <Registration />
@@ -39,6 +39,12 @@ export default function SignInPage() {
       </Card>
     </main>
   );
+}
+
+async function Form() {
+  await connection();
+  const { google, mail } = env();
+  return <SignInForm hasGoogle={Boolean(google)} isPrinted={!mail} />;
 }
 
 /** Read for each request: the setting may change without a new build. */
