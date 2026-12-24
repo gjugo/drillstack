@@ -573,7 +573,7 @@ Step 6a comes before phase 5; work through the other steps in order after it.
 |---|---|
 | Hosting | The personal Vercel account on the Hobby plan, not the second account used for another website. The CLI keeps a separate login for it: `vercel --global-config ~/.vercel-drillstack`. Check `vercel whoami` before every change |
 | Deployments | The project is connected to the GitHub repository: a merge to `main` goes to production, a pull request gets a preview. Do not import the repository into Vercel before the 6a code is merged |
-| Address | A free `<project>.vercel.app` address for now, `drillstack.vercel.app` if it is free. A domain of our own is bought in step 6d |
+| Address | The free address `drillstack-app.vercel.app` for now; `drillstack.vercel.app` belongs to somebody else. A domain of our own is bought in step 6d |
 | E-mail | Resend, sending from `onboarding@resend.dev` for now. It delivers **only to the address of the Resend account itself**, so `ADMIN_EMAIL` in production must be that address, and nobody else can sign in by e-mail |
 | E-mail limits | Free plan: 100 e-mails a day, 3,000 a month, 3 domains |
 | API key | Stored only in Vercel as a secret, never in the repository or in a chat |
@@ -582,12 +582,12 @@ A `.vercel.app` address cannot be used to send e-mail, because Resend asks for a
 
 **6a. Go live for you alone**
 
-- [ ] Vercel login for the personal account, and `ADMIN_EMAIL` equal to the address of the Resend account.
+- [x] Vercel login for the personal account, and `ADMIN_EMAIL` equal to the address of the Resend account.
 - [ ] Vercel project and Neon database, both in Frankfurt, with a separate database branch for previews.
-- [ ] Production secrets in Vercel, different from the local ones. Migrations run as part of the deployment.
+- [x] Production secrets in Vercel, different from the local ones. Migrations run as part of the deployment.
 - [ ] Sign-in links through Resend. The sender is a setting, so that the change to our own domain needs no code. Locally the links are still printed in the terminal.
 - [ ] Google sign-in with the production address.
-- [ ] Tell Better Auth which header holds the real client address (`advanced.ipAddress`), and check that a forged `x-forwarded-for` does not get around the sign-in limits (ADR 0008).
+- [x] Tell Better Auth which header holds the real client address (`advanced.ipAddress`), and check that a forged `x-forwarded-for` does not get around the sign-in limits (ADR 0008).
 - [ ] Security headers, error tracking, and an alert when the site is down.
 - [ ] Import the content into production with an explicit `--target production` switch that asks for confirmation.
 
@@ -646,7 +646,7 @@ Suggested defaults, so that work can start:
 1. **Sign-in:** e-mail link locally, plus Google in production.
 2. **Region:** Frankfurt for app and database.
 3. **Content for other users:** all content is shared; nobody gets private content.
-4. **Repository:** private.
+4. **Repository:** public since 24 December 2026; content and personal progress stay out of it.
 5. **Domain:** the name is **Drillstack**, the tagline "Learn it. Drill it. Own it." Check domain, app stores and trademarks (EUIPO, WIPO) before buying it in step 6d, or earlier if you want to be sure of the name. Until then the app runs on a free `.vercel.app` address. Keep name and tagline in one place, `config/site.ts`.
 
 ## 12. First instruction for Claude Code
