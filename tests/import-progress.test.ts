@@ -79,7 +79,7 @@ describe("an example profile", () => {
       { userId, day: "2026-12-20", answered: 11, correct: 6, points: 90, reviewDone: true, mixDone: false },
       { userId, day: "2026-12-21", answered: 4, correct: 4, points: 60, reviewDone: false, mixDone: true },
     ]);
-    expect(await db.select().from(contentDone).orderBy(contentDone.kind)).toEqual([
+    expect(await db.select().from(contentDone).orderBy(contentDone.kind)).toMatchObject([
       { userId, kind: "code", contentId: "java-01", doneOn: "2026-12-21" },
       { userId, kind: "design", contentId: "gcp-01", doneOn: "2026-12-21" },
       { userId, kind: "tutorial", contentId: "java-01", doneOn: "2026-12-20" },

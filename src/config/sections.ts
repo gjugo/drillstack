@@ -6,3 +6,5 @@ export const sections = [
   { id: "code", title: "Practical coding" },
   { id: "design", title: "System design" },
 ] as const;
+
+export type SectionId = (typeof sections)[number]["id"];

@@ -93,6 +93,10 @@ export const contentDone = pgTable(
     kind: text("kind", { enum: contentKinds }).notNull(),
     contentId: text("content_id").notNull(),
     doneOn: date("done_on").notNull(), // the user's local date
+    // Orders what was finished on the same day, so that tracks can take turns.
+    finishedAt: timestamp("finished_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (t) => [
     primaryKey({ columns: [t.userId, t.kind, t.contentId] }),
@@ -127,6 +131,8 @@ export const sessionItem = pgTable(
     position: integer("position").notNull(),
     questionId: questionId(),
     options: text("options").array(), // shuffled order as shown; null for open prompts
+    // The user has seen the answer before answering, so it never counts for the leaderboard.
+    revealedAt: timestamp("revealed_at", { withTimezone: true }),
   },
   (t) => [
     primaryKey({ columns: [t.sessionId, t.position] }),

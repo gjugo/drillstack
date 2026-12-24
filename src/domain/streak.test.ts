@@ -1,7 +1,6 @@
-import { existsSync, readFileSync } from "node:fs";
-import { runInNewContext } from "node:vm";
-
 import { describe, expect, test } from "vitest";
+
+import { hasOldApp, oldRules } from "../../tests/old-app";
 
 import { addDays } from "./day";
 import { streak } from "./streak";
@@ -23,17 +22,10 @@ describe("streak", () => {
   });
 });
 
-// The old app is not in the repository, so this runs on the owner's computer only.
-const oldApp = "reference/interview-drill.html";
-test.skipIf(!existsSync(oldApp))("agrees with the old app", () => {
-  // Runs the original rules (object L) from the reference HTML.
-  const html = readFileSync(oldApp, "utf8");
-  const start = html.indexOf("const L={");
-  const end = html.indexOf("if(typeof module", start);
-  expect(start).toBeGreaterThan(0);
-  const old = runInNewContext(`${html.slice(start, end)};L`) as {
+test.skipIf(!hasOldApp)("agrees with the old app", () => {
+  const old = oldRules<{
     streak(days: Record<string, { done: boolean }>, today: string): { cur: number; best: number };
-  };
+  }>();
 
   // every pattern of finished days over ten days, around New Year
   const days = Array.from({ length: 10 }, (_, i) => addDays("2026-12-26", i));
