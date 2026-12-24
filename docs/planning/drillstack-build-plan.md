@@ -540,6 +540,8 @@ ADMIN_EMAIL=<your e-mail>
 
 ### Phase 4: features for other users ✅
 
+**Finished** (PR 4).
+
 - [x] Registration with e-mail verification, behind a setting that keeps it closed.
 - [x] A short start: choose tracks and level, then the first tutorial.
 - [x] Data export and account deletion.
