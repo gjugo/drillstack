@@ -609,6 +609,7 @@ A `.vercel.app` address cannot be used to send e-mail, because Resend asks for a
 - [ ] Move to the domain: add it in Vercel, verify it in Resend and change the sender, change `BETTER_AUTH_URL` and the Google sign-in address, connect Claude again at the new `/api/mcp`. Everybody signs in once more; progress stays.
 - [ ] Privacy page and terms. Users in the EU mean GDPR applies; have the texts checked.
 - [ ] Protection against bots at registration.
+- [ ] Visitors can try the app without registration (decided on 25 December 2026). Suggested: a "Try it" button on the sign-in page leads to a few fixed sample questions and one tutorial. Answers are checked on the server as always, but nothing is saved: no points, streak or leaderboard. At the end comes an invitation to register. Needs a limit per network address, and a test that visitors reach only the samples.
 - [ ] Switch new content to `draft` with release in the admin page.
 - [ ] Move from Vercel Hobby to Pro if there is anything commercial about it; Hobby is for personal, non-commercial use only.
 - [ ] Invite three people first, then open registration.
@@ -648,6 +649,7 @@ Suggested defaults, so that work can start:
 3. **Content for other users:** all content is shared; nobody gets private content.
 4. **Repository:** public since 24 December 2026; content and personal progress stay out of it.
 5. **Domain:** the name is **Drillstack**, the tagline "Learn it. Drill it. Own it." Check domain, app stores and trademarks (EUIPO, WIPO) before buying it in step 6d, or earlier if you want to be sure of the name. Until then the app runs on a free `.vercel.app` address. Keep name and tagline in one place, `config/site.ts`.
+6. **Trying without registration:** which questions and which tutorial visitors see. Decide before building it in step 6d.
 
 ## 12. First instruction for Claude Code
 
