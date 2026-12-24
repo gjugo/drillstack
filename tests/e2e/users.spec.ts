@@ -123,3 +123,9 @@ test("a draft is visible to the admin only, until it is released", async ({ sign
   await page.reload(); // "not found" was in the cache
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
 });
+
+test("the admin can cause an error on purpose", async ({ signedInPage: admin }) => {
+  await admin.goto("/admin");
+  await clickUntil(admin, "Send a test error", () => expect(admin.getByText("The server had its error.")).toBeVisible({ timeout: 2000 }));
+  await expect(admin.getByRole("heading", { name: "Content" })).toBeVisible(); // the page itself goes on working
+});

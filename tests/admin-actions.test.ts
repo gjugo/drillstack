@@ -7,7 +7,7 @@ import { startQuiz } from "@/services/quiz";
 import { getOpenReports, reportQuestion } from "@/services/reports";
 import { getSettings } from "@/services/users";
 
-import { hideAction, releaseAction, resolveReportsAction } from "@/app/(app)/admin/actions";
+import { hideAction, releaseAction, resolveReportsAction, testErrorAction } from "@/app/(app)/admin/actions";
 import { deleteAccountAction, reportQuestionAction, saveSettingsAction, startAccountAction } from "@/app/(app)/actions";
 
 import { createFilledDb } from "./db";
@@ -45,6 +45,12 @@ test("only an admin can release, hide and close reports", async () => {
   await reportQuestion("ann", asked.questionId, "Wrong", db);
   await hideAction({ type: "question", id: asked.questionId });
   expect(await getOpenReports(db)).toEqual([]);
+});
+
+test("only an admin can cause the test error, and it is not swallowed", async () => {
+  expect(await testErrorAction()).toEqual({ error: "Only an admin can do this." });
+  state.userId = "bob";
+  await expect(testErrorAction()).rejects.toMatchObject({ name: "TestError" });
 });
 
 test("an account is deleted only with its own address", async () => {

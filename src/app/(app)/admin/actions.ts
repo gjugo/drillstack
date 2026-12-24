@@ -39,3 +39,14 @@ export async function hideAction(input: { type: ContentType; id: string }) {
 export async function resolveReportsAction(input: { questionId: string }) {
   return runAdmin(z.object({ questionId: id }), input, ({ questionId }) => resolveReports(questionId));
 }
+
+class TestError extends Error {
+  name = "TestError";
+}
+
+/** Fails on purpose, to see whether errors of the server reach the admin by e-mail. */
+export async function testErrorAction() {
+  return runAdmin(z.undefined(), undefined, async () => {
+    throw new TestError("An admin asked for this error.");
+  });
+}
