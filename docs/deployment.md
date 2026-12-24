@@ -18,6 +18,13 @@ Never put these values into the repository or a chat. A change needs a new deplo
 
 In the Google Cloud console the redirect address is `https://<address>/api/auth/callback/google`.
 
+## Protecting previews
+
+The database branch of a preview may hold a copy of the real data, and this repository is public. Before the first pull request gets a preview, check in the project settings under Deployment Protection:
+
+- **Vercel Authentication** is on for previews, so that only the team can open them.
+- **Git Fork Protection** is on, so that a pull request from a stranger's fork is not built without approval.
+
 ## Watching
 
 - **Errors** in production arrive by e-mail at `ADMIN_EMAIL`. The details are in the logs in Vercel.
