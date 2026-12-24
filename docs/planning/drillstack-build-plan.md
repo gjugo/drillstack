@@ -82,7 +82,7 @@ CREATE TABLE user_settings (
   mode           text NOT NULL DEFAULT 'quiz' CHECK (mode IN ('quiz','flash')),
   timezone       text NOT NULL DEFAULT 'Europe/Zagreb',
   quiet          boolean NOT NULL DEFAULT false,
-  nickname       text UNIQUE,
+  nickname       text,                        -- unique index on lower(nickname)
   on_leaderboard boolean NOT NULL DEFAULT false,
   CHECK (NOT on_leaderboard OR nickname IS NOT NULL)
 );
@@ -555,11 +555,11 @@ ADMIN_EMAIL=<your e-mail>
 
 Comes after step 6a. The board only matters once other people use the app.
 
-- [ ] Nickname and opt-in; off by default.
-- [ ] This week, this month and all time, with your own place always shown.
-- [ ] Weekly board as the default, so that new users have a chance.
-- [ ] Simple checks for cheating: answers under one second, unusual numbers per day.
-- [ ] A script that creates test users and answers, for local use only.
+- [x] Nickname and opt-in; off by default.
+- [x] This week, this month and all time, with your own place always shown.
+- [x] Weekly board as the default, so that new users have a chance.
+- [x] Simple checks for cheating: answers under one second, unusual numbers per day.
+- [x] A script that creates test users and answers, for local use only.
 
 **Done when:** the board is right for the test users, and repeating a question, flashcards and open prompts do not change it.
 
@@ -588,7 +588,7 @@ A `.vercel.app` address cannot be used to send e-mail, because Resend asks for a
 - [x] Sign-in links through Resend. The sender is a setting, so that the change to our own domain needs no code. Locally the links are still printed in the terminal.
 - [ ] Google sign-in with the production address. **To do later** (postponed on 25 December 2026; the code is ready, and sign-in by e-mail works without it). Create an OAuth client in the Google Cloud console with the redirect address `https://drillstack-app.vercel.app/api/auth/callback/google`, store `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in Vercel for production only, deploy again, and try it. Needed before 6d at the latest.
 - [x] Tell Better Auth which header holds the real client address (`advanced.ipAddress`), and check that a forged `x-forwarded-for` does not get around the sign-in limits (ADR 0008).
-- [ ] Security headers, error tracking, and an alert when the site is down.
+- [x] Security headers, error tracking, and an alert when the site is down.
 - [x] Import the content into production with an explicit `--target production` switch that asks for confirmation.
 
 **6b. Connect the scheduled tasks**
