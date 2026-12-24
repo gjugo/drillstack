@@ -8,6 +8,7 @@ import { getDb, type Database } from "@/db/client";
 import { contentImport, lesson, question, topic, tutorial } from "@/db/schema";
 
 import { changeContent } from "./import/change";
+import { saveTools } from "./import/edited";
 import { idOf, idsOf, onlyOnce, type Tx } from "./import/ids";
 import { loadKnownQuestions } from "./import/known-questions";
 import { compare, type ItemResult, type Result } from "./import/report";
@@ -56,7 +57,7 @@ function decide(stored: { status: string } | undefined, next: { id: string }, { 
 }
 
 export const saveQuestions = (items: unknown[], options: Options = {}, db: Database = getDb()) =>
-  write(db, "save_questions", "question", async (tx, report) => {
+  write(db, saveTools.question, "question", async (tx, report) => {
     const known = await loadKnownQuestions(tx, items.flatMap((raw) => idOf(raw) ?? []));
     const checkId = onlyOnce("this call");
     for (const [index, raw] of items.entries()) {
@@ -77,7 +78,7 @@ export const saveQuestions = (items: unknown[], options: Options = {}, db: Datab
   });
 
 export const saveTutorial = (raw: unknown, options: Options = {}, db: Database = getDb()) =>
-  write(db, "save_tutorial", "tutorial", async (tx, report) => {
+  write(db, saveTools.tutorial, "tutorial", async (tx, report) => {
     const id = idOf(raw) ?? "";
     const topics = await idsOf(tx, topic);
     const tutorials = await idsOf(tx, tutorial);
@@ -100,7 +101,7 @@ export const saveTutorial = (raw: unknown, options: Options = {}, db: Database =
 
 /** Title, level and place come from the plan; only a planned lesson can be written. */
 export const saveLesson = (kind: LessonKind, raw: unknown, options: Options = {}, db: Database = getDb()) =>
-  write(db, kind === "code" ? "save_code_example" : "save_system_design", kind, async (tx, report) => {
+  write(db, saveTools[kind], kind, async (tx, report) => {
     const id = idOf(raw) ?? "";
     const [stored] = await tx.select().from(lesson).where(and(eq(lesson.kind, kind), eq(lesson.id, id)));
     const saved = report.attempt(id || "lesson", () => {

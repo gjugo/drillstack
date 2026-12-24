@@ -39,6 +39,10 @@ function print(title: string, report: ImportReport) {
   console.table(report.counts());
   for (const { type, id, detail } of report.rejected)
     console.log(`rejected ${type} ${id}: ${detail}`);
+  if (report.kept.length) {
+    console.log("\nNot overwritten, because they were written or corrected through the MCP tools:");
+    for (const { type, id } of report.kept) console.log(`  ${type} ${id}`);
+  }
 }
 
 const db = drizzle(url, { schema });

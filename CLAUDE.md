@@ -21,7 +21,7 @@ Node 24 (`nvm use`), pnpm and Docker.
 | Command | What it does |
 |---|---|
 | `pnpm db:up` | Starts Postgres and runs the migrations; creates `.env.local` on a fresh checkout |
-| `pnpm db:seed` | Imports `seed/`; safe to repeat. `--content-only` leaves your progress alone |
+| `pnpm db:seed` | Imports `seed/`; safe to repeat, and keeps what was corrected through the MCP tools. `--content-only` leaves your progress alone |
 | `pnpm db:generate --name <name>` | Writes a migration after a change in `src/db/schema` |
 | `pnpm auth:generate` | Rewrites `src/db/schema/auth.ts` after a change in the Better Auth plugins |
 | `pnpm dev` | App on http://localhost:3000, test page at `/styleguide` |
