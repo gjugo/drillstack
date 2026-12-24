@@ -1,0 +1,65 @@
+import { expect, test } from "vitest";
+
+import { hasOldApp, oldRules, seeded } from "../../tests/old-app";
+
+import { nextContent } from "./next-content";
+
+const topics = new Map([
+  ["java", ["java-01", "java-02", "java-03"]],
+  ["react", ["react-01", "react-02"]],
+]);
+const plan = { tracks: ["java", "react"], topics, history: [] as string[], isAvailable: () => true, parts: 4 };
+
+test("tracks take turns in reading order", () => {
+  expect(nextContent(plan)).toBe("java-01");
+  expect(nextContent({ ...plan, history: ["java-01"] })).toBe("react-01");
+  expect(nextContent({ ...plan, history: ["java-01", "react-01"] })).toBe("java-02");
+});
+test("priority topics lead and continue with extra parts", () => {
+  const priority = new Set(["react-02"]);
+  expect(nextContent({ ...plan, priority })).toBe("react-02");
+  // every second one may be something else
+  expect(nextContent({ ...plan, priority, history: ["react-02"] })).toBe("java-01");
+  expect(nextContent({ ...plan, priority, history: ["react-02", "java-01"] })).toBe("react-02-p2");
+});
+test("skips topics that are off or not written yet", () => {
+  expect(nextContent({ ...plan, off: new Set(["java-01"]) })).toBe("java-02");
+  expect(nextContent({ ...plan, isAvailable: (id) => id === "react-02" })).toBe("react-02");
+  expect(nextContent({ ...plan, isAvailable: () => false })).toBeUndefined();
+});
+
+test.skipIf(!hasOldApp)("agrees with the old app", () => {
+  type Flags = Record<string, 1>;
+  const old = oldRules<{
+    tutPick(
+      o: { tracks: string[]; topics: Record<string, string[]>; off: Flags; prio: Flags; read: Flags; hist: string[]; skip: Set<string>; has(id: string): boolean },
+      parts: number,
+    ): string | null;
+  }>();
+  const flags = (ids: Iterable<string>): Flags => Object.fromEntries([...ids].map((id) => [id, 1]));
+
+  for (let seed = 1; seed <= 300; seed++) {
+    const random = seeded(seed);
+    const all = new Map(["java", "react", "seo"].map((t) => [t, Array.from({ length: 5 }, (_, i) => `${t}-0${i + 1}`)]));
+    const tracks = [...all.keys()].filter(() => random() < 0.8);
+    const some = (share: number) => new Set([...all.values()].flat().filter(() => random() < share));
+    const [off, missing] = [some(0.2), some(0.2)];
+    const priority = new Set([...some(0.2)].filter((id) => !off.has(id)));
+    const isAvailable = (id: string) => !missing.has(id);
+    const parts = seed % 2 ? 4 : 1;
+
+    // work through the whole plan, one item after the other
+    const history: string[] = [];
+    for (;;) {
+      const next = nextContent({ tracks, topics: all, off, priority, history, isAvailable, parts });
+      expect(next ?? null).toBe(
+        old.tutPick(
+          { tracks, topics: Object.fromEntries(all), off: flags(off), prio: flags(priority), read: flags(history), hist: history, skip: new Set(), has: isAvailable },
+          parts,
+        ),
+      );
+      if (!next) break;
+      history.push(next);
+    }
+  }
+});

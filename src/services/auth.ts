@@ -3,11 +3,13 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { magicLink } from "better-auth/plugins";
+import { renderUnicodeCompact } from "uqr";
 
 import { env } from "@/config/env";
 import { site } from "@/config/site";
 import { getDb, type Database } from "@/db/client";
 import * as schema from "@/db/schema";
+import { isPrivateHost } from "@/lib/private-host";
 
 type AuthOptions = {
   baseURL: string;
@@ -76,6 +78,8 @@ export function createAuth(db: Database, options: AuthOptions) {
 
 function printLink({ email, url }: { email: string; url: string }) {
   console.log(`\nSign-in link for ${email} (valid for 5 minutes):\n${url}\n`);
+  // Nobody wants to type this on a phone (`pnpm dev:phone`).
+  if (new URL(url).hostname !== "localhost") console.log(renderUnicodeCompact(url));
 }
 
 let auth: ReturnType<typeof createAuth> | undefined;
@@ -84,8 +88,8 @@ export function getAuth() {
   if (auth) return auth;
   const { BETTER_AUTH_URL, BETTER_AUTH_SECRET, ADMIN_EMAIL } = env();
   // An e-mail service comes with phase 6. Links must never end up in real logs.
-  if (new URL(BETTER_AUTH_URL).hostname !== "localhost")
-    throw new Error("Sign-in links are printed, so BETTER_AUTH_URL must be on localhost.");
+  if (!isPrivateHost(new URL(BETTER_AUTH_URL).hostname))
+    throw new Error("Sign-in links are printed, so BETTER_AUTH_URL must be on localhost or in a private network.");
   return (auth = createAuth(getDb(), {
     baseURL: BETTER_AUTH_URL,
     secret: BETTER_AUTH_SECRET,

@@ -1,0 +1,23 @@
+import type { Level, Mode } from "./settings";
+
+export const topicLevelNames = {
+  intro: "Introduction",
+  basic: "Basic",
+  medium: "Medium",
+  advanced: "Advanced",
+} as const;
+
+export const categoryNames: Record<string, string> = {
+  ai: "AI system",
+  business: "Business app",
+  data: "Data and analytics",
+  classic: "Classic interview design",
+};
+
+export const levelNames: Record<Level, { label: string; hint: string }> = {
+  junior: { label: "Junior", hint: "Fundamentals first." },
+  mid: { label: "Mid-level", hint: "Everyday working knowledge." },
+  senior: { label: "Senior", hint: "Trade-offs and pitfalls." },
+};
+
+export const modeNames: Record<Mode, string> = { quiz: "Quiz", flash: "Flashcards" };

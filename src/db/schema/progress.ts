@@ -15,16 +15,11 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
-import { defaultTimezone, levels, modes } from "../../config/settings";
+import { areas, contentKinds, defaultTimezone, levels, modes, quizKinds, topicStates } from "../../config/settings";
 
 import { user } from "./auth";
 import { question, topic } from "./content";
 import { oneOf } from "./helpers";
-
-const topicStates = ["off", "priority"] as const;
-const sessionKinds = ["daily", "mix"] as const;
-const areas = ["quiz", "tutorial", "code", "design"] as const;
-const contentKinds = ["tutorial", "code", "design"] as const;
 
 const userId = () =>
   text("user_id")
@@ -93,6 +88,10 @@ export const contentDone = pgTable(
     kind: text("kind", { enum: contentKinds }).notNull(),
     contentId: text("content_id").notNull(),
     doneOn: date("done_on").notNull(), // the user's local date
+    // Orders what was finished on the same day, so that tracks can take turns.
+    finishedAt: timestamp("finished_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (t) => [
     primaryKey({ columns: [t.userId, t.kind, t.contentId] }),
@@ -105,7 +104,7 @@ export const quizSession = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     userId: userId(),
-    kind: text("kind", { enum: sessionKinds }).notNull(),
+    kind: text("kind", { enum: quizKinds }).notNull(),
     day: date("day").notNull(),
     mode: text("mode", { enum: modes }).notNull(),
     required: integer("required").notNull(), // questions needed to finish the day's set
@@ -113,7 +112,7 @@ export const quizSession = pgTable(
   },
   (t) => [
     unique("quiz_session_user_kind_day").on(t.userId, t.kind, t.day),
-    oneOf("quiz_session_kind_check", t.kind, sessionKinds),
+    oneOf("quiz_session_kind_check", t.kind, quizKinds),
     oneOf("quiz_session_mode_check", t.mode, modes),
   ],
 );
@@ -127,6 +126,8 @@ export const sessionItem = pgTable(
     position: integer("position").notNull(),
     questionId: questionId(),
     options: text("options").array(), // shuffled order as shown; null for open prompts
+    // The user has seen the answer before answering, so it never counts for the leaderboard.
+    revealedAt: timestamp("revealed_at", { withTimezone: true }),
   },
   (t) => [
     primaryKey({ columns: [t.sessionId, t.position] }),

@@ -8,12 +8,11 @@ import { parseArgs } from "node:util";
 import { drizzle } from "drizzle-orm/node-postgres";
 
 import * as schema from "../src/db/schema";
-import { localDay } from "../src/domain/day";
 import { importContent } from "../src/services/import/content";
 import { importProgress } from "../src/services/import/progress";
 import type { ImportReport } from "../src/services/import/report";
 import { getTotals } from "../src/services/progress";
-import { ensureAdmin, getTimezone } from "../src/services/users";
+import { ensureAdmin, getToday } from "../src/services/users";
 import { isLocalDatabase, loadEnv } from "./env";
 import { readContent, readProgress } from "./read-export";
 
@@ -55,7 +54,7 @@ try {
     const admin = await ensureAdmin(db, adminEmail);
     const { report, exportedPoints } = await importProgress(db, admin.id, progress);
     print("Your progress", report);
-    const today = localDay(await getTimezone(db, admin.id));
+    const today = await getToday(admin.id, db);
     const totals = await getTotals(db, admin.id, today);
     console.log(
       `Points: ${totals.points} (export: ${exportedPoints}). ` +

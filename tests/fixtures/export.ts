@@ -99,6 +99,18 @@ export const systemDesign = {
   services: { api: { name: "API", what: "Serves", why: "Simple", instead: "A monolith" } },
   steps: [
     { title: "Goals", text: "What it must do", points: [term] },
+    {
+      title: "Request",
+      text: "One order",
+      sequence: {
+        actors: ["Browser", "API"],
+        messages: [
+          { from: "Browser", to: "API", text: "POST /orders", kind: "ok" },
+          { from: "API", to: "API", text: "check the stock", kind: "note" },
+          { from: "API", to: "Browser", text: "409 sold out", kind: "deny" },
+        ],
+      },
+    },
     { title: "Flow", text: "How it runs", diagram: "arch", focus: ["user", "api"], services: ["api"] },
     {
       title: "Data",
@@ -197,3 +209,22 @@ export const exampleExport = (): ContentExport =>
     code: [plan(undefined, "java-01", "java-02", "react-01"), { name: "java-01", data: codeExample }],
     arch: [plan("business", "gcp-01", "aws-01"), { name: "aws-01", data: systemDesign }],
   });
+
+/** Enough questions for a whole day: 14 on what "java-01" teaches and 14 on design. */
+export function fullExport(): ContentExport {
+  const content = exampleExport();
+  const bulk = (prefix: string, extra: object) =>
+    Array.from({ length: 14 }, (_, i) =>
+      choice(`${prefix}-${i}`, { why: `Secret reason ${prefix}-${i}.`, about: "Secret background.", ...extra }),
+    );
+  content.packs.push({
+    name: "bulk",
+    data: {
+      id: "bulk",
+      title: "Bulk",
+      added,
+      questions: [...bulk("bulk-java", {}), ...bulk("bulk-design", { track: "design", topic: "Basics", syl: "design-01" })],
+    },
+  });
+  return content;
+}

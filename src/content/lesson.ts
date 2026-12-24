@@ -129,6 +129,29 @@ export const tableModelSchema = z
     });
   });
 
+/** Who talks to whom, in order. */
+export const sequenceSchema = z
+  .strictObject({
+    actors: z.array(text).min(2).max(5),
+    messages: z
+      .array(
+        z.strictObject({
+          from: text,
+          to: text, // the same as `from` for an internal step
+          text,
+          kind: z.enum(["ok", "deny", "note"]).default("ok"),
+        }),
+      )
+      .min(1),
+  })
+  .superRefine(({ actors, messages }, ctx) => {
+    for (const actor of duplicates(actors)) ctx.addIssue(issue(["actors"], `"${actor}" is listed twice`));
+    messages.forEach(({ from, to }, i) => {
+      for (const actor of [from, to])
+        if (!actors.includes(actor)) ctx.addIssue(issue(["messages", i], `"${actor}" is not one of the actors`));
+    });
+  });
+
 export const designBodySchema = z
   .strictObject({
     brief: text,
@@ -147,6 +170,7 @@ export const designBodySchema = z
           focus: z.array(text).optional(), // boxes of the diagram to highlight
           services: z.array(text).optional(),
           model: tableModelSchema.optional(),
+          sequence: sequenceSchema.optional(),
           code: z
             .array(
               z.strictObject({
@@ -182,4 +206,7 @@ export const designLessonSchema = z.strictObject({ ...written, body: designBodyS
 
 export type CodeBody = z.infer<typeof codeBodySchema>;
 export type DesignBody = z.infer<typeof designBodySchema>;
+export type Diagram = z.infer<typeof diagramSchema>;
+export type TableModel = z.infer<typeof tableModelSchema>;
+export type Sequence = z.infer<typeof sequenceSchema>;
 export type LessonBody = CodeBody | DesignBody;

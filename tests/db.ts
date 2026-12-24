@@ -4,8 +4,13 @@ import { PgTable } from "drizzle-orm/pg-core";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 
+import { defaultTimezone } from "@/config/settings";
 import type { Database } from "@/db/client";
 import * as schema from "@/db/schema";
+import { localDay } from "@/domain/day";
+import { importContent } from "@/services/import/content";
+
+import { fullExport } from "./fixtures/export";
 
 /** Starting Postgres takes most of a second, a copy a tenth of that. */
 let template: Promise<PGlite> | undefined;
@@ -20,6 +25,16 @@ async function createTemplate() {
 export async function createTestDb(): Promise<Database> {
   const client = await (await (template ??= createTemplate())).clone();
   return drizzle(client as PGlite, { schema });
+}
+
+export const today = localDay(defaultTimezone);
+
+/** The same with the made-up content, and with the users ann and bob. */
+export async function createFilledDb() {
+  const db = await createTestDb();
+  await importContent(db, fullExport());
+  await db.insert(schema.user).values(["ann", "bob"].map((id) => ({ id, name: id, email: `${id}@example.com` })));
+  return db;
 }
 
 /** Every row of every table, to prove that something changed nothing. */

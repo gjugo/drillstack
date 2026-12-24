@@ -1,0 +1,2 @@
+ALTER TABLE "content_done" ADD COLUMN "finished_at" timestamp with time zone DEFAULT now() NOT NULL;--> statement-breakpoint
+ALTER TABLE "session_item" ADD COLUMN "revealed_at" timestamp with time zone;

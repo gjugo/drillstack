@@ -1,32 +1,84 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
+import type { SectionId } from "@/config/sections";
 import { getDb, type Database } from "@/db/client";
-import { dailyProgress } from "@/db/schema";
-import { localDay, type Day } from "@/domain/day";
+import { contentDone, dailyProgress, question, reviewCard, track } from "@/db/schema";
+import type { Day } from "@/domain/day";
+import { newRewards, sectionsDone, type DoneMap, type NewReward } from "@/domain/rewards";
 import { streak } from "@/domain/streak";
 
-import { getTimezone } from "./users";
+import { getToday } from "./users";
+
+const getDays = (db: Database, userId: string) =>
+  db.select().from(dailyProgress).where(eq(dailyProgress.userId, userId)).orderBy(dailyProgress.day);
+
+type DayRow = Awaited<ReturnType<typeof getDays>>[number];
+
+const totals = (days: DayRow[], today: Day) => ({
+  points: days.reduce((total, d) => total + d.points, 0),
+  streak: streak(days.filter((d) => d.reviewDone).map((d) => d.day), today),
+});
 
 /** Total points and streak of one user. */
 export async function getTotals(db: Database, userId: string, today: Day) {
-  const days = await db
-    .select({
-      day: dailyProgress.day,
-      points: dailyProgress.points,
-      reviewDone: dailyProgress.reviewDone,
-    })
-    .from(dailyProgress)
-    .where(eq(dailyProgress.userId, userId));
-  const finished = days.filter((d) => d.reviewDone).map((d) => d.day);
-  return {
-    points: days.reduce((total, d) => total + d.points, 0),
-    days: days.length,
-    streak: streak(finished, today),
-  };
+  const days = await getDays(db, userId);
+  return { days: days.length, pointsToday: days.find((d) => d.day === today)?.points ?? 0, ...totals(days, today) };
 }
 
-/** The same for today in the user's own time zone. */
-export async function getOverview(userId: string) {
-  const db = getDb();
-  return getTotals(db, userId, localDay(await getTimezone(db, userId)));
+function doneMap(days: DayRow[], finished: { kind: SectionId; doneOn: Day }[]): DoneMap {
+  const done = new Map<Day, Set<SectionId>>();
+  const add = (day: Day, section: SectionId) => done.set(day, (done.get(day) ?? new Set()).add(section));
+  for (const { day, reviewDone, mixDone } of days) {
+    if (reviewDone) add(day, "review");
+    if (mixDone) add(day, "mix");
+  }
+  for (const { kind, doneOn } of finished) add(doneOn, kind);
+  return done;
+}
+
+const getFinished = (db: Database, userId: string) =>
+  db
+    .select({ kind: contentDone.kind, doneOn: contentDone.doneOn })
+    .from(contentDone)
+    .where(eq(contentDone.userId, userId));
+
+/** The finished sections of every day. */
+export async function getDone(db: Database, userId: string) {
+  const [days, finished] = [await getDays(db, userId), await getFinished(db, userId)];
+  return doneMap(days, finished);
+}
+
+/** Everything the progress screens show. */
+export async function getProgress(userId: string, db: Database = getDb()) {
+  const [today, days, finished] = await Promise.all([
+    getToday(userId, db),
+    getDays(db, userId),
+    getFinished(db, userId),
+  ]);
+  return { today, days, done: doneMap(days, finished), ...totals(days, today) };
+}
+
+/** Right and wrong answers per track, for tracks that were practised. */
+export const getAccuracy = (userId: string, db: Database = getDb()) =>
+  db
+    .select({
+      id: track.id,
+      title: track.title,
+      right: sql<number>`sum(${reviewCard.rightCount})::int`,
+      answered: sql<number>`sum(${reviewCard.rightCount} + ${reviewCard.wrongCount})::int`,
+    })
+    .from(reviewCard)
+    .innerJoin(question, eq(question.id, reviewCard.questionId))
+    .innerJoin(track, eq(track.id, question.trackId))
+    .where(eq(reviewCard.userId, userId))
+    .groupBy(track.id)
+    .orderBy(track.position);
+
+/** A section that has just been finished, and what that wins. */
+export type Celebration = { section: SectionId; doneToday: number; rewards: NewReward[] };
+
+export function celebrate(before: DoneMap, after: DoneMap, day: Day): Celebration | null {
+  const section = [...(after.get(day) ?? [])].find((s) => !before.get(day)?.has(s));
+  if (!section) return null;
+  return { section, doneToday: sectionsDone(after, day), rewards: newRewards(after, day) };
 }

@@ -1,0 +1,109 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { phrases, type PhraseKind } from "@/config/phrases";
+import { sections } from "@/config/sections";
+import type { NewReward } from "@/domain/rewards";
+import type { Celebration } from "@/services/progress";
+
+import { BadgeArt, badgeName, MedalArt, TrophyArt } from "./art";
+
+let lastPhrase = "";
+/** A phrase that fits, never the same one twice in a row. */
+export function pickPhrase(kind: PhraseKind) {
+  const options = phrases[kind].filter((p) => p !== lastPhrase);
+  return (lastPhrase = options[Math.floor(Math.random() * options.length)]);
+}
+
+const starColors = ["bg-gold", "bg-gold", "bg-section", "bg-success", "bg-design"];
+
+/** Throws stars from the middle of an element. Nothing for users who prefer less motion. */
+export function throwStars(from: Element | null, count: number, reach: number) {
+  if (!from || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const { left, top, width, height } = from.getBoundingClientRect();
+  const layer = document.createElement("div");
+  layer.className = "pointer-events-none fixed inset-0 z-50 overflow-hidden";
+  layer.setAttribute("aria-hidden", "true");
+  (from.closest("[data-section]") ?? document.body).append(layer);
+  const flights = Array.from({ length: count }, (_, i) => {
+    const star = document.createElement("i");
+    star.className = `absolute size-4 [clip-path:polygon(50%_0,61%_35%,98%_35%,68%_57%,79%_91%,50%_70%,21%_91%,32%_57%,2%_35%,39%_35%)] ${starColors[i % starColors.length]}`;
+    star.style.left = `${left + width / 2}px`;
+    star.style.top = `${Math.min(top + height / 2, innerHeight - 60)}px`;
+    layer.append(star);
+    const angle = Math.random() * Math.PI * 2;
+    const distance = reach * (0.35 + Math.random() * 0.65);
+    const [x, y] = [Math.cos(angle) * distance, Math.sin(angle) * distance * 0.8 - reach * 0.25];
+    const turn = (Math.random() - 0.5) * 540;
+    return star.animate(
+      [
+        { transform: "scale(.2)", opacity: 1 },
+        { transform: `translate(${x * 0.8}px, ${y}px) rotate(${turn * 0.6}deg) scale(1.1)`, opacity: 1, offset: 0.45 },
+        { transform: `translate(${x}px, ${y + reach * 0.7}px) rotate(${turn}deg) scale(.5)`, opacity: 0 },
+      ],
+      { duration: 700 + Math.random() * 700, easing: "cubic-bezier(.15,.7,.4,1)" },
+    ).finished;
+  });
+  void Promise.allSettled(flights).then(() => layer.remove());
+}
+
+function describe(reward: NewReward) {
+  const days = "fullDays" in reward ? `${reward.fullDays} full days` : "";
+  switch (reward.kind) {
+    case "badge":
+      return { art: <BadgeArt weekday={reward.weekday} className="size-28" />, title: `${badgeName(reward.weekday)} badge!`, text: "A full day: every section done." };
+    case "medal":
+      return { art: <MedalArt tier={reward.tier} className="size-28" />, title: `${reward.tier} medal!`, text: `${days} this week.` };
+    case "trophy":
+      return { art: <TrophyArt tier={reward.tier} className="size-28" />, title: `${reward.tier} trophy!`, text: `${days} this month.` };
+  }
+}
+
+/**
+ * Cheers when a section is finished, and shows the rewards of a full day one
+ * after the other. Render `dialog` and call `celebrate` with the server's answer.
+ */
+export function useCelebration(quiet: boolean) {
+  const [rewards, setRewards] = useState<NewReward[]>([]);
+  const [phrase, setPhrase] = useState("");
+  const art = useRef<HTMLDivElement>(null);
+
+  function celebrate(celebration: Celebration | null, from: Element | null) {
+    if (!celebration) return;
+    const { section, doneToday, rewards } = celebration;
+    if (rewards.length) {
+      setPhrase(quiet ? "" : pickPhrase("fullDay"));
+      setRewards(rewards);
+      if (!quiet) requestAnimationFrame(() => throwStars(art.current, 60, 360));
+      return;
+    }
+    const left = sections.length - doneToday;
+    toast.success(`${sections.find((s) => s.id === section)!.finished}!`, {
+      description: `${doneToday} of ${sections.length} for today${left === 1 ? ". Just one more for the badge!" : ""}${quiet ? "" : ` – ${pickPhrase(section)}`}`,
+    });
+    if (!quiet) throwStars(from, 36, 280);
+  }
+
+  const reward = rewards.at(0);
+  const shown = reward && describe(reward);
+  const next = () => setRewards((all) => all.slice(1));
+  const dialog = (
+    <Dialog open={Boolean(reward)} onOpenChange={(isOpen) => !isOpen && next()}>
+      {shown && (
+        <DialogContent className="justify-items-center text-center" showCloseButton={false}>
+          <div ref={art}>{shown.art}</div>
+          <DialogTitle className="text-xl first-letter:uppercase">{shown.title}</DialogTitle>
+          <DialogDescription>
+            {shown.text} {reward.kind === "badge" && phrase}
+          </DialogDescription>
+          <Button onClick={next}>{rewards.length > 1 ? "And there is more…" : "Great!"}</Button>
+        </DialogContent>
+      )}
+    </Dialog>
+  );
+  return { celebrate, dialog };
+}

@@ -488,37 +488,43 @@ ADMIN_EMAIL=<your e-mail>
 
 ## 9. Phases
 
-### Phase 0: preparation
+### Phase 0: preparation ✅
 
-- [ ] Create the repository `drillstack`, Next.js app, linting, Vitest and Playwright.
-- [ ] Set up shadcn/ui and the tokens from section 7, with one test page that shows buttons, cards, `SoonButton` and all five section colours in light and dark.
-- [ ] Local database from section 8: `compose.yaml`, `.env.example` and the `db:` scripts.
-- [ ] Unpack `drillstack-export.zip` into the project: `seed/` holds the artifact's data (one JSON file per document, counts in `manifest.json`), `reference/` its HTML. Add `seed/cards` and `seed/progress` to `.gitignore`; they are personal.
-- [ ] Add a short `CLAUDE.md`: this plan, the commands, and the rule that only `services/` uses the database.
+**Finished** (PR 1).
+
+- [x] Create the repository `drillstack`, Next.js app, linting, Vitest and Playwright.
+- [x] Set up shadcn/ui and the tokens from section 7, with one test page that shows buttons, cards, `SoonButton` and all five section colours in light and dark.
+- [x] Local database from section 8: `compose.yaml`, `.env.example` and the `db:` scripts.
+- [x] Unpack `drillstack-export.zip` into the project: `seed/` holds the artifact's data (one JSON file per document, counts in `manifest.json`), `reference/` its HTML. Add `seed/cards` and `seed/progress` to `.gitignore`; they are personal.
+- [x] Add a short `CLAUDE.md`: this plan, the commands, and the rule that only `services/` uses the database.
 
 **Done when:** on a fresh checkout `pnpm db:up` and `pnpm dev` start the app and show the test page, and tests run in CI.
 
-### Phase 1: database, login, import
+### Phase 1: database, login, import ✅
 
-- [ ] Drizzle schema and first migration from section 3.
-- [ ] Better Auth with sign-in by e-mail link. Locally the link is printed in the terminal instead of being sent. Only `ADMIN_EMAIL` may register for now.
-- [ ] Zod schema per content type, checked against every exported document.
-- [ ] `scripts/import.ts`: safe to run repeatedly, reports counts and rejected items.
-- [ ] Leave `walks` out of the import, but keep the export.
-- [ ] Import your own progress: cards, read tutorials, finished lessons, days, points. Old answers were not stored one by one, so they never become ranked answers.
+**Finished** (PR 1).
+
+- [x] Drizzle schema and first migration from section 3.
+- [x] Better Auth with sign-in by e-mail link. Locally the link is printed in the terminal instead of being sent. Only `ADMIN_EMAIL` may register for now.
+- [x] Zod schema per content type, checked against every exported document.
+- [x] `scripts/import.ts`: safe to run repeatedly, reports counts and rejected items.
+- [x] Leave `walks` out of the import, but keep the export.
+- [x] Import your own progress: cards, read tutorials, finished lessons, days, points. Old answers were not stored one by one, so they never become ranked answers.
 
 **Done when:** all exported questions are in the database or listed with a reason, a second import changes nothing, and total points and streak match the artifact.
 
-### Phase 2: the app itself
+### Phase 2: the app itself ✅
 
-- [ ] Domain functions from section 4, tests first.
-- [ ] Daily review and mixed practice, with scoring on the server.
-- [ ] Tutorials with topic picker, priorities and extra parts.
-- [ ] Coding examples and system designs, including diagrams, sequences and table models.
-- [ ] Day, week and month progress; badges, medals, trophies; stars and phrases; section colours; dark mode.
-- [ ] `SoonButton` in all places listed in section 6.
-- [ ] Read aloud with the browser's own speech function. The Claude voice is not available outside Claude.
-- [ ] Phone first: check every screen at 390 px and 900 px.
+**Finished** (PR 2).
+
+- [x] Domain functions from section 4, tests first.
+- [x] Daily review and mixed practice, with scoring on the server.
+- [x] Tutorials with topic picker, priorities and extra parts.
+- [x] Coding examples and system designs, including diagrams, sequences and table models.
+- [x] Day, week and month progress; badges, medals, trophies; stars and phrases; section colours; dark mode.
+- [x] `SoonButton` in all places listed in section 6.
+- [x] Read aloud with the browser's own speech function. The Claude voice is not available outside Claude.
+- [x] Phone first: check every screen at 390 px and 900 px.
 
 **Done when:** you can do a full day in the local app, also on your phone in the same Wi-Fi, a double click scores once, a tap on a "Soon" button only shows its hint, and the page source of an unanswered question does not contain the answer.
 
