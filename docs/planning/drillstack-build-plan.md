@@ -4,13 +4,13 @@
 
 Move the "Interview drill" Claude artifact to a full web app called Drillstack: Next.js on Vercel, Postgres, login, daily content written by scheduled Claude tasks, and later open registration with a leaderboard.
 
-Written 23 December 2026 for Claude Code, version 3: all features are built and tested locally first; deployment to Vercel is the last phase. Work through the phases in order. Each phase ends with something that runs, and has a "Done when" list to check before moving on.
+Written 23 December 2026 for Claude Code, version 3: all features are built and tested locally first; deployment to Vercel is the last phase. **Changed on 24 December 2026:** step 6a (online for you alone) comes right after phase 4, and phase 5 follows it. Work through the phases in this order. Each phase ends with something that runs, and has a "Done when" list to check before moving on.
 
 ## 1. Goal and scope
 
 **Phases 0-5, on your computer:** all features: quiz, tutorials, coding examples, system designs, progress, rewards, MCP server, registration and leaderboard. Everything runs with Docker and `pnpm dev`; no cloud account is needed.
 
-**Phase 6, last:** deployment to Vercel, production database, connection to the scheduled Claude tasks, and opening to other users.
+**Phase 6:** deployment to Vercel, production database, connection to the scheduled Claude tasks, and opening to other users.
 
 **Later (section 6):** live AI features: Simplify, Ask, "Walk me through it" and the other buttons that call Claude while the user waits. Until then their buttons are visible but disabled and marked "Soon". The app makes no Claude calls of its own and needs no Claude API key.
 
@@ -551,6 +551,8 @@ ADMIN_EMAIL=<your e-mail>
 
 ### Phase 5: leaderboard
 
+Comes after step 6a. The board only matters once other people use the app.
+
 - [ ] Nickname and opt-in; off by default.
 - [ ] This week, this month and all time, with your own place always shown.
 - [ ] Weekly board as the default, so that new users have a chance.
@@ -561,21 +563,35 @@ ADMIN_EMAIL=<your e-mail>
 
 ### Phase 6: deployment to Vercel and production
 
-Work through the four steps in order.
+Step 6a comes before phase 5; work through the other steps in order after it.
+
+**Decided on 24 December 2026**
+
+| Topic | Decision |
+|---|---|
+| Hosting | The personal Vercel account on the Hobby plan, not the second account used for another website. The CLI keeps a separate login for it: `vercel --global-config ~/.vercel-drillstack`. Check `vercel whoami` before every change |
+| Deployments | The project is connected to the GitHub repository: a merge to `main` goes to production, a pull request gets a preview. Do not import the repository into Vercel before the 6a code is merged |
+| Address | A free `<project>.vercel.app` address for now, `drillstack.vercel.app` if it is free. A domain of our own is bought in step 6d |
+| E-mail | Resend, sending from `onboarding@resend.dev` for now. It delivers **only to the address of the Resend account itself**, so `ADMIN_EMAIL` in production must be that address, and nobody else can sign in by e-mail |
+| E-mail limits | Free plan: 100 e-mails a day, 3,000 a month, 3 domains |
+| API key | Stored only in Vercel as a secret, never in the repository or in a chat |
+
+A `.vercel.app` address cannot be used to send e-mail, because Resend asks for a domain that we own. Registration therefore stays closed until step 6d.
 
 **6a. Go live for you alone**
 
-- [ ] Check domain, app stores and trademarks for the name, then buy the domain.
+- [ ] Vercel login for the personal account, and `ADMIN_EMAIL` equal to the address of the Resend account.
 - [ ] Vercel project and Neon database, both in Frankfurt, with a separate database branch for previews.
 - [ ] Production secrets in Vercel, different from the local ones. Migrations run as part of the deployment.
-- [ ] E-mail service for sign-in links, and Google sign-in with the production address.
+- [ ] Sign-in links through Resend. The sender is a setting, so that the change to our own domain needs no code. Locally the links are still printed in the terminal.
+- [ ] Google sign-in with the production address.
 - [ ] Tell Better Auth which header holds the real client address (`advanced.ipAddress`), and check that a forged `x-forwarded-for` does not get around the sign-in limits (ADR 0008).
 - [ ] Security headers, error tracking, and an alert when the site is down.
 - [ ] Import the content into production with an explicit `--target production` switch that asks for confirmation.
 
 **6b. Connect the scheduled tasks**
 
-- [ ] Add `https://<domain>/api/mcp` as a custom connector in Claude and sign in as admin.
+- [ ] Add `https://<address>/api/mcp` as a custom connector in Claude and sign in as admin.
 - [ ] Give the four content tasks their new prompts. Run old and new side by side for a few days.
 - [ ] Do a last export and import of content and your progress, stop the old tasks, and point the reminder to Drillstack.
 
@@ -587,6 +603,8 @@ Work through the four steps in order.
 
 **6d. Open to other users**
 
+- [ ] Check domain, app stores and trademarks for the name, then buy the domain.
+- [ ] Move to the domain: add it in Vercel, verify it in Resend and change the sender, change `BETTER_AUTH_URL` and the Google sign-in address, connect Claude again at the new `/api/mcp`. Everybody signs in once more; progress stays.
 - [ ] Privacy page and terms. Users in the EU mean GDPR applies; have the texts checked.
 - [ ] Protection against bots at registration.
 - [ ] Switch new content to `draft` with release in the admin page.
@@ -610,7 +628,8 @@ See section 6. Start only after step 6b.
 | Risk | Handling |
 |---|---|
 | OAuth between Claude and the MCP server is harder than expected | Test locally in phase 3. The connection from the Claude app itself is first tested in step 6b: Better Auth's current guide accepts only the newest MCP protocol version, so allow time there for a change or a hosted login service |
-| Deployment comes last, so cloud problems show up late | Use the same Postgres version, driver and migrations locally; run `next build` and `next start` in CI; keep no files on the server's disk |
+| Deployment comes after phase 4, so cloud problems show up late | Use the same Postgres version, driver and migrations locally; run `next build` and `next start` in CI; keep no files on the server's disk |
+| Only the owner can get sign-in links before there is a domain | Accepted for 6a to 6c; buy and verify the domain before inviting anyone (6d) |
 | The database cannot be reached from many function instances at once | Use Neon's pooled address for the app and the direct one for migrations |
 | Disabled buttons annoy users | One quiet row per screen, clear "Soon" label; hide them through `config/features.ts` if they disturb |
 | Generated questions contain errors | Validation, links to official docs, report link, `retire_content` |
@@ -626,7 +645,7 @@ Suggested defaults, so that work can start:
 2. **Region:** Frankfurt for app and database.
 3. **Content for other users:** all content is shared; nobody gets private content.
 4. **Repository:** private.
-5. **Domain:** the name is **Drillstack**, the tagline "Learn it. Drill it. Own it." Check domain, app stores and trademarks (EUIPO, WIPO) at the start of phase 6, or earlier if you want to be sure of the name. Keep name and tagline in one place, `config/site.ts`.
+5. **Domain:** the name is **Drillstack**, the tagline "Learn it. Drill it. Own it." Check domain, app stores and trademarks (EUIPO, WIPO) before buying it in step 6d, or earlier if you want to be sure of the name. Until then the app runs on a free `.vercel.app` address. Keep name and tagline in one place, `config/site.ts`.
 
 ## 12. First instruction for Claude Code
 
