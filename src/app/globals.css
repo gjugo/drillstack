@@ -9,6 +9,18 @@
   --color-foreground: var(--foreground);
   --color-section: var(--section);
   --color-section-foreground: var(--section-foreground);
+  --color-review: var(--review);
+  --color-tutorial: var(--tutorial);
+  --color-mix: var(--mix);
+  --color-code: var(--code);
+  --color-design: var(--design);
+  --color-success: var(--success);
+  --color-gold: var(--gold);
+  --color-gold-deep: var(--gold-deep);
+  --color-silver: var(--silver);
+  --color-silver-deep: var(--silver-deep);
+  --color-bronze: var(--bronze);
+  --color-bronze-deep: var(--bronze-deep);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-sans);
@@ -95,6 +107,14 @@
   --code-foreground: #ffffff;
   --design: #a3215c;
   --design-foreground: #ffffff;
+  /* right answers, and the metals of medals and trophies */
+  --success: #17704a;
+  --gold: #f0b92e;
+  --gold-deep: #c98a00;
+  --silver: #b4c0cd;
+  --silver-deep: #75849a;
+  --bronze: #d08c50;
+  --bronze-deep: #a8642c;
   --section: var(--primary);
   --section-foreground: var(--primary-foreground);
 }
@@ -140,6 +160,7 @@
   --mix-foreground: #25103a;
   --code: #ff9a5c;
   --code-foreground: #361400;
+  --success: #5fd39b;
   --design: #ff8cb8;
   --design-foreground: #3a0a20;
 }

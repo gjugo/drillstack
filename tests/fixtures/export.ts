@@ -99,6 +99,18 @@ export const systemDesign = {
   services: { api: { name: "API", what: "Serves", why: "Simple", instead: "A monolith" } },
   steps: [
     { title: "Goals", text: "What it must do", points: [term] },
+    {
+      title: "Request",
+      text: "One order",
+      sequence: {
+        actors: ["Browser", "API"],
+        messages: [
+          { from: "Browser", to: "API", text: "POST /orders", kind: "ok" },
+          { from: "API", to: "API", text: "check the stock", kind: "note" },
+          { from: "API", to: "Browser", text: "409 sold out", kind: "deny" },
+        ],
+      },
+    },
     { title: "Flow", text: "How it runs", diagram: "arch", focus: ["user", "api"], services: ["api"] },
     {
       title: "Data",
