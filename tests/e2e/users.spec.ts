@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 
 import { eq } from "drizzle-orm";
 
-import { question, questionReport, tutorial, user as users } from "@/db/schema";
+import { question, questionReport, session, tutorial, user as users } from "@/db/schema";
+import { countUse } from "@/services/limits";
 
 import { clickUntil, expect, test } from "./fixtures";
 
@@ -63,6 +64,19 @@ test("a user downloads the data, then deletes the account", async ({ newcomer: {
   await expect(page.getByText("Your account and everything in it was deleted.")).toBeVisible();
   expect(await db.$count(users, eq(users.id, id))).toBe(0);
   await page.goto("/home");
+  await expect(page).toHaveURL(/\/sign-in$/);
+});
+
+test("a refused download says why instead of saving a wrong file", async ({ newcomer: { page, id }, db }) => {
+  const download = page.getByRole("link", { name: "Download my data" });
+  for (let i = 0; i < 10; i++) await countUse("export", id, db);
+  await page.goto("/settings");
+  await download.click();
+  await expect(page.getByText("Try again in an hour.")).toBeVisible();
+
+  await page.goto("/settings");
+  await db.delete(session).where(eq(session.userId, id)); // expired in the meantime
+  await download.click();
   await expect(page).toHaveURL(/\/sign-in$/);
 });
 

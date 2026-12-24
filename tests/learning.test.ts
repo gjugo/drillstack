@@ -43,6 +43,15 @@ test("only written content can be opened or finished", async () => {
   expect(await getLesson("code", "java-01", "live", db)).toBeNull();
 });
 
+test("a finished lesson that goes back to draft is not offered as a link", async () => {
+  await finishContent("ann", "code", "java-01", db);
+  expect((await getLessons("ann", "code", db)).doneToday).toMatchObject([{ id: "java-01" }]);
+  await db.update(lesson).set({ status: "draft" }).where(eq(lesson.id, "java-01"));
+  const { doneToday, tracks } = await getLessons("ann", "code", db);
+  expect(doneToday).toEqual([]);
+  expect(tracks[0].lessons.find((l) => l.id === "java-01")).toMatchObject({ doneOn: today, isWritten: false });
+});
+
 test("lessons follow the chosen tracks", async () => {
   const design = await getLessons("ann", "design", db);
   expect(design.tracks.map((t) => t.title)).toEqual(["AWS", "Google Cloud"]);

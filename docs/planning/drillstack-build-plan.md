@@ -569,6 +569,7 @@ Work through the four steps in order.
 - [ ] Vercel project and Neon database, both in Frankfurt, with a separate database branch for previews.
 - [ ] Production secrets in Vercel, different from the local ones. Migrations run as part of the deployment.
 - [ ] E-mail service for sign-in links, and Google sign-in with the production address.
+- [ ] Tell Better Auth which header holds the real client address (`advanced.ipAddress`), and check that a forged `x-forwarded-for` does not get around the sign-in limits (ADR 0008).
 - [ ] Security headers, error tracking, and an alert when the site is down.
 - [ ] Import the content into production with an explicit `--target production` switch that asks for confirmation.
 

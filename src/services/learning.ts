@@ -155,7 +155,8 @@ export async function getLessons(userId: string, kind: LessonKind, db: Database 
   }));
   const next = nextContent({ ...plan, isAvailable: (id) => items.some((l) => l.id === id && l.isWritten) });
   return {
-    doneToday: history.filter((h) => h.doneOn === today).flatMap((h) => items.filter((l) => l.id === h.id)),
+    // Without corrected ones that wait for their release: nobody can open them.
+    doneToday: history.filter((h) => h.doneOn === today).flatMap((h) => items.filter((l) => l.id === h.id && l.isWritten)),
     next: items.find((l) => l.id === next) ?? null,
     tracks: tracks.map((t) => ({ ...t, lessons: items.filter((l) => l.track === t.id) })),
   };

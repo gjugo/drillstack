@@ -5,9 +5,10 @@ import type { Database } from "@/db/client";
 import { question, rateLimit, user } from "@/db/schema";
 import { startQuiz } from "@/services/quiz";
 import { getOpenReports, reportQuestion } from "@/services/reports";
+import { getSettings } from "@/services/users";
 
 import { hideAction, releaseAction, resolveReportsAction } from "@/app/(app)/admin/actions";
-import { deleteAccountAction, reportQuestionAction, saveSettingsAction } from "@/app/(app)/actions";
+import { deleteAccountAction, reportQuestionAction, saveSettingsAction, startAccountAction } from "@/app/(app)/actions";
 
 import { createFilledDb } from "./db";
 
@@ -60,4 +61,19 @@ test("too many actions are stopped before they do anything", async () => {
   expect(await saveSettingsAction({ quiet: true })).toEqual({ data: undefined });
   await db.update(rateLimit).set({ count: 10_000 });
   expect((await saveSettingsAction({ quiet: false })).error).toContain("Wait a minute");
+});
+
+test("a time zone that only the browser knows does not stop the first steps", async () => {
+  const start = (timezone: string) => startAccountAction({ level: "mid", tracks: ["java"], timezone });
+  expect(await start("Etc/Unknown")).toEqual({ data: "java-01" });
+  expect(await getSettings("ann", db)).toMatchObject({ level: "mid", timezone: "Europe/Zagreb" });
+  expect(await start("America/New_York")).toEqual({ data: "java-01" });
+  expect(await getSettings("ann", db)).toMatchObject({ timezone: "America/New_York" });
+});
+
+test("any number of drafts can be released at once", async () => {
+  state.userId = "bob";
+  const ids = [...Array.from({ length: 600 }, (_, i) => `gone-${i}`), id];
+  expect(await releaseAction({ type: "question", ids })).toEqual({ data: undefined });
+  expect(await statusOf()).toBe("live");
 });

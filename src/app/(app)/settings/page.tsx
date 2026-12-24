@@ -43,8 +43,8 @@ export default async function SettingsPage() {
         <SignOutButton />
       </Panel>
       <Panel title="Your data" about="Everything stored about you, as a JSON file. Deleting your account removes it for good.">
-        {/* Not a LinkButton: Next.js would load the file ahead of the click. */}
-        <a href="/api/export" download className={buttonVariants({ variant: "outline" })}>
+        {/* Not a LinkButton: Next.js would load the file ahead of the click. The server names the file; `download` would hide a refusal. */}
+        <a href="/api/export" className={buttonVariants({ variant: "outline" })}>
           Download my data
         </a>
         <DeleteAccount email={user.email} />

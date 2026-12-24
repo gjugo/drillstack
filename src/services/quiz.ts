@@ -325,13 +325,16 @@ export async function getQuiz(userId: string, kind: QuizKind, db: Database = get
     };
   }
 
+  // No answer closes the set if its last open question went back to draft.
+  if (!session.completedAt) await closeSet(db, userId, kind, today);
+  const answered = items.filter((i) => i.isCorrect !== null);
   const { streak, pointsToday } = await getTotals(db, userId, today);
   return {
     status: "finished" as const,
     settings,
-    right: items.filter((i) => i.isCorrect).length,
-    total: items.length,
-    missed: items.filter((i) => !i.isCorrect && i.type === "choice").length,
+    right: answered.filter((i) => i.isCorrect).length,
+    total: answered.length,
+    missed: answered.filter((i) => !i.isCorrect && i.type === "choice").length,
     pointsToday,
     streak: streak.current,
     more: (await pickMore(db, userId, session, settings)).length,
@@ -451,19 +454,7 @@ export const submitAnswer = (
 
     const bonus = await finishSet(tx, session);
     const before = bonus && (await getDone(tx, userId));
-    const change = { answered: 1, correct: isCorrect ? 1 : 0, points: points + (bonus?.points ?? 0) };
-    await tx
-      .insert(dailyProgress)
-      .values({ userId, day: session.day, ...change, ...bonus?.done })
-      .onConflictDoUpdate({
-        target: [dailyProgress.userId, dailyProgress.day],
-        set: {
-          answered: sql`${dailyProgress.answered} + ${change.answered}`,
-          correct: sql`${dailyProgress.correct} + ${change.correct}`,
-          points: sql`${dailyProgress.points} + ${change.points}`,
-          ...bonus?.done,
-        },
-      });
+    await addToDay(tx, session, { answered: 1, correct: isCorrect ? 1 : 0, points: points + (bonus?.points ?? 0) }, bonus?.done);
 
     return {
       isCorrect,
@@ -477,11 +468,38 @@ export const submitAnswer = (
     };
   });
 
-/** Closes the set after its last required question. Returns what that means for the day. */
+type DayChange = Record<"answered" | "correct" | "points", number>;
+
+const addToDay = (tx: Database, { userId, day }: Session, change: DayChange, done?: { reviewDone?: boolean; mixDone?: boolean }) =>
+  tx
+    .insert(dailyProgress)
+    .values({ userId, day, ...change, ...done })
+    .onConflictDoUpdate({
+      target: [dailyProgress.userId, dailyProgress.day],
+      set: {
+        answered: sql`${dailyProgress.answered} + ${change.answered}`,
+        correct: sql`${dailyProgress.correct} + ${change.correct}`,
+        points: sql`${dailyProgress.points} + ${change.points}`,
+        ...done,
+      },
+    });
+
+/** Closes a set that has nothing left to ask, without an answer. A second time changes nothing. */
+const closeSet = (db: Database, userId: string, kind: QuizKind, day: Day) =>
+  asUser(db, userId, async (tx) => {
+    const session = await getSession(tx, userId, kind, day);
+    const bonus = session && (await finishSet(tx, session));
+    if (bonus) await addToDay(tx, session, { answered: 0, correct: 0, points: bonus.points }, bonus.done);
+  });
+
+/**
+ * Closes the set after its last required question. Returns what that means for
+ * the day. Drafts are not waited for, but at least one question was answered.
+ */
 async function finishSet(tx: Database, session: Session) {
   if (session.completedAt) return null;
-  const answered = await tx.$count(answer, eq(answer.sessionId, session.id));
-  if (answered < session.required) return null;
+  const items = await getItems(tx, session.id);
+  if (items.slice(0, session.required).some(isWaiting) || items.every((i) => i.isCorrect === null)) return null;
   await tx.update(quizSession).set({ completedAt: new Date() }).where(eq(quizSession.id, session.id));
 
   const mixDone = session.kind === "mix" ? { mixDone: true } : {};

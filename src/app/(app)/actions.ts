@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
 
-import { areas, contentKinds, levels, maxReportLength, modes, quizKinds, topicStates } from "@/config/settings";
+import { areas, contentKinds, defaultTimezone, levels, maxReportLength, modes, quizKinds, topicStates } from "@/config/settings";
 import { anyId as id, printable, topicId } from "@/content/common";
 import { runAction } from "@/lib/action";
 import { deleteAccount } from "@/services/account";
@@ -98,7 +98,8 @@ export async function saveSettingsAction(input: z.input<typeof settingsInput>) {
   return result;
 }
 
-const startInput = z.object({ level: z.enum(levels), tracks: z.array(id).min(1).max(100), timezone });
+/** The user did not choose the time zone here, so one that only the browser knows must not stop them. */
+const startInput = z.object({ level: z.enum(levels), tracks: z.array(id).min(1).max(100), timezone: timezone.catch(defaultTimezone) });
 
 /** Saves the first choices and says which tutorial comes first. */
 export async function startAccountAction(input: z.input<typeof startInput>) {

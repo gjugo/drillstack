@@ -285,3 +285,41 @@ test("a question that goes back to draft leaves a running set, and returns after
   await setStatus("live");
   expect(await current("mix")).toMatchObject({ question: { id: q.id }, total });
 });
+
+describe("a question of the set goes back to draft for good", () => {
+  const toDraft = (id: string) => db.update(question).set({ status: "draft" }).where(eq(question.id, id));
+
+  test("the others finish the review and pay the bonus", async () => {
+    await startReview();
+    await toDraft((await current()).question.id);
+    expect(await finishAll()).toMatchObject({ bonus: 20, celebration: { section: "review" } });
+    expect(await db.select().from(dailyProgress)).toMatchObject([{ reviewDone: true, answered: 9 }]);
+    // Nobody was asked it, so it is neither part of the result nor missed.
+    expect(await getQuiz(ann, "daily", db)).toMatchObject({ status: "finished", right: 9, total: 9, missed: 0, streak: 1 });
+  });
+
+  test("the review is finished once, also if it was the last open question", async () => {
+    await startReview();
+    for (let i = 0; i < 9; i++) await answerCurrent();
+    const [{ points }] = await db.select().from(dailyProgress);
+    await toDraft((await current()).question.id);
+    await Promise.all([getQuiz(ann, "daily", db), getQuiz(ann, "daily", db)]);
+    expect(await getQuiz(ann, "daily", db)).toMatchObject({ status: "finished", pointsToday: points + 20, streak: 1 });
+    expect(await db.select().from(dailyProgress)).toMatchObject([{ reviewDone: true, answered: 9, points: points + 20 }]);
+  });
+
+  test("a set without any answer pays nothing", async () => {
+    await startReview();
+    for (const { questionId } of await db.select().from(sessionItem)) await toDraft(questionId);
+    expect(await getQuiz(ann, "daily", db)).toMatchObject({ status: "finished", total: 0, streak: 0 });
+    expect(await db.select().from(dailyProgress)).toEqual([]);
+  });
+
+  test("a set that lost all its questions is finished with an added one", async () => {
+    await startReview();
+    for (const { questionId } of await db.select().from(sessionItem)) await toDraft(questionId);
+    await extendQuiz(ann, "daily", db);
+    expect(await answerCurrent()).toMatchObject({ bonus: 20 });
+    expect(await db.select().from(dailyProgress)).toMatchObject([{ reviewDone: true, answered: 1 }]);
+  });
+});

@@ -21,7 +21,8 @@ async function runAdmin<S extends z.ZodType>(schema: S, input: unknown, change: 
   return result;
 }
 
-const releaseInput = z.object({ type: z.enum(contentTypes), ids: z.array(id).min(1).max(500) });
+/** "Release all" sends every draft of a type, so their number has no limit here. */
+const releaseInput = z.object({ type: z.enum(contentTypes), ids: z.array(id).min(1) });
 
 export async function releaseAction(input: z.input<typeof releaseInput>) {
   return runAdmin(releaseInput, input, async ({ type, ids }) => expireSaved(await releaseContent(type, ids)));
