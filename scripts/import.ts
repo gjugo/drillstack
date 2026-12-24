@@ -29,11 +29,13 @@ if (!existsSync(dir)) {
 
 const progress = values["content-only"] ? undefined : readProgress(dir);
 let url: string;
+let adminEmail: string | undefined;
 try {
   url = loadTarget(values.target);
+  adminEmail = process.env.ADMIN_EMAIL;
   if (values.target === "production") {
-    if (progress && !process.env.ADMIN_EMAIL) throw new Error("ADMIN_EMAIL is missing. Set it, or use --content-only.");
-    await confirmProduction(url, progress ? `content, and progress for ${process.env.ADMIN_EMAIL}` : "content only");
+    if (progress && !adminEmail) throw new Error("ADMIN_EMAIL is missing. Set it, or use --content-only.");
+    await confirmProduction(url, progress ? `content, and progress for ${adminEmail}` : "content only");
   }
 } catch (error) {
   console.error(`Import refused: ${(error as Error).message}`);
@@ -55,7 +57,6 @@ const db = drizzle(url, { schema });
 try {
   print("Content", await importContent(db, readContent(dir)));
 
-  const adminEmail = process.env.ADMIN_EMAIL;
   if (!progress) console.log("\nNo personal progress imported.");
   else if (!adminEmail)
     console.log("\nPersonal progress skipped: set ADMIN_EMAIL in .env.local first.");

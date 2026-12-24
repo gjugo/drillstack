@@ -1,14 +1,13 @@
 import { createInterface } from "node:readline/promises";
 
-import { isLocalDatabase, loadEnv } from "./env";
+import { directUrl, isLocalDatabase, loadEnv } from "./env";
 
-export const targets = ["local", "production"] as const;
-export type Target = (typeof targets)[number];
+const targets = ["local", "production"];
 
 /** Which database an import writes to. Throws if the address does not fit the target. */
 export function databaseFor(target: string, source: Record<string, string | undefined>) {
-  if (!targets.includes(target as Target)) throw new Error(`Unknown target. Use one of: ${targets.join(", ")}.`);
-  const url = source.DATABASE_URL_UNPOOLED || source.DATABASE_URL;
+  if (!targets.includes(target)) throw new Error(`Unknown target. Use one of: ${targets.join(", ")}.`);
+  const url = directUrl(source);
   if (!url || !URL.canParse(url)) throw new Error("DATABASE_URL is missing or not an address.");
   if (target === "local" && !isLocalDatabase(url))
     throw new Error("DATABASE_URL does not point to localhost. For the real database use --target production.");
@@ -22,7 +21,7 @@ export function loadTarget(target: string) {
   return databaseFor(target, process.env);
 }
 
-/** Somebody at the keyboard has to type the name of the server. */
+/** Somebody at the keyboard has to type "production". */
 export async function confirmProduction(url: string, what: string) {
   const { hostname, pathname } = new URL(url);
   if (!process.stdin.isTTY) throw new Error("An import into production needs a terminal, to ask for confirmation.");

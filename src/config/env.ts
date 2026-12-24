@@ -32,7 +32,12 @@ const schema = z
     }
     if (!values.GOOGLE_CLIENT_ID !== !values.GOOGLE_CLIENT_SECRET)
       fail("GOOGLE_CLIENT_ID", "set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET together");
-  });
+  })
+  .transform(({ RESEND_API_KEY: apiKey, EMAIL_FROM: from, GOOGLE_CLIENT_ID: clientId, GOOGLE_CLIENT_SECRET: clientSecret, ...values }) => ({
+    ...values,
+    mail: apiKey ? { apiKey, from } : undefined,
+    google: clientId && clientSecret ? { clientId, clientSecret } : undefined,
+  }));
 
 export function readEnv(source: Record<string, string | undefined>) {
   // Every branch has its own preview address, which only Vercel knows.

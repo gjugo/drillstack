@@ -15,8 +15,8 @@ test("the admin hears about an error once an hour, without the values in it", as
   await reportError(failure(), to);
   expect(sent).toHaveLength(1);
   expect(sent[0]).toMatchObject({ to: "admin@example.com", subject: "Error in GET /home" });
-  expect(sent[0].text).toContain("TypeError: Failed query: select 1");
-  expect(sent[0].text).not.toContain("ann@example.com");
+  expect(sent[0].text).toContain("What: TypeError");
+  expect(sent[0].text).not.toMatch(/Failed query|ann@example/);
 
   for (let i = 0; i < 15; i++) await reportError(failure(`/page-${i}`), to);
   expect(sent).toHaveLength(10);

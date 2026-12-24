@@ -13,7 +13,7 @@ export type Database = PgDatabase<PgQueryResultHKT, typeof schema>;
 let db: Database | undefined;
 
 function connect() {
-  const pool = new Pool({ connectionString: env().DATABASE_URL, connectionTimeoutMillis: 10_000 });
+  const pool = new Pool({ connectionString: env().DATABASE_URL, connectionTimeoutMillis: 10_000, idleTimeoutMillis: 5_000 });
   // The server may close idle connections, as Neon does. Without a listener that ends the process.
   pool.on("error", () => console.error("An idle database connection was closed."));
   // Closes idle connections before Vercel pauses the function.

@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { clickUntil, expect, test } from "./fixtures";
 
 test("the health check asks the database", async ({ request }) => {
   const response = await request.get("/api/health");
@@ -38,10 +38,7 @@ test("the Google button leads to Google", async ({ page }) => {
     return route.fulfill({ body: "Google" });
   });
   await page.goto("/sign-in");
-  await expect(async () => {
-    await page.getByRole("button", { name: "Continue with Google" }).click({ timeout: 1000 });
-    await expect.poll(() => target, { timeout: 2000 }).toContain("client_id=test-client");
-  }).toPass({ timeout: 15_000 });
+  await clickUntil(page, "Continue with Google", () => expect.poll(() => target, { timeout: 2000 }).toContain("client_id=test-client"));
 });
 
 test("a refused Google sign-in says what to do", async ({ page }) => {

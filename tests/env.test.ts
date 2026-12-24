@@ -41,21 +41,24 @@ describe("settings", () => {
 
   test("this computer needs no e-mail service, and empty lines count as not set", () => {
     expect(readEnv({ ...base, RESEND_API_KEY: "", EMAIL_FROM: "", GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "" })).toMatchObject({
-      RESEND_API_KEY: undefined,
-      EMAIL_FROM: "Drillstack <onboarding@resend.dev>",
-      GOOGLE_CLIENT_ID: undefined,
+      mail: undefined,
+      google: undefined,
       REGISTRATION: "closed",
     });
   });
 
   test("a public address needs https and an e-mail service", () => {
-    expect(readEnv(online).BETTER_AUTH_URL).toBe("https://app.example");
+    expect(readEnv(online)).toMatchObject({
+      BETTER_AUTH_URL: "https://app.example",
+      mail: { apiKey: "re_test", from: "Drillstack <onboarding@resend.dev>" },
+    });
     expect(() => readEnv({ ...online, RESEND_API_KEY: "" })).toThrow("RESEND_API_KEY");
     expect(() => readEnv({ ...online, BETTER_AUTH_URL: "http://app.example" })).toThrow("https");
   });
 
   test("Google needs both values", () => {
     expect(() => readEnv({ ...base, GOOGLE_CLIENT_ID: "id" })).toThrow("together");
+    expect(readEnv({ ...base, GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "s" }).google).toEqual({ clientId: "id", clientSecret: "s" });
   });
 
   test("a preview uses the address of its branch, production never does", () => {

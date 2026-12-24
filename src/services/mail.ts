@@ -25,8 +25,8 @@ export async function sendMail(mail: Mail, { apiKey, from }: { apiKey: string; f
 
 /** The same with the settings of this server. Null if it has no e-mail service. */
 export function mailer() {
-  const { RESEND_API_KEY: apiKey, EMAIL_FROM: from } = env();
-  return apiKey ? (mail: Mail) => sendMail(mail, { apiKey, from }) : null;
+  const { mail: settings } = env();
+  return settings ? (mail: Mail) => sendMail(mail, settings) : null;
 }
 
 const escapeHtml = (text: string) =>

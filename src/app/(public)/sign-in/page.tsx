@@ -43,8 +43,8 @@ export default function SignInPage() {
 
 async function Form() {
   await connection();
-  const { GOOGLE_CLIENT_ID, RESEND_API_KEY } = env();
-  return <SignInForm hasGoogle={Boolean(GOOGLE_CLIENT_ID)} isPrinted={!RESEND_API_KEY} />;
+  const { google, mail } = env();
+  return <SignInForm hasGoogle={Boolean(google)} isPrinted={!mail} />;
 }
 
 /** Read for each request: the setting may change without a new build. */

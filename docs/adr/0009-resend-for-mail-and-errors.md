@@ -11,7 +11,7 @@ Online, sign-in links have to arrive by e-mail, and somebody has to notice error
 
 Resend, called with one `fetch` and no extra package. `RESEND_API_KEY` switches it on; without the key the links are printed, and the app refuses to run at a public address. The sender is the setting `EMAIL_FROM`.
 
-The same service tells the admin about server errors in production (`src/instrumentation.ts`): once an hour for the same error, ten a day in total. The mail holds the kind of error and the route, but no values from queries or addresses. An outage is noticed from outside: a GitHub workflow calls `/api/health` every 30 minutes, and GitHub mails the owner when that fails.
+The same service tells the admin about server errors in production (`src/instrumentation.ts`): once an hour for the same error, ten a day in total. The mail holds the kind of error, the route and the digest to find it in the log, but not the message, which may contain values. An outage is noticed from outside: a GitHub workflow calls `/api/health` every 30 minutes, and GitHub mails the owner when that fails.
 
 Google sign-in is the second way in. Its tokens are thrown away, because it is only asked who somebody is.
 

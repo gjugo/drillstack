@@ -170,7 +170,7 @@ let auth: ReturnType<typeof createAuth> | undefined;
 
 export function getAuth() {
   if (auth) return auth;
-  const { BETTER_AUTH_URL, BETTER_AUTH_SECRET, ADMIN_EMAIL, REGISTRATION, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET } = env();
+  const { BETTER_AUTH_URL, BETTER_AUTH_SECRET, ADMIN_EMAIL, REGISTRATION, google } = env();
   const send = mailer();
   return (auth = createAuth(getDb(), {
     baseURL: BETTER_AUTH_URL,
@@ -179,7 +179,7 @@ export function getAuth() {
     isOpen: REGISTRATION === "open",
     // A public address always has an e-mail service, see config/env.ts.
     sendLink: send ? (link) => send(linkMail(link)) : printLink,
-    google: GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET ? { clientId: GOOGLE_CLIENT_ID, clientSecret: GOOGLE_CLIENT_SECRET } : undefined,
+    google,
     // Vercel replaces what a visitor sends in this header.
     addressHeader: process.env.VERCEL ? "x-vercel-forwarded-for" : undefined,
     runInBackground: after,

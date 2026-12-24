@@ -9,6 +9,8 @@ import { ensureAdmin } from "@/services/users";
 import { createTestDb } from "./db";
 import { cookieOf } from "./oauth";
 
+type Options = Parameters<typeof createAuth>[1];
+
 const baseURL = "http://localhost:3000";
 let db: Database;
 let auth: ReturnType<typeof createAuth>;
@@ -20,14 +22,8 @@ beforeEach(async () => {
   auth = makeAuth((link) => void sent.push(link));
 });
 
-const makeAuth = (sendLink: (link: { email: string; url: string }) => void | Promise<void>, isOpen = false) =>
-  createAuth(db, {
-    isOpen,
-    baseURL,
-    secret: "a-secret-that-is-only-used-in-tests",
-    adminEmail: "Admin@example.com",
-    sendLink,
-  });
+const makeAuth = (sendLink: Options["sendLink"], more: Partial<Options> = {}) =>
+  createAuth(db, { baseURL, secret: "a-secret-that-is-only-used-in-tests", adminEmail: "Admin@example.com", sendLink, ...more });
 
 const requestLink = (email: string, ip?: string, more: Record<string, string> = {}) =>
   auth.handler(
@@ -100,7 +96,7 @@ test("the token is not stored in readable form", async () => {
 });
 
 describe("with open registration", () => {
-  beforeEach(() => void (auth = makeAuth((link) => void sent.push(link), true)));
+  beforeEach(() => void (auth = makeAuth((link) => void sent.push(link), { isOpen: true })));
 
   const signIn = async (email: string) => {
     await requestLink(email);
@@ -165,13 +161,7 @@ describe("limits", () => {
   });
 
   test("behind a proxy, a forged address does not get around the limit", async () => {
-    auth = createAuth(db, {
-      baseURL,
-      secret: "a-secret-that-is-only-used-in-tests",
-      adminEmail: "admin@example.com",
-      sendLink: () => {},
-      addressHeader: "x-vercel-forwarded-for",
-    });
+    auth = makeAuth(() => {}, { addressHeader: "x-vercel-forwarded-for" });
     const statuses = [];
     for (let i = 0; i < 6; i++)
       statuses.push((await requestLink(`u${i}@example.com`, `203.0.113.${i}`, { "x-vercel-forwarded-for": "198.51.100.1" })).status);
@@ -182,13 +172,7 @@ describe("limits", () => {
 test("the server is kept alive until the link is sent", async () => {
   const work: Promise<unknown>[] = [];
   let finish = () => {};
-  auth = createAuth(db, {
-    baseURL,
-    secret: "a-secret-that-is-only-used-in-tests",
-    adminEmail: "admin@example.com",
-    sendLink: () => new Promise<void>((resolve) => (finish = resolve)),
-    runInBackground: (promise) => void work.push(promise),
-  });
+  auth = makeAuth(() => new Promise<void>((resolve) => (finish = resolve)), { runInBackground: (promise) => void work.push(promise) });
   expect((await requestLink("admin@example.com")).status).toBe(200);
   let isDone = false;
   const all = Promise.all(work).then(() => (isDone = true));
@@ -204,15 +188,8 @@ describe("Google", () => {
   const segment = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
 
   /** The way to Google and back; Google itself is replaced. */
-  async function signIn(profile: { email: string; email_verified: boolean }, isOpen = false) {
-    auth = createAuth(db, {
-      baseURL,
-      isOpen,
-      secret: "a-secret-that-is-only-used-in-tests",
-      adminEmail: "admin@example.com",
-      sendLink: (link) => void sent.push(link),
-      google: { clientId: "client", clientSecret: "secret" },
-    });
+  async function signIn(profile: { email: string; email_verified: boolean }) {
+    auth = makeAuth((link) => void sent.push(link), { google: { clientId: "client", clientSecret: "secret" } });
     const start = await auth.handler(
       new Request(`${baseURL}/api/auth/sign-in/social`, {
         method: "POST",

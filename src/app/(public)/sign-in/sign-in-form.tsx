@@ -22,8 +22,8 @@ const sendErrors: Record<number, string> = {
   400: "This is not a complete e-mail address.",
   429: "Too many attempts. Wait a few minutes, then try again.",
 };
-const sendError = (status: number) =>
-  sendErrors[status] ?? "The server could not send the link. Its log says why.";
+const sendError = (status: number, otherwise = "The server could not send the link. Its log says why.") =>
+  sendErrors[status] ?? otherwise;
 
 /**
  * A program that wants access sends people here first. The link then leads back
@@ -63,7 +63,7 @@ export function SignInForm({ hasGoogle, isPrinted }: { hasGoogle: boolean; isPri
       .catch(() => ({ error: { status: unreachable } }));
     // Without an error the browser is on its way to Google.
     if (!error) return;
-    setFailure(error.status in sendErrors ? sendError(error.status) : "Google sign-in did not start. Use a link by e-mail.");
+    setFailure(sendError(error.status, "Google sign-in did not start. Use a link by e-mail."));
     setState("idle");
   }
 
