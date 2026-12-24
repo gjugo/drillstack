@@ -5,18 +5,22 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { Database } from "@/db/client";
 import { contentDone, contentImport, lesson, question, topicChoice, tutorial } from "@/db/schema";
 import { tools } from "@/mcp/tools";
-import { getTutorials } from "@/services/learning";
+import { releaseContent } from "@/services/authoring";
+import { getDrafts } from "@/services/content-status";
+import { getLessons, getTutorial, getTutorials } from "@/services/learning";
 
 import { createFilledDb, dump, today } from "./db";
 
-const state = vi.hoisted(() => ({ db: undefined as unknown }));
+const state = vi.hoisted(() => ({ db: undefined as unknown, newContent: "live" }));
 vi.mock("next/cache", () => ({ revalidateTag: vi.fn(), cacheLife: vi.fn(), cacheTag: vi.fn() }));
 vi.mock("@/db/client", () => ({ getDb: () => state.db }));
+vi.mock("@/config/env", () => ({ env: () => ({ NEW_CONTENT: state.newContent }) }));
 
 let db: Database;
 beforeEach(async () => {
   state.db = db = await createFilledDb();
   await db.delete(contentImport);
+  state.newContent = "live";
   vi.mocked(revalidateTag).mockClear();
 });
 
@@ -312,5 +316,54 @@ describe("reading", () => {
     })) as unknown as { onTopic: object[]; similar: { id: string; status: string }[] };
     expect(answer.similar[0]).toMatchObject({ id: "java-a", status: "retired" });
     expect(answer.onTopic).not.toContainEqual(expect.objectContaining({ id: "java-a" }));
+  });
+});
+
+describe("with drafts switched on", () => {
+  beforeEach(() => void (state.newContent = "draft"));
+
+  test("new items reach readers only after the release", async () => {
+    const { results } = await call("save_questions", { questions: [makeQuestion("java-a"), makeQuestion("java-b")] });
+    expect(results[0]).toMatchObject({ result: "created", detail: expect.stringContaining("a draft") });
+    await call("save_tutorial", { tutorial: { ...(await example("tutorial")), id: "java-03" } });
+    const lessonId = (await call("get_content_status", { type: "code" })).next[0].id;
+    await call("save_code_example", { example: { ...(await example("code")), id: lessonId } });
+
+    const drafts = await getDrafts(db);
+    expect(drafts.questions.map((q) => q.id)).toEqual(["java-a", "java-b"]);
+    expect(drafts.tutorials).toMatchObject([{ id: "java-03" }]);
+    expect(drafts.code).toMatchObject([{ id: lessonId }]);
+    expect(await getTutorial("java-03", "live", db)).toBeNull();
+    expect(await getTutorial("java-03", "draft", db)).not.toBeNull();
+    const lessonOf = async () =>
+      (await getLessons("ann", "code", db)).tracks.flatMap((t) => t.lessons).find((l) => l.id === lessonId);
+    expect(await lessonOf()).toMatchObject({ isWritten: false }); // still on the list, as not written yet
+
+    // Claude does not fill the same gap twice.
+    expect((await call("get_content_status", { type: "code" })).next.map((l) => l.id)).not.toContain(lessonId);
+    expect((await call("get_content_status", { type: "tutorial" })).next.map((t) => t.id)).not.toContain("java-03");
+
+    await releaseContent("tutorial", ["java-03"], db);
+    await releaseContent("code", [lessonId], db);
+    expect(await getTutorial("java-03", "live", db)).not.toBeNull();
+    expect(await lessonOf()).toMatchObject({ isWritten: true });
+    expect((await getDrafts(db)).questions).toHaveLength(2);
+  });
+
+  test("a corrected item has to be released again", async () => {
+    const stored = await example("tutorial");
+    await call("save_tutorial", { tutorial: { ...stored, title: "Corrected" }, replace: true });
+    expect(await getTutorial(stored.id, "live", db)).toBeNull();
+    expect(await getTutorial(stored.id, "draft", db)).toMatchObject({ title: "Corrected" });
+  });
+
+  test("a release never shows a hidden item or one of another kind", async () => {
+    await call("save_questions", { questions: [makeQuestion("java-a")] });
+    await call("retire_content", { type: "question", id: "java-a", reason: "wrong" });
+    expect(await releaseContent("question", ["java-a", "nope"], db)).toMatchObject([{ result: "unchanged" }, { result: "unchanged" }]);
+    const id = (await call("get_content_status", { type: "code" })).next[0].id;
+    await call("save_code_example", { example: { ...(await example("code")), id } });
+    expect(await releaseContent("design", [id], db)).toMatchObject([{ result: "unchanged" }]);
+    expect((await getDrafts(db)).code).toHaveLength(1);
   });
 });

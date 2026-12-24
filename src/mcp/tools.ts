@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { env } from "@/config/env";
 import { contentTypes } from "@/config/settings";
 import { text, topicId } from "@/content/common";
 import { codeLessonSchema, designLessonSchema } from "@/content/lesson";
@@ -8,6 +9,7 @@ import { tutorialSchema } from "@/content/tutorial";
 import { expireSaved } from "@/lib/cached";
 import { retireContent, saveLesson, saveQuestions, saveTutorial, type SavedItem } from "@/services/authoring";
 import { findSimilarQuestions, getContentStatus, getExamples } from "@/services/content-status";
+import { saveTools } from "@/services/import/edited";
 
 type Tool<S extends z.ZodType> = {
   name: string;
@@ -39,6 +41,8 @@ const replace = z
   .boolean()
   .default(false)
   .describe("Set to true only to change an item that exists already. Without it, existing items are never changed.");
+
+const saveOptions = (replace: boolean) => ({ replace, asDraft: env().NEW_CONTENT === "draft" });
 
 /** One line per item, and the pages show the change at once. */
 function report(items: SavedItem[]) {
@@ -82,13 +86,13 @@ export const tools = [
     run: ({ topicId, prompt }) => findSimilarQuestions(topicId, prompt),
   }),
   tool({
-    name: "save_questions",
+    name: saveTools.question,
     title: "Save questions",
     description: `Saves 1 to 20 questions. Each is accepted or rejected on its own. ${rules}`,
     inputSchema: z.object({ questions: z.array(described(questionSchema)).min(1).max(20), replace }),
     readOnly: false,
     run: async ({ questions, replace }) => {
-      const items = await saveQuestions(questions, { replace });
+      const items = await saveQuestions(questions, saveOptions(replace));
       // By number, because an id may be missing or used twice.
       return report(
         items.map((item, i) => (item.detail ? { ...item, detail: `question ${i + 1}: ${item.detail}` } : item)),
@@ -96,28 +100,28 @@ export const tools = [
     },
   }),
   tool({
-    name: "save_tutorial",
+    name: saveTools.tutorial,
     title: "Save a tutorial",
     description: `Saves one tutorial. Its id is the topic id, or ends in -p2 to -p4 for an extra part. ${rules}`,
     inputSchema: z.object({ tutorial: described(tutorialSchema), replace }),
     readOnly: false,
-    run: async ({ tutorial, replace }) => report(await saveTutorial(tutorial, { replace })),
+    run: async ({ tutorial, replace }) => report(await saveTutorial(tutorial, saveOptions(replace))),
   }),
   tool({
-    name: "save_code_example",
+    name: saveTools.code,
     title: "Save a coding example",
     description: `Saves one planned coding example. The parts of a file, joined with line breaks, give the complete file. ${rules}`,
     inputSchema: z.object({ example: described(codeLessonSchema), replace }),
     readOnly: false,
-    run: async ({ example, replace }) => report(await saveLesson("code", example, { replace })),
+    run: async ({ example, replace }) => report(await saveLesson("code", example, saveOptions(replace))),
   }),
   tool({
-    name: "save_system_design",
+    name: saveTools.design,
     title: "Save a system design",
     description: `Saves one planned system design with its diagrams and table models. ${rules}`,
     inputSchema: z.object({ design: described(designLessonSchema), replace }),
     readOnly: false,
-    run: async ({ design, replace }) => report(await saveLesson("design", design, { replace })),
+    run: async ({ design, replace }) => report(await saveLesson("design", design, saveOptions(replace))),
   }),
   tool({
     name: "retire_content",
@@ -125,6 +129,6 @@ export const tools = [
     description: "Hides one item from everyone, for example because it is wrong. Nothing is deleted. Only do this when asked to.",
     inputSchema: z.object({ type: contentType, id: text, reason: text }),
     readOnly: false,
-    run: async ({ type, id, reason }) => report(await retireContent(type, id, reason)),
+    run: async ({ type, id, reason }) => report(await retireContent(type, id, { reason })),
   }),
 ];

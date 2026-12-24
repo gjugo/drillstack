@@ -10,9 +10,16 @@ export type ItemResult = { type: string; id: string; result: Result; detail: str
 /** What happened to every item of one import. */
 export class ImportReport {
   readonly items: ItemResult[] = [];
+  /** Items whose stored version won over the imported one. */
+  readonly kept: { type: string; id: string }[] = [];
 
   add(type: string, id: string, result: Result, detail = "") {
     this.items.push({ type, id, result, detail });
+  }
+
+  keep(type: string, id: string) {
+    this.kept.push({ type, id });
+    this.add(type, id, "unchanged");
   }
 
   /** Runs one item. An error rejects this item only. */

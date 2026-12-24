@@ -7,6 +7,7 @@ export const contentKinds = ["tutorial", "code", "design"] as const;
 export const contentTypes = ["question", ...contentKinds] as const;
 export const quizKinds = ["daily", "mix"] as const;
 export const topicStates = ["off", "priority"] as const;
+export const maxReportLength = 1000;
 export const defaultTimezone = "Europe/Zagreb";
 
 export type ContentType = (typeof contentTypes)[number];

@@ -3,11 +3,13 @@ import type { Metadata } from "next";
 import { LinkButton } from "@/components/link-button";
 import { Page, PageTitle } from "@/components/page";
 import { QuizOptions } from "@/components/quiz/options-panel";
+import { buttonVariants } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireUser } from "@/lib/session";
 import { getSettings } from "@/services/users";
 
+import { DeleteAccount } from "./account-controls";
 import { QuietSwitch, TimezoneSelect } from "./controls";
 import { SignOutButton } from "./sign-out-button";
 
@@ -31,7 +33,7 @@ export default async function SettingsPage() {
         <QuietSwitch quiet={quiet} />
       </Panel>
       {user.role === "admin" && (
-        <Panel title="Content" about="What the daily refill saved or could not save.">
+        <Panel title="Content" about="Drafts, reported questions, and what the daily refill saved.">
           <LinkButton href="/admin" variant="outline">
             New content
           </LinkButton>
@@ -39,6 +41,13 @@ export default async function SettingsPage() {
       )}
       <Panel title="Account" about={`Signed in as ${user.email}`}>
         <SignOutButton />
+      </Panel>
+      <Panel title="Your data" about="Everything stored about you, as a JSON file. Deleting your account removes it for good.">
+        {/* Not a LinkButton: Next.js would load the file ahead of the click. The server names the file; `download` would hide a refusal. */}
+        <a href="/api/export" className={buttonVariants({ variant: "outline" })}>
+          Download my data
+        </a>
+        <DeleteAccount email={user.email} />
       </Panel>
     </Page>
   );

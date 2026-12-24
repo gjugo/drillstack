@@ -160,12 +160,18 @@ const getItems = (db: Database, sessionId: string) =>
       revealedAt: sessionItem.revealedAt,
       isCorrect: answer.isCorrect,
       type: question.type,
+      isDraft: eq(question.status, "draft").mapWith(Boolean),
     })
     .from(sessionItem)
     .innerJoin(question, eq(question.id, sessionItem.questionId))
     .leftJoin(answer, and(eq(answer.sessionId, sessionItem.sessionId), eq(answer.questionId, sessionItem.questionId)))
     .where(eq(sessionItem.sessionId, sessionId))
     .orderBy(asc(sessionItem.position));
+
+type Item = Awaited<ReturnType<typeof getItems>>[number];
+
+/** Still to be answered. A corrected question that waits for its release is left out until then. */
+const isWaiting = (item: Item) => item.isCorrect === null && !item.isDraft;
 
 const questionIds = async (db: Database, session: Session | undefined) =>
   new Set(session ? (await getItems(db, session.id)).map((i) => i.questionId) : []);
@@ -224,7 +230,7 @@ export const extendQuiz = (userId: string, kind: QuizKind, db: Database = getDb(
     const session = await getSession(tx, userId, kind, localDay(settings.timezone));
     if (!session) throw new UserError("This set belongs to another day. Start a new one.");
     const items = await getItems(tx, session.id);
-    if (items.some((i) => i.isCorrect === null)) return; // a second click
+    if (items.some(isWaiting)) return; // a second click
     const ids = await pickMore(tx, userId, session, settings);
     if (!ids.length) throw new UserError("There are no more questions for your choice right now.");
     await addItems(tx, session.id, items.length, ids);
@@ -288,7 +294,7 @@ export async function getQuiz(userId: string, kind: QuizKind, db: Database = get
   }
 
   const items = await getItems(db, session.id);
-  const current = items.find((i) => i.isCorrect === null);
+  const current = items.find(isWaiting);
   if (current) {
     const [row] = await db
       .select({ question, trackTitle: track.title })
@@ -319,13 +325,16 @@ export async function getQuiz(userId: string, kind: QuizKind, db: Database = get
     };
   }
 
+  // No answer closes the set if its last open question went back to draft.
+  if (!session.completedAt) await closeSet(db, userId, kind, today);
+  const answered = items.filter((i) => i.isCorrect !== null);
   const { streak, pointsToday } = await getTotals(db, userId, today);
   return {
     status: "finished" as const,
     settings,
-    right: items.filter((i) => i.isCorrect).length,
-    total: items.length,
-    missed: items.filter((i) => !i.isCorrect && i.type === "choice").length,
+    right: answered.filter((i) => i.isCorrect).length,
+    total: answered.length,
+    missed: answered.filter((i) => !i.isCorrect && i.type === "choice").length,
     pointsToday,
     streak: streak.current,
     more: (await pickMore(db, userId, session, settings)).length,
@@ -345,6 +354,7 @@ async function getOwnItem(db: Database, userId: string, sessionId: string, quest
     .innerJoin(question, eq(question.id, sessionItem.questionId))
     .where(and(eq(quizSession.id, sessionId), eq(quizSession.userId, userId), eq(sessionItem.questionId, questionId)));
   if (!row) throw new UserError("This question is not part of your set.");
+  if (row.question.status === "draft") throw new UserError("This question has just been corrected. Load the page again.");
   // The day after is allowed, so that midnight does not take away the last answer.
   if (row.session.day < addDays(today, -1)) throw new UserError("This set belongs to another day. Start a new one.");
   return row;
@@ -420,7 +430,7 @@ export const submitAnswer = (
     const solution = await getSolution(tx, userId, q);
     const isThisCard = and(eq(reviewCard.userId, userId), eq(reviewCard.questionId, q.id));
     const [card] = await tx.select().from(reviewCard).where(isThisCard);
-    const isLastOpen = async () => !(await getItems(tx, sessionId)).some((i) => i.isCorrect === null);
+    const isLastOpen = async () => !(await getItems(tx, sessionId)).some(isWaiting);
 
     const [first] = await tx
       .select()
@@ -444,19 +454,7 @@ export const submitAnswer = (
 
     const bonus = await finishSet(tx, session);
     const before = bonus && (await getDone(tx, userId));
-    const change = { answered: 1, correct: isCorrect ? 1 : 0, points: points + (bonus?.points ?? 0) };
-    await tx
-      .insert(dailyProgress)
-      .values({ userId, day: session.day, ...change, ...bonus?.done })
-      .onConflictDoUpdate({
-        target: [dailyProgress.userId, dailyProgress.day],
-        set: {
-          answered: sql`${dailyProgress.answered} + ${change.answered}`,
-          correct: sql`${dailyProgress.correct} + ${change.correct}`,
-          points: sql`${dailyProgress.points} + ${change.points}`,
-          ...bonus?.done,
-        },
-      });
+    await addToDay(tx, session, { answered: 1, correct: isCorrect ? 1 : 0, points: points + (bonus?.points ?? 0) }, bonus?.done);
 
     return {
       isCorrect,
@@ -470,11 +468,38 @@ export const submitAnswer = (
     };
   });
 
-/** Closes the set after its last required question. Returns what that means for the day. */
+type DayChange = Record<"answered" | "correct" | "points", number>;
+
+const addToDay = (tx: Database, { userId, day }: Session, change: DayChange, done?: { reviewDone?: boolean; mixDone?: boolean }) =>
+  tx
+    .insert(dailyProgress)
+    .values({ userId, day, ...change, ...done })
+    .onConflictDoUpdate({
+      target: [dailyProgress.userId, dailyProgress.day],
+      set: {
+        answered: sql`${dailyProgress.answered} + ${change.answered}`,
+        correct: sql`${dailyProgress.correct} + ${change.correct}`,
+        points: sql`${dailyProgress.points} + ${change.points}`,
+        ...done,
+      },
+    });
+
+/** Closes a set that has nothing left to ask, without an answer. A second time changes nothing. */
+const closeSet = (db: Database, userId: string, kind: QuizKind, day: Day) =>
+  asUser(db, userId, async (tx) => {
+    const session = await getSession(tx, userId, kind, day);
+    const bonus = session && (await finishSet(tx, session));
+    if (bonus) await addToDay(tx, session, { answered: 0, correct: 0, points: bonus.points }, bonus.done);
+  });
+
+/**
+ * Closes the set after its last required question. Returns what that means for
+ * the day. Drafts are not waited for, but at least one question was answered.
+ */
 async function finishSet(tx: Database, session: Session) {
   if (session.completedAt) return null;
-  const answered = await tx.$count(answer, eq(answer.sessionId, session.id));
-  if (answered < session.required) return null;
+  const items = await getItems(tx, session.id);
+  if (items.slice(0, session.required).some(isWaiting) || items.every((i) => i.isCorrect === null)) return null;
   await tx.update(quizSession).set({ completedAt: new Date() }).where(eq(quizSession.id, session.id));
 
   const mixDone = session.kind === "mix" ? { mixDone: true } : {};

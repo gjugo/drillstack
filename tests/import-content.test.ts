@@ -5,6 +5,8 @@ import { beforeAll, beforeEach, describe, expect, test } from "vitest";
 
 import type { Database } from "@/db/client";
 import { contentImport, lesson, question, topic, tutorial } from "@/db/schema";
+import { saveLesson, saveQuestions, saveTutorial } from "@/services/authoring";
+import { getExamples } from "@/services/content-status";
 import { importContent, type ContentExport } from "@/services/import/content";
 
 import { readContent } from "../scripts/read-export";
@@ -254,5 +256,33 @@ describe("a small export", () => {
     // an older export without the text must not take it away
     await importContent(db, { ...make([makeQuestion(1)]), code: plan });
     expect((await hello())[0].body).not.toBeNull();
+  });
+
+  test("what was corrected through the tools is kept and listed, the rest is updated", async () => {
+    await importContent(db, exampleExport());
+    const replace = { replace: true };
+    const [q] = (await getExamples("question", "java", db)) as { id: string; body: object }[];
+    const [t] = (await getExamples("tutorial", undefined, db)) as { id: string; body: object }[];
+    const [l] = (await getExamples("design", undefined, db)) as { id: string; body: object }[];
+    await saveQuestions([{ ...q, body: { ...q.body, about: "Corrected." } }], replace, db);
+    await saveTutorial({ ...t, title: "Corrected" }, replace, db);
+    await saveLesson("design", { ...l, minutes: 77 }, replace, db);
+
+    const next = exampleExport();
+    const plan = next.arch[0].data as { items: { id: string; title: string }[] };
+    plan.items.find((item) => item.id === l.id)!.title = "New title in the plan";
+    const other = next.packs[1].data as { questions: { why: string }[] };
+    other.questions[0].why = "Newer reason.";
+    const report = await importContent(db, next);
+
+    expect(report.kept).toEqual([
+      { type: "tutorial", id: t.id },
+      { type: "question", id: q.id },
+      { type: "design", id: l.id },
+    ]);
+    expect((await db.select().from(tutorial).where(eq(tutorial.id, t.id)))[0].title).toBe("Corrected");
+    expect((await db.select().from(question).where(eq(question.id, q.id)))[0].body.about).toBe("Corrected.");
+    expect((await db.select().from(lesson).where(eq(lesson.id, l.id)))[0]).toMatchObject({ minutes: 77, title: "New title in the plan" });
+    expect((await db.select().from(question).where(eq(question.id, "tq-java-01-1")))[0].body.why).toBe("Newer reason.");
   });
 });

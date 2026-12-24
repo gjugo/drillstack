@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { beforeEach, expect, test, vi } from "vitest";
 
 import type { Database } from "@/db/client";
-import { oauthClient, user } from "@/db/schema";
+import { oauthClient, oauthConsent, rateLimit, user } from "@/db/schema";
 
 import { createFilledDb } from "./db";
 import { askToken, authorizeRequest, baseURL, connect, getTokens, postJson, resource, send, signIn } from "./mcp";
@@ -128,6 +128,25 @@ test("the role is checked on every call, not only at sign-in", async () => {
   const input = { type: "question", id: "java-001", reason: "x", topicId: "java-01", questions: [{}], tutorial: {}, example: {}, design: {} };
   for (const { name } of tools)
     expect(await call(name, input), name).toMatchObject({ isError: true, text: expect.stringContaining("Only an admin") });
+});
+
+test("a user who is no admin cannot allow a program, not even without the page", async () => {
+  vi.stubEnv("REGISTRATION", "open");
+  const { cookie } = await signIn("eve@example.com");
+  const { search } = locationOf(await send(authorizeRequest().url, { headers: { cookie } }));
+  const answer = await postJson("/api/auth/oauth2/consent", { accept: true, oauth_query: search.slice(1) }, cookie);
+  expect(answer.status).toBe(403);
+  expect(await db.$count(oauthConsent)).toBe(0);
+});
+
+test("too many requests are refused, with the time to wait", async () => {
+  const { cookie } = await signIn(admin);
+  const { access_token } = await getTokens(cookie);
+  expect((await rawCall(access_token)).status).toBe(200);
+  await db.update(rateLimit).set({ count: 10_000 });
+  const refused = await rawCall(access_token);
+  expect(refused.status).toBe(429);
+  expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
 });
 
 test("a session, or a token for something else, opens nothing", async () => {

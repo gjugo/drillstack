@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test("home needs a login", async ({ page }) => {
   await page.goto("/home");
@@ -36,7 +36,7 @@ test("a used link is explained", async ({ page }) => {
 for (const { status, message } of [
   { status: 400, message: "not a complete e-mail address" },
   { status: 500, message: "Its log says why" },
-  { status: 429, message: "Wait a minute" },
+  { status: 429, message: "Wait a few minutes" },
 ])
   test(`a failed request (${status}) says what to do`, async ({ page }) => {
     await page.route("**/api/auth/sign-in/magic-link", (route) => route.fulfill({ status, json: {} }));

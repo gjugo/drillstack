@@ -13,6 +13,7 @@ import {
   trackOrder,
 } from "./artifact";
 import { changeContent } from "./change";
+import { loadEdited } from "./edited";
 import { byId, idOf, idsOf, onlyOnce, type Tx } from "./ids";
 import { loadKnownQuestions } from "./known-questions";
 import { compare, type ImportReport } from "./report";
@@ -28,6 +29,8 @@ export type ContentExport = {
   arch: Document[];
 };
 
+type IsEdited = Awaited<ReturnType<typeof loadEdited>>;
+
 const startOfDay = (day: string) => new Date(`${day}T00:00:00Z`);
 
 /** Stored items that are not on the list any more, in their old order. */
@@ -38,15 +41,17 @@ const droppedFrom = <T extends { id: string; position: number }>(stored: T[], li
 
 /**
  * Loads the shared content. Safe to run repeatedly: the same export changes
- * nothing, and status and creation date of existing items are kept.
+ * nothing, and status and creation date of existing items are kept. So is what
+ * was written or corrected through the tools: `report.kept` lists it.
  */
 export const importContent = (db: Database, files: ContentExport) =>
   changeContent(db, async (tx, report) => {
     await importSyllabus(tx, files.syllabus, report);
-    await importTutorials(tx, files.tutorials, report);
-    await importQuestions(tx, files.packs, report);
-    await importLessons(tx, "code", files.code, report);
-    await importLessons(tx, "design", files.arch, report);
+    const isEdited = await loadEdited(tx);
+    await importTutorials(tx, files.tutorials, report, isEdited);
+    await importQuestions(tx, files.packs, report, isEdited);
+    await importLessons(tx, "code", files.code, report, isEdited);
+    await importLessons(tx, "design", files.arch, report, isEdited);
     await log(tx, report);
   });
 
@@ -101,7 +106,7 @@ async function importSyllabus(tx: Tx, files: Document[], report: ImportReport) {
   }
 }
 
-async function importTutorials(tx: Tx, files: Document[], report: ImportReport) {
+async function importTutorials(tx: Tx, files: Document[], report: ImportReport, isEdited: IsEdited) {
   const topics = await idsOf(tx, topic);
   const tutorials = byId(await tx.select().from(tutorial));
   const checkId = onlyOnce("the export");
@@ -118,6 +123,10 @@ async function importTutorials(tx: Tx, files: Document[], report: ImportReport) 
     const { added, ...row } = parsed;
     const stored = tutorials.get(row.id);
     const change = compare(stored, row);
+    if (change === "updated" && isEdited("tutorial", row.id)) {
+      report.keep("tutorial", row.id);
+      continue;
+    }
     if (change === "created") await tx.insert(tutorial).values({ ...row, createdAt: startOfDay(added) });
     else if (change === "updated")
       await tx.update(tutorial).set(row).where(eq(tutorial.id, row.id));
@@ -125,7 +134,7 @@ async function importTutorials(tx: Tx, files: Document[], report: ImportReport) 
   }
 }
 
-async function importQuestions(tx: Tx, files: Document[], report: ImportReport) {
+async function importQuestions(tx: Tx, files: Document[], report: ImportReport, isEdited: IsEdited) {
   const known = await loadKnownQuestions(tx);
   const checkId = onlyOnce("the export");
 
@@ -145,6 +154,10 @@ async function importQuestions(tx: Tx, files: Document[], report: ImportReport) 
 
       const stored = known.questions.get(row.id);
       const change = compare(stored, row);
+      if (change === "updated" && isEdited("question", row.id)) {
+        report.keep("question", row.id);
+        continue;
+      }
       if (change === "created")
         await tx.insert(question).values({ ...row, createdAt: startOfDay(pack.added) });
       else if (change === "updated")
@@ -160,6 +173,7 @@ async function importLessons(
   kind: "code" | "design",
   files: Document[],
   report: ImportReport,
+  isEdited: IsEdited,
 ) {
   const plan = files.find((file) => file.name === "plan");
   if (!plan) {
@@ -222,7 +236,14 @@ async function importLessons(
 
   for (const planned of rows) {
     const stored = lessons.get(planned.id);
-    const text = written.get(planned.id);
+    const exported = written.get(planned.id);
+    // The plan still decides title and place of a lesson whose text is kept.
+    const isKept =
+      exported &&
+      isEdited(kind, planned.id) &&
+      compare(stored, { minutes: exported.minutes, body: exported.body }) === "updated";
+    if (isKept) report.keep(kind, planned.id);
+    const text = isKept ? undefined : exported;
     const row = text ? { ...planned, minutes: text.minutes, body: text.body } : planned;
     // A lesson goes live when its text arrives. Later status changes are kept.
     const goesLive = text && (!stored || stored.status === "planned");
@@ -233,7 +254,7 @@ async function importLessons(
     if (change === "created") await tx.insert(lesson).values({ ...row, ...live });
     else if (change === "updated")
       await tx.update(lesson).set({ ...row, ...live }).where(eq(lesson.id, row.id));
-    report.add(kind, row.id, change);
+    if (!isKept) report.add(kind, row.id, change);
   }
 }
 

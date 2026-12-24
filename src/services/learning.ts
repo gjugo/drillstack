@@ -13,13 +13,16 @@ import { asUser, getToday } from "./users";
 export type LessonKind = (typeof lesson.$inferSelect)["kind"];
 export type ContentKind = (typeof contentDone.$inferSelect)["kind"];
 
+/** Readers see live items; the admin can look at a draft before the release. */
+type Shown = "live" | "draft";
+
 /** One tutorial with its place in the reading order. The same for everyone. */
-export async function getTutorial(id: string, db: Database = getDb()) {
+export async function getTutorial(id: string, status: Shown = "live", db: Database = getDb()) {
   const [row] = await db
     .select({ tutorial, topic })
     .from(tutorial)
     .innerJoin(topic, eq(topic.id, tutorial.topicId))
-    .where(and(eq(tutorial.id, id), eq(tutorial.status, "live")));
+    .where(and(eq(tutorial.id, id), eq(tutorial.status, status)));
   if (!row) return null;
   const { body, title, minutes, part } = row.tutorial;
   const { id: topicId, trackId, level } = row.topic;
@@ -27,11 +30,11 @@ export async function getTutorial(id: string, db: Database = getDb()) {
 }
 
 /** One written coding example or system design. The same for everyone. */
-export async function getLesson(kind: LessonKind, id: string, db: Database = getDb()) {
+export async function getLesson(kind: LessonKind, id: string, status: Shown = "live", db: Database = getDb()) {
   const [row] = await db
     .select()
     .from(lesson)
-    .where(and(eq(lesson.id, id), eq(lesson.kind, kind), eq(lesson.status, "live"), isNotNull(lesson.body)));
+    .where(and(eq(lesson.id, id), eq(lesson.kind, kind), eq(lesson.status, status), isNotNull(lesson.body)));
   if (!row) return null;
   const { title, track, category, level, minutes, body } = row;
   return { id, title, track, category, level, minutes, body: body! };
@@ -85,7 +88,7 @@ export async function getLessonPlan(userId: string, kind: LessonKind, db: Databa
         status: lesson.status,
       })
       .from(lesson)
-      .where(and(eq(lesson.kind, kind), inArray(lesson.status, ["live", "planned"])))
+      .where(and(eq(lesson.kind, kind), inArray(lesson.status, ["live", "planned", "draft"])))
       .orderBy(lesson.position),
   ]);
   const plan: ContentPlan = {
@@ -152,7 +155,8 @@ export async function getLessons(userId: string, kind: LessonKind, db: Database 
   }));
   const next = nextContent({ ...plan, isAvailable: (id) => items.some((l) => l.id === id && l.isWritten) });
   return {
-    doneToday: history.filter((h) => h.doneOn === today).flatMap((h) => items.filter((l) => l.id === h.id)),
+    // Without corrected ones that wait for their release: nobody can open them.
+    doneToday: history.filter((h) => h.doneOn === today).flatMap((h) => items.filter((l) => l.id === h.id && l.isWritten)),
     next: items.find((l) => l.id === next) ?? null,
     tracks: tracks.map((t) => ({ ...t, lessons: items.filter((l) => l.track === t.id) })),
   };
@@ -169,7 +173,7 @@ export async function getDoneOn(userId: string, kind: ContentKind, id: string, d
 /** Marks a tutorial as read or a lesson as done. A second time changes nothing. */
 export const finishContent = (userId: string, kind: ContentKind, id: string, db: Database = getDb()) =>
   asUser(db, userId, async (tx) => {
-    const exists = kind === "tutorial" ? await getTutorial(id, tx) : await getLesson(kind, id, tx);
+    const exists = kind === "tutorial" ? await getTutorial(id, "live", tx) : await getLesson(kind, id, "live", tx);
     if (!exists) throw new UserError("This item does not exist any more.");
     const today = await getToday(userId, tx);
     const before = await getDone(tx, userId);

@@ -11,7 +11,7 @@ const paths = [
 async function check(page: Page, name: string) {
   const problems = await page.evaluate(() => {
     const { scrollWidth, clientWidth } = document.documentElement;
-    const small = [...document.querySelectorAll<HTMLElement>("a, button, select, textarea, [role=switch], [role=checkbox]")].filter((e) => {
+    const small = [...document.querySelectorAll<HTMLElement>("a, button, select, textarea, summary, [role=switch], [role=checkbox]")].filter((e) => {
       const own = e.getBoundingClientRect();
       if (!own.height || e.closest("[aria-hidden=true]")) return false;
       // Small controls have a larger invisible area, or a label around them.
@@ -28,7 +28,7 @@ async function check(page: Page, name: string) {
 }
 
 for (const width of [390, 900])
-  test(`every screen fits ${width} px and has large touch targets`, async ({ signedInPage: page }) => {
+  test(`every screen fits ${width} px and has large touch targets`, async ({ signedInPage: page, newcomer }) => {
     test.setTimeout(60_000);
       await page.setViewportSize({ width, height: 844 });
     for (const path of paths) {
@@ -45,4 +45,8 @@ for (const width of [390, 900])
     await page.goto("/mix");
     await clickUntil(page, "Start mixed practice", () => expect(page.locator("[data-question]")).toBeVisible({ timeout: 2000 }));
     await check(page, "question");
+    await newcomer.page.setViewportSize({ width, height: 844 });
+    await newcomer.page.goto("/welcome");
+    await expect(newcomer.page.locator("main h1")).toBeVisible();
+    await check(newcomer.page, "/welcome");
   });

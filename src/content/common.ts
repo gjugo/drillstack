@@ -73,6 +73,9 @@ export const tutorialId = z
   .string()
   .regex(new RegExp(`^[a-z]+-\\d{2,}(-p[2-${maxTutorialParts}])?$`), "must look like java-17 or java-17-p2");
 
+/** Any id in a request. Whether it exists is for the services to say. */
+export const anyId = z.string().min(1).max(200);
+
 /** Reports every value that occurs more than once. */
 export function duplicates(values: string[]) {
   return [...new Set(values.filter((v, i) => values.indexOf(v) !== i))];

@@ -18,7 +18,7 @@ const unreachable = 0;
 const sendErrors: Record<number, string> = {
   [unreachable]: "The server did not answer. Check the connection, then try again.",
   400: "This is not a complete e-mail address.",
-  429: "Too many attempts. Wait a minute, then try again.",
+  429: "Too many attempts. Wait a few minutes, then try again.",
 };
 const sendError = (status: number) =>
   sendErrors[status] ?? "The server could not send the link. Its log says why.";
@@ -81,25 +81,32 @@ export function SignInForm() {
     (linkError && (linkErrors[linkError] ?? "Signing in did not work. Ask for a new link."));
 
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        void submit(new FormData(event.currentTarget));
-      }}
-      className="flex flex-col gap-4"
-    >
-      {message && (
-        <Alert variant="destructive">
-          <AlertDescription>{message}</AlertDescription>
+    <>
+      {params.has("deleted") && (
+        <Alert role="status">
+          <AlertDescription>Your account and everything in it was deleted.</AlertDescription>
         </Alert>
       )}
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="email">E-mail</Label>
-        <Input id="email" name="email" type="email" autoComplete="email" required />
-      </div>
-      <Button type="submit" disabled={state === "sending"}>
-        {state === "sending" ? "Sending…" : "Send sign-in link"}
-      </Button>
-    </form>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submit(new FormData(event.currentTarget));
+        }}
+        className="flex flex-col gap-4"
+      >
+        {message && (
+          <Alert variant="destructive">
+            <AlertDescription>{message}</AlertDescription>
+          </Alert>
+        )}
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="email">E-mail</Label>
+          <Input id="email" name="email" type="email" autoComplete="email" required />
+        </div>
+        <Button type="submit" disabled={state === "sending"}>
+          {state === "sending" ? "Sending…" : "Send sign-in link"}
+        </Button>
+      </form>
+    </>
   );
 }

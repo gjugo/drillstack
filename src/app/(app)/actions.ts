@@ -1,44 +1,32 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { headers } from "next/headers";
 import { z } from "zod";
 
-import { areas, contentKinds, levels, modes, quizKinds, topicStates } from "@/config/settings";
-import { topicId } from "@/content/common";
-import { requireUser } from "@/lib/session";
-import { chooseTrack, setTopicState } from "@/services/choices";
+import { areas, contentKinds, defaultTimezone, levels, maxReportLength, modes, quizKinds, topicStates } from "@/config/settings";
+import { anyId as id, printable, topicId } from "@/content/common";
+import { runAction } from "@/lib/action";
+import { deleteAccount } from "@/services/account";
+import { getAuth } from "@/services/auth";
+import { chooseTrack, setTopicState, startAccount } from "@/services/choices";
 import { UserError } from "@/services/errors";
-import { finishContent } from "@/services/learning";
+import { finishContent, getTutorials } from "@/services/learning";
 import { extendQuiz, revealSolution, startQuiz, submitAnswer } from "@/services/quiz";
+import { reportQuestion } from "@/services/reports";
 import { saveSettings } from "@/services/users";
 
-export type ActionResult<T> = { data: T; error?: undefined } | { error: string };
-
-/** Checks the login and the input, and turns expected problems into a message. */
-async function run<S extends z.ZodType, T>(schema: S, input: unknown, change: (userId: string, input: z.output<S>) => Promise<T>): Promise<ActionResult<T>> {
-  const user = await requireUser();
-  const parsed = schema.safeParse(input);
-  if (!parsed.success) return { error: "This request was not understood. Load the page again." };
-  try {
-    return { data: await change(user.id, parsed.data) };
-  } catch (error) {
-    if (error instanceof UserError) return { error: error.message };
-    throw error;
-  }
-}
-
-const id = z.string().min(1).max(200);
 const quizKind = z.enum(quizKinds);
 const contentKind = z.enum(contentKinds);
 
 export async function startQuizAction(input: { kind: string }) {
-  const result = await run(z.object({ kind: quizKind }), input, (userId, { kind }) => startQuiz(userId, kind));
+  const result = await runAction(z.object({ kind: quizKind }), input, ({ id: userId }, { kind }) => startQuiz(userId, kind));
   refresh();
   return result;
 }
 
 export async function extendQuizAction(input: { kind: string }) {
-  const result = await run(z.object({ kind: quizKind }), input, (userId, { kind }) => extendQuiz(userId, kind));
+  const result = await runAction(z.object({ kind: quizKind }), input, ({ id: userId }, { kind }) => extendQuiz(userId, kind));
   refresh();
   return result;
 }
@@ -46,7 +34,7 @@ export async function extendQuizAction(input: { kind: string }) {
 const questionRef = z.object({ sessionId: z.uuid(), questionId: id });
 
 export async function revealAction(input: z.input<typeof questionRef>) {
-  return run(questionRef, input, (userId, { sessionId, questionId }) => revealSolution(userId, sessionId, questionId));
+  return runAction(questionRef, input, ({ id: userId }, { sessionId, questionId }) => revealSolution(userId, sessionId, questionId));
 }
 
 const givenAnswer = z.union([
@@ -58,11 +46,11 @@ const answerInput = questionRef.extend({ given: givenAnswer });
 
 /** Does not refresh the page: the user reads the explanation first. */
 export async function answerAction(input: z.input<typeof answerInput>) {
-  return run(answerInput, input, submitAnswer);
+  return runAction(answerInput, input, ({ id: userId }, answer) => submitAnswer(userId, answer));
 }
 
 export async function finishAction(input: { kind: string; id: string }) {
-  const result = await run(z.object({ kind: contentKind, id }), input, (userId, { kind, id }) => finishContent(userId, kind, id));
+  const result = await runAction(z.object({ kind: contentKind, id }), input, ({ id: userId }, { kind, id }) => finishContent(userId, kind, id));
   refresh();
   return result;
 }
@@ -70,7 +58,7 @@ export async function finishAction(input: { kind: string; id: string }) {
 const trackInput = z.object({ area: z.enum(areas), trackId: id, isChosen: z.boolean() });
 
 export async function chooseTrackAction(input: z.input<typeof trackInput>) {
-  const result = await run(trackInput, input, (userId, { area, trackId, isChosen }) => chooseTrack(userId, area, trackId, isChosen));
+  const result = await runAction(trackInput, input, ({ id: userId }, { area, trackId, isChosen }) => chooseTrack(userId, area, trackId, isChosen));
   refresh();
   return result;
 }
@@ -81,16 +69,18 @@ const topicInput = z.object({
 });
 
 export async function setTopicStateAction(input: z.input<typeof topicInput>) {
-  const result = await run(topicInput, input, (userId, { topicIds, state }) => setTopicState(userId, topicIds, state));
+  const result = await runAction(topicInput, input, ({ id: userId }, { topicIds, state }) => setTopicState(userId, topicIds, state));
   refresh();
   return result;
 }
+
+const timezone = z.string().refine(isTimezone);
 
 const settingsInput = z.strictObject({
   level: z.enum(levels).optional(),
   mode: z.enum(modes).optional(),
   quiet: z.boolean().optional(),
-  timezone: z.string().refine(isTimezone).optional(),
+  timezone: timezone.optional(),
 });
 
 function isTimezone(timeZone: string) {
@@ -103,7 +93,34 @@ function isTimezone(timeZone: string) {
 }
 
 export async function saveSettingsAction(input: z.input<typeof settingsInput>) {
-  const result = await run(settingsInput, input, saveSettings);
+  const result = await runAction(settingsInput, input, ({ id: userId }, changes) => saveSettings(userId, changes));
   refresh();
   return result;
+}
+
+/** The user did not choose the time zone here, so one that only the browser knows must not stop them. */
+const startInput = z.object({ level: z.enum(levels), tracks: z.array(id).min(1).max(100), timezone: timezone.catch(defaultTimezone) });
+
+/** Saves the first choices and says which tutorial comes first. */
+export async function startAccountAction(input: z.input<typeof startInput>) {
+  return runAction(startInput, input, async ({ id: userId }, choice) => {
+    await startAccount(userId, choice);
+    return (await getTutorials(userId)).next?.id ?? null;
+  });
+}
+
+const reportInput = z.object({ questionId: id, text: printable.trim().min(1).max(maxReportLength) });
+
+export async function reportQuestionAction(input: z.input<typeof reportInput>) {
+  return runAction(reportInput, input, ({ id: userId }, { questionId, text }) => reportQuestion(userId, questionId, text));
+}
+
+/** The address has to be typed again. Afterwards the browser forgets the session too. */
+export async function deleteAccountAction(input: { email: string }) {
+  return runAction(z.object({ email: z.string() }), input, async (user, typed) => {
+    if (typed.email.trim().toLowerCase() !== user.email.toLowerCase())
+      throw new UserError("This is not the address of your account.");
+    await deleteAccount(user.id);
+    await getAuth().api.signOut({ headers: await headers() });
+  });
 }
