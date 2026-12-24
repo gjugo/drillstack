@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 import type { ContentType } from "@/config/settings";
 import { codeLessonSchema, designLessonSchema } from "@/content/lesson";
@@ -13,6 +13,7 @@ import { idOf, idsOf, onlyOnce, type Tx } from "./import/ids";
 import { loadKnownQuestions } from "./import/known-questions";
 import { compare, type ItemResult, type Result } from "./import/report";
 import type { LessonKind } from "./learning";
+import { resolveReports } from "./reports";
 
 /**
  * Content written from outside, one item at a time or in small groups. The
@@ -137,24 +138,29 @@ const tables = { question, tutorial, code: lesson, design: lesson } satisfies Re
 export const releaseContent = (type: ContentType, ids: string[], db: Database = getDb()) =>
   write(db, "admin", type, async (tx, report) => {
     const table = tables[type];
-    for (const id of ids) {
-      const released = await tx
-        .update(table)
-        .set({ status: "live" })
-        .where(and(eq(table.id, id), eq(table.status, "draft"), "kind" in table ? eq(table.kind, type as LessonKind) : undefined))
-        .returning({ id: table.id });
-      if (released.length) report.add(id, "updated", "released");
+    const isOfType = "kind" in table ? eq(table.kind, type as LessonKind) : undefined;
+    const rows = await tx
+      .update(table)
+      .set({ status: "live" })
+      .where(and(inArray(table.id, ids), eq(table.status, "draft"), isOfType))
+      .returning({ id: table.id });
+    const released = new Set(rows.map((row) => row.id));
+    for (const id of new Set(ids)) {
+      if (released.has(id)) report.add(id, "updated", "released");
       else report.add(id, "unchanged", "is not a draft");
     }
   });
 
-/** Hides an item. It is never deleted: progress refers to it. */
-export const retireContent = (type: ContentType, id: string, reason: string, db: Database = getDb(), tool = "retire_content") =>
+type Retire = { reason: string; /** Who did it, for the log. */ tool?: string };
+
+/** Hides an item and closes its reports. It is never deleted: progress refers to it. */
+export const retireContent = (type: ContentType, id: string, { reason, tool = "retire_content" }: Retire, db: Database = getDb()) =>
   write(db, tool, type, async (tx, report) => {
     const table = tables[type];
     const [stored] = await tx.select().from(table).where(eq(table.id, id));
     const exists = stored && stored.status !== "planned" && (!("kind" in stored) || stored.kind === type);
     if (!exists) return report.add(id, "rejected", `there is no ${type} with this id`);
+    if (type === "question") await resolveReports(id, tx);
     if (stored.status === "retired") return report.add(id, "unchanged", "was hidden before");
     await tx.update(table).set({ status: "retired" }).where(eq(table.id, id));
     report.add(id, "updated", `hidden: ${reason}`);

@@ -1,10 +1,10 @@
-import { is } from "drizzle-orm";
-import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
+import { getTableConfig } from "drizzle-orm/pg-core";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import type { Database } from "@/db/client";
 import * as schema from "@/db/schema";
 import { deleteAccount, exportAccount } from "@/services/account";
+import { retireContent } from "@/services/authoring";
 import { chooseTrack, getChosenTracks, getTopicStates, setTopicState, startAccount } from "@/services/choices";
 import { countUse } from "@/services/limits";
 import { finishContent, getDoneOn, getLessons, getTutorials } from "@/services/learning";
@@ -13,14 +13,13 @@ import { extendQuiz, getQuiz, getQuizShares, revealSolution, startQuiz, submitAn
 import { getOpenReports, reportQuestion, resolveReports } from "@/services/reports";
 import { getSettings, hasSettings, saveSettings } from "@/services/users";
 
-import { createFilledDb, dump } from "./db";
+import { createFilledDb, dump, tables } from "./db";
 
 let db: Database;
 beforeEach(async () => {
   db = await createFilledDb();
 });
 
-const tables = Object.values(schema).flatMap((t) => (is(t, PgTable) ? [t as PgTable] : []));
 /** Tables with a reference to the user. */
 const personal = tables
   .map((table) => getTableConfig(table))
@@ -196,4 +195,7 @@ test("a report can be corrected, is closed once, and comes back when reported ag
   expect(await getOpenReports(db)).toEqual([]);
   await reportQuestion("ann", questionId, "Still wrong", db);
   expect(await getOpenReports(db)).toMatchObject([{ texts: ["Still wrong"] }]);
+  // However a question is hidden, nobody has to look at its reports any more.
+  await retireContent("question", questionId, { reason: "wrong" }, db);
+  expect(await getOpenReports(db)).toEqual([]);
 });

@@ -9,7 +9,7 @@ Sign-in, page actions, the MCP server and the data download need limits. Counter
 
 ## Decision
 
-One table, `rate_limit`, with one upsert per request. Better Auth uses it for its limits per network address. The limits per person are in `src/config/limits.ts`. Sign-in links are also limited per e-mail address, so nobody can flood a mailbox from many networks. Keys are stored as hashes, and expired rows are deleted along the way.
+One table, `rate_limit`, with one upsert per request. Better Auth uses it for its limits per network address. The limits per person are in `src/config/limits.ts`. Sign-in links are also limited per network and hour, and per e-mail address, so nobody can flood a mailbox from many networks. The limit per address is three times the one per network: a single network cannot use up the links of somebody else. Keys are stored as hashes, and expired rows are deleted along the way.
 
 ## Alternatives
 
@@ -18,4 +18,4 @@ One table, `rate_limit`, with one upsert per request. Better Auth uses it for it
 
 ## Consequences
 
-Each counted request writes one row. Somebody can use up the ten links per hour of another person's address, who then has to wait; an existing session is not affected. Behind a proxy the client address must arrive in `x-forwarded-for`, which phase 6 has to check.
+Each counted request writes one row. Somebody with several networks can still use up the links of another person's address, who then has to wait up to an hour; an existing session is not affected. Google sign-in in phase 6 gives a second way in. Behind a proxy the client address must arrive in `x-forwarded-for`, which phase 6 has to check.

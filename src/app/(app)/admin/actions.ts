@@ -4,19 +4,17 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { contentTypes, type ContentType } from "@/config/settings";
+import { anyId as id } from "@/content/common";
 import { runAction } from "@/lib/action";
 import { expireSaved } from "@/lib/cached";
 import { releaseContent, retireContent } from "@/services/authoring";
 import { UserError } from "@/services/errors";
 import { resolveReports } from "@/services/reports";
-import { isAdmin } from "@/services/users";
-
-const id = z.string().min(1).max(200);
 
 /** Like every action, but only for admins. The page is not the guard: anyone can send a request. */
 async function runAdmin<S extends z.ZodType>(schema: S, input: unknown, change: (input: z.output<S>) => Promise<void>) {
-  const result = await runAction(schema, input, async (userId, input) => {
-    if (!(await isAdmin(userId))) throw new UserError("Only an admin can do this.");
+  const result = await runAction(schema, input, async (user, input) => {
+    if (user.role !== "admin") throw new UserError("Only an admin can do this.");
     await change(input);
   });
   refresh();
@@ -31,12 +29,10 @@ export async function releaseAction(input: z.input<typeof releaseInput>) {
 
 const hideInput = z.object({ type: z.enum(contentTypes), id });
 
-/** A hidden question needs no answer to its reports. */
 export async function hideAction(input: { type: ContentType; id: string }) {
-  return runAdmin(hideInput, input, async ({ type, id }) => {
-    expireSaved(await retireContent(type, id, "by the admin", undefined, "admin"));
-    if (type === "question") await resolveReports(id);
-  });
+  return runAdmin(hideInput, input, async ({ type, id }) =>
+    expireSaved(await retireContent(type, id, { reason: "by the admin", tool: "admin" })),
+  );
 }
 
 export async function resolveReportsAction(input: { questionId: string }) {

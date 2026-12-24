@@ -1,9 +1,10 @@
 "use client";
 
 import { saveSettingsAction } from "@/app/(app)/actions";
+import { LevelToggle } from "@/components/level-toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { levelNames, modeNames } from "@/config/labels";
-import { levels, modes, type Level, type Mode } from "@/config/settings";
+import { modes, type Level, type Mode } from "@/config/settings";
 import { choicePoints, questionLevels } from "@/domain/scoring";
 import { useOptimisticAction } from "@/lib/use-action";
 
@@ -12,13 +13,7 @@ export function QuizOptions(props: { level: Level; mode: Mode }) {
   const [{ level, mode }, save] = useOptimisticAction(props, saveSettingsAction, (now, next: Partial<typeof props>) => ({ ...now, ...next }));
   return (
     <div className="flex flex-col gap-3">
-      <ToggleGroup aria-label="Difficulty" variant="section" value={[level]} onValueChange={([next]) => next && save({ level: next as Level })}>
-        {levels.map((id) => (
-          <ToggleGroupItem key={id} value={id}>
-            {levelNames[id].label}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
+      <LevelToggle value={level} onChange={(level) => save({ level })} />
       <p className="text-sm text-muted-foreground">
         {levelNames[level].hint} A right answer pays{" "}
         {questionLevels.map((l) => choicePoints(l, true, mode)).join(", ")} points: easy, medium, hard.

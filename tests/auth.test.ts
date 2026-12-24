@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import type { Database } from "@/db/client";
 import { rateLimit, user, verification } from "@/db/schema";
+import { countUse } from "@/services/limits";
 import { createAuth } from "@/services/auth";
 import { ensureAdmin } from "@/services/users";
 
@@ -28,11 +29,11 @@ const makeAuth = (sendLink: (link: { email: string; url: string }) => void | Pro
     sendLink,
   });
 
-const requestLink = (email: string) =>
+const requestLink = (email: string, ip?: string) =>
   auth.handler(
     new Request(`${baseURL}/api/auth/sign-in/magic-link`, {
       method: "POST",
-      headers: { "content-type": "application/json", origin: baseURL },
+      headers: { "content-type": "application/json", origin: baseURL, ...(ip && { "x-forwarded-for": ip }) },
       body: JSON.stringify({ email, callbackURL: "/home" }),
     }),
   );
@@ -140,29 +141,26 @@ describe("with open registration", () => {
 });
 
 describe("limits", () => {
-  const from = (ip: string, email: string) =>
-    auth.handler(
-      new Request(`${baseURL}/api/auth/sign-in/magic-link`, {
-        method: "POST",
-        headers: { "content-type": "application/json", origin: baseURL, "x-forwarded-for": ip },
-        body: JSON.stringify({ email, callbackURL: "/home" }),
-      }),
-    );
-
   test("one network address gets five links a minute", async () => {
     const statuses = [];
-    for (let i = 0; i < 6; i++) statuses.push((await from("203.0.113.1", `u${i}@example.com`)).status);
+    for (let i = 0; i < 6; i++) statuses.push((await requestLink(`u${i}@example.com`, "203.0.113.1")).status);
     expect(statuses).toEqual([200, 200, 200, 200, 200, 429]);
-    expect((await from("203.0.113.2", "u@example.com")).status).toBe(200);
+    expect((await requestLink("u@example.com", "203.0.113.2")).status).toBe(200);
   });
 
   test("a mailbox cannot be flooded from many addresses, and strangers see the same", async () => {
     for (const email of ["admin@example.com", "eve@example.com"]) {
       const statuses = [];
-      for (let i = 0; i < 11; i++) statuses.push((await from(`203.0.113.${i}`, email)).status);
-      expect(statuses).toEqual([...Array(10).fill(200), 429]);
+      for (let i = 0; i < 61; i++) statuses.push((await requestLink(email, `203.0.113.${i}`)).status);
+      expect(statuses).toEqual([...Array(60).fill(200), 429]);
       await db.delete(rateLimit);
     }
-    expect(sent).toHaveLength(10);
+    expect(sent).toHaveLength(60);
+  });
+
+  test("a single network cannot use up the links of a mailbox", async () => {
+    for (let i = 0; i < 20; i++) await countUse("network", "203.0.113.1", db);
+    expect((await requestLink("admin@example.com", "203.0.113.1")).status).toBe(429);
+    expect((await requestLink("admin@example.com", "203.0.113.2")).status).toBe(200);
   });
 });

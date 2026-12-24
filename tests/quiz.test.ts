@@ -273,3 +273,15 @@ test("nobody can answer or reveal in someone else's set", async () => {
   await expect(revealSolution(bob, sessionId, q.id, db)).rejects.toThrow("not part of your set");
   expect(await getQuiz(bob, "daily", db)).toMatchObject({ status: "ready" });
 });
+
+test("a question that goes back to draft leaves a running set, and returns after the release", async () => {
+  await startQuiz(ann, "mix", db);
+  const { sessionId, question: q, total } = await current("mix");
+  const setStatus = (status: "draft" | "live") => db.update(question).set({ status }).where(eq(question.id, q.id));
+  await setStatus("draft");
+  expect((await current("mix")).question.id).not.toBe(q.id);
+  await expect(revealSolution(ann, sessionId, q.id, db)).rejects.toThrow("just been corrected");
+  await expect(submitAnswer(ann, { sessionId, questionId: q.id, given: { option: 0 } }, db)).rejects.toThrow("just been corrected");
+  await setStatus("live");
+  expect(await current("mix")).toMatchObject({ question: { id: q.id }, total });
+});

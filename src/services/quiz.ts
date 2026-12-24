@@ -160,12 +160,18 @@ const getItems = (db: Database, sessionId: string) =>
       revealedAt: sessionItem.revealedAt,
       isCorrect: answer.isCorrect,
       type: question.type,
+      isDraft: eq(question.status, "draft").mapWith(Boolean),
     })
     .from(sessionItem)
     .innerJoin(question, eq(question.id, sessionItem.questionId))
     .leftJoin(answer, and(eq(answer.sessionId, sessionItem.sessionId), eq(answer.questionId, sessionItem.questionId)))
     .where(eq(sessionItem.sessionId, sessionId))
     .orderBy(asc(sessionItem.position));
+
+type Item = Awaited<ReturnType<typeof getItems>>[number];
+
+/** Still to be answered. A corrected question that waits for its release is left out until then. */
+const isWaiting = (item: Item) => item.isCorrect === null && !item.isDraft;
 
 const questionIds = async (db: Database, session: Session | undefined) =>
   new Set(session ? (await getItems(db, session.id)).map((i) => i.questionId) : []);
@@ -224,7 +230,7 @@ export const extendQuiz = (userId: string, kind: QuizKind, db: Database = getDb(
     const session = await getSession(tx, userId, kind, localDay(settings.timezone));
     if (!session) throw new UserError("This set belongs to another day. Start a new one.");
     const items = await getItems(tx, session.id);
-    if (items.some((i) => i.isCorrect === null)) return; // a second click
+    if (items.some(isWaiting)) return; // a second click
     const ids = await pickMore(tx, userId, session, settings);
     if (!ids.length) throw new UserError("There are no more questions for your choice right now.");
     await addItems(tx, session.id, items.length, ids);
@@ -288,7 +294,7 @@ export async function getQuiz(userId: string, kind: QuizKind, db: Database = get
   }
 
   const items = await getItems(db, session.id);
-  const current = items.find((i) => i.isCorrect === null);
+  const current = items.find(isWaiting);
   if (current) {
     const [row] = await db
       .select({ question, trackTitle: track.title })
@@ -345,6 +351,7 @@ async function getOwnItem(db: Database, userId: string, sessionId: string, quest
     .innerJoin(question, eq(question.id, sessionItem.questionId))
     .where(and(eq(quizSession.id, sessionId), eq(quizSession.userId, userId), eq(sessionItem.questionId, questionId)));
   if (!row) throw new UserError("This question is not part of your set.");
+  if (row.question.status === "draft") throw new UserError("This question has just been corrected. Load the page again.");
   // The day after is allowed, so that midnight does not take away the last answer.
   if (row.session.day < addDays(today, -1)) throw new UserError("This set belongs to another day. Start a new one.");
   return row;
@@ -420,7 +427,7 @@ export const submitAnswer = (
     const solution = await getSolution(tx, userId, q);
     const isThisCard = and(eq(reviewCard.userId, userId), eq(reviewCard.questionId, q.id));
     const [card] = await tx.select().from(reviewCard).where(isThisCard);
-    const isLastOpen = async () => !(await getItems(tx, sessionId)).some((i) => i.isCorrect === null);
+    const isLastOpen = async () => !(await getItems(tx, sessionId)).some(isWaiting);
 
     const [first] = await tx
       .select()

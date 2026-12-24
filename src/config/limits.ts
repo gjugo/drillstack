@@ -2,8 +2,10 @@ export type Limit = { max: number; /** in seconds */ window: number };
 
 /** What one person may do. Better Auth has its own limits per network address. */
 export const limits = {
-  /** Sign-in links to one address, whoever asks for them. */
-  link: { max: 10, window: 60 * 60 },
+  /** Sign-in links asked for from one network, for any address. */
+  network: { max: 20, window: 60 * 60 },
+  /** Links to one mailbox. Well above `network`, or a single stranger could lock somebody out. */
+  link: { max: 60, window: 60 * 60 },
   /** Everything the pages save. */
   action: { max: 120, window: 60 },
   mcp: { max: 120, window: 60 },

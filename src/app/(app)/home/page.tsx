@@ -22,14 +22,15 @@ export const metadata: Metadata = { title: "Home" };
 
 export default async function HomePage() {
   const user = await requireUser();
-  if (!(await hasSettings(user.id))) redirect("/welcome");
-  const [progress, shares, tutorials, code, design] = await Promise.all([
+  const [hasStarted, progress, shares, tutorials, code, design] = await Promise.all([
+    hasSettings(user.id),
     getProgress(user.id),
     getQuizShares(user.id),
     getTutorials(user.id),
     getLessons(user.id, "code"),
     getLessons(user.id, "design"),
   ]);
+  if (!hasStarted) redirect("/welcome");
   const { today, done, points, streak } = progress;
   const finished = done.get(today);
   const share = (id: SectionId) => (finished?.has(id) ? 1 : id === "review" || id === "mix" ? shares[id] : 0);

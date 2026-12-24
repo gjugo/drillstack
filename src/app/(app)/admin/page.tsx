@@ -20,10 +20,17 @@ import { HideButton, ReleaseButton, ResolveButton } from "./buttons";
 
 export const metadata: Metadata = { title: "Content" };
 
+const days = 14;
+
 export default async function AdminPage() {
   const user = await requireUser();
   if (user.role !== "admin") notFound();
-  const [reports, drafts, { timezone }] = await Promise.all([getOpenReports(), getDrafts(), getSettings(user.id)]);
+  const [reports, drafts, changes, { timezone }] = await Promise.all([
+    getOpenReports(),
+    getDrafts(),
+    getRecentImports(days),
+    getSettings(user.id),
+  ]);
   return (
     <Page>
       <PageTitle>Content</PageTitle>
@@ -48,12 +55,12 @@ export default async function AdminPage() {
         empty="Nothing waits for a release."
         isEmpty={!Object.values(drafts).some((items) => items.length)}
       >
-        <DraftGroup type="tutorial" name="tutorial" items={drafts.tutorials.map((t) => ({ id: t.id, view: <Preview href={`/tutorials/${t.id}`} title={t.title} /> }))} />
+        <DraftGroup type="tutorial" name="tutorial" items={links("/tutorials", drafts.tutorials)} />
         <DraftGroup type="question" name="question" items={drafts.questions.map((q) => ({ id: q.id, view: <Question {...q} /> }))} />
-        <DraftGroup type="code" name="coding example" items={drafts.code.map((l) => ({ id: l.id, view: <Preview href={`/coding/${l.id}`} title={l.title} /> }))} />
-        <DraftGroup type="design" name="system design" items={drafts.design.map((l) => ({ id: l.id, view: <Preview href={`/design/${l.id}`} title={l.title} /> }))} />
+        <DraftGroup type="code" name="coding example" items={links("/coding", drafts.code)} />
+        <DraftGroup type="design" name="system design" items={links("/design", drafts.design)} />
       </Section>
-      <RecentChanges timezone={timezone} />
+      <RecentChanges rows={changes} timezone={timezone} />
     </Page>
   );
 }
@@ -73,11 +80,16 @@ const Item = ({ children }: { children: React.ReactNode }) => (
   </Card>
 );
 
-const Preview = ({ href, title }: { href: string; title: string }) => (
-  <TextLink href={href} className="self-start">
-    {title}
-  </TextLink>
-);
+/** Drafts with a page of their own are read there. */
+const links = (path: string, items: { id: string; title: string }[]) =>
+  items.map(({ id, title }) => ({
+    id,
+    view: (
+      <TextLink href={`${path}/${id}`} className="self-start">
+        {title}
+      </TextLink>
+    ),
+  }));
 
 function DraftGroup({ type, name, items }: { type: ContentType; name: string; items: { id: string; view: React.ReactNode }[] }) {
   if (!items.length) return null;
@@ -124,10 +136,9 @@ function Question({ id, tag, level, prompt, body }: { id: string; tag: string; l
   );
 }
 
-const days = 14;
+type ChangesProps = { rows: Awaited<ReturnType<typeof getRecentImports>>; timezone: string };
 
-async function RecentChanges({ timezone }: { timezone: string }) {
-  const rows = await getRecentImports(days);
+function RecentChanges({ rows, timezone }: ChangesProps) {
   const timeOf = new Intl.DateTimeFormat("en-GB", { timeStyle: "short", timeZone: timezone });
   const perDay = Map.groupBy(rows, (row) => localDay(timezone, row.createdAt));
   return (

@@ -15,6 +15,7 @@ import { LinkButton } from "@/components/link-button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { topicLevelNames } from "@/config/labels";
 import { cachedTutorial } from "@/lib/cached";
+import { withDraft } from "@/lib/drafts";
 import { requireUser } from "@/lib/session";
 import { getTutorial, getTutorials } from "@/services/learning";
 import { getSettings } from "@/services/users";
@@ -24,9 +25,9 @@ export const metadata: Metadata = { title: "Tutorial" };
 export default async function TutorialPage({ params }: PageProps<"/tutorials/[id]">) {
   const user = await requireUser();
   const { id } = await params;
-  const live = await cachedTutorial(id);
-  const tutorial = live ?? (user.role === "admin" ? await getTutorial(id, undefined, "draft") : null);
-  if (!tutorial) notFound();
+  const found = await withDraft(user, await cachedTutorial(id), () => getTutorial(id, "draft"));
+  if (!found) notFound();
+  const { item: tutorial, isDraft } = found;
   const [{ tracks, next }, { quiet }] = await Promise.all([getTutorials(user.id), getSettings(user.id)]);
   const track = tracks.find((t) => t.id === tutorial.trackId)!;
   const topic = track.topics.find((t) => t.id === tutorial.topicId)!;
@@ -35,7 +36,7 @@ export default async function TutorialPage({ params }: PageProps<"/tutorials/[id
 
   return (
     <Page section="tutorial">
-      {!live && <DraftNote />}
+      {isDraft && <DraftNote />}
       <Card data-read-area>
         <CardHeader>
           <div className="flex flex-wrap justify-between gap-2 text-muted-foreground" data-no-read>
@@ -78,7 +79,7 @@ export default async function TutorialPage({ params }: PageProps<"/tutorials/[id
             <Links items={body.docs} />
           </section>
           <div className="flex flex-wrap items-center gap-3 border-t pt-5" data-no-read>
-            {live && <FinishButton kind="tutorial" id={id} isDone={isDone} quiet={quiet} />}
+            {!isDraft && <FinishButton kind="tutorial" id={id} isDone={isDone} quiet={quiet} />}
             <PriorityToggle topicId={topic.id} title={topic.title} state={topic.state} />
           </div>
           {isDone && (

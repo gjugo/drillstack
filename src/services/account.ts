@@ -1,4 +1,4 @@
-import { eq, inArray, or, sql } from "drizzle-orm";
+import { eq, getTableColumns, or, sql } from "drizzle-orm";
 
 import { getDb, type Database } from "@/db/client";
 import {
@@ -33,47 +33,51 @@ export async function exportAccount(userId: string, db: Database = getDb()) {
     .where(eq(user.id, userId));
   if (!profile) return null;
 
-  /** The rows without the column that is the same in all of them. */
-  async function own<T extends { userId: string | null }>(rows: Promise<T[]>) {
-    return (await rows).map(({ userId, ...row }) => (void userId, row));
-  }
-  const sets = await own(db.select().from(quizSession).where(eq(quizSession.userId, userId)).orderBy(quizSession.day));
-  const items = sets.length
-    ? await db
-        .select()
+  const columns = { userId: false } as const;
+  const [settings, tracks, topics, finished, days, sets, items, answers, reviewCards, reports, signIns, signInMethods, programsWithAccess] =
+    await Promise.all([
+      db.query.userSettings.findFirst({ columns, where: eq(userSettings.userId, userId) }),
+      db.query.trackChoice.findMany({ columns, where: eq(trackChoice.userId, userId) }),
+      db.query.topicChoice.findMany({ columns, where: eq(topicChoice.userId, userId) }),
+      db.query.contentDone.findMany({ columns, where: eq(contentDone.userId, userId) }),
+      db.query.dailyProgress.findMany({ columns, where: eq(dailyProgress.userId, userId), orderBy: dailyProgress.day }),
+      db.query.quizSession.findMany({ columns, where: eq(quizSession.userId, userId), orderBy: quizSession.day }),
+      db
+        .select(getTableColumns(sessionItem))
         .from(sessionItem)
-        .where(inArray(sessionItem.sessionId, sets.map((s) => s.id)))
-        .orderBy(sessionItem.position)
-    : [];
+        .innerJoin(quizSession, eq(quizSession.id, sessionItem.sessionId))
+        .where(eq(quizSession.userId, userId))
+        .orderBy(sessionItem.position),
+      db.query.answer.findMany({ columns, where: eq(answer.userId, userId), orderBy: answer.id }),
+      db.query.reviewCard.findMany({ columns, where: eq(reviewCard.userId, userId) }),
+      db.query.questionReport.findMany({ columns, where: eq(questionReport.userId, userId) }),
+      db
+        .select({ createdAt: session.createdAt, expiresAt: session.expiresAt, ipAddress: session.ipAddress, userAgent: session.userAgent })
+        .from(session)
+        .where(eq(session.userId, userId)),
+      db.select({ provider: account.providerId, createdAt: account.createdAt }).from(account).where(eq(account.userId, userId)),
+      db
+        .select({ program: oauthConsent.clientId, scopes: oauthConsent.scopes, createdAt: oauthConsent.createdAt })
+        .from(oauthConsent)
+        .where(eq(oauthConsent.userId, userId)),
+    ]);
   const itemsOf = Map.groupBy(items, (item) => item.sessionId);
 
   return {
     exportedAt: new Date(),
     profile,
-    settings: (await own(db.select().from(userSettings).where(eq(userSettings.userId, userId)))).at(0) ?? null,
-    tracks: await own(db.select().from(trackChoice).where(eq(trackChoice.userId, userId))),
-    topics: await own(db.select().from(topicChoice).where(eq(topicChoice.userId, userId))),
-    finished: await own(db.select().from(contentDone).where(eq(contentDone.userId, userId))),
-    days: await own(db.select().from(dailyProgress).where(eq(dailyProgress.userId, userId)).orderBy(dailyProgress.day)),
-    sets: sets.map((set) => ({
-      ...set,
-      questions: (itemsOf.get(set.id) ?? []).map(({ sessionId, ...item }) => (void sessionId, item)),
-    })),
-    answers: await own(db.select().from(answer).where(eq(answer.userId, userId)).orderBy(answer.id)),
-    reviewCards: await own(db.select().from(reviewCard).where(eq(reviewCard.userId, userId))),
-    reports: await own(db.select().from(questionReport).where(eq(questionReport.userId, userId))),
-    signIns: await db
-      .select({ createdAt: session.createdAt, expiresAt: session.expiresAt, ipAddress: session.ipAddress, userAgent: session.userAgent })
-      .from(session)
-      .where(eq(session.userId, userId)),
-    signInMethods: await db
-      .select({ provider: account.providerId, createdAt: account.createdAt })
-      .from(account)
-      .where(eq(account.userId, userId)),
-    programsWithAccess: await db
-      .select({ program: oauthConsent.clientId, scopes: oauthConsent.scopes, createdAt: oauthConsent.createdAt })
-      .from(oauthConsent)
-      .where(eq(oauthConsent.userId, userId)),
+    settings: settings ?? null,
+    tracks,
+    topics,
+    finished,
+    days,
+    sets: sets.map((set) => ({ ...set, questions: itemsOf.get(set.id) ?? [] })),
+    answers,
+    reviewCards,
+    reports,
+    signIns,
+    signInMethods,
+    programsWithAccess,
   };
 }
 

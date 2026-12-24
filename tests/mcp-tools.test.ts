@@ -333,8 +333,8 @@ describe("with drafts switched on", () => {
     expect(drafts.questions.map((q) => q.id)).toEqual(["java-a", "java-b"]);
     expect(drafts.tutorials).toMatchObject([{ id: "java-03" }]);
     expect(drafts.code).toMatchObject([{ id: lessonId }]);
-    expect(await getTutorial("java-03", db)).toBeNull();
-    expect(await getTutorial("java-03", db, "draft")).not.toBeNull();
+    expect(await getTutorial("java-03", "live", db)).toBeNull();
+    expect(await getTutorial("java-03", "draft", db)).not.toBeNull();
     const lessonOf = async () =>
       (await getLessons("ann", "code", db)).tracks.flatMap((t) => t.lessons).find((l) => l.id === lessonId);
     expect(await lessonOf()).toMatchObject({ isWritten: false }); // still on the list, as not written yet
@@ -345,7 +345,7 @@ describe("with drafts switched on", () => {
 
     await releaseContent("tutorial", ["java-03"], db);
     await releaseContent("code", [lessonId], db);
-    expect(await getTutorial("java-03", db)).not.toBeNull();
+    expect(await getTutorial("java-03", "live", db)).not.toBeNull();
     expect(await lessonOf()).toMatchObject({ isWritten: true });
     expect((await getDrafts(db)).questions).toHaveLength(2);
   });
@@ -353,8 +353,8 @@ describe("with drafts switched on", () => {
   test("a corrected item has to be released again", async () => {
     const stored = await example("tutorial");
     await call("save_tutorial", { tutorial: { ...stored, title: "Corrected" }, replace: true });
-    expect(await getTutorial(stored.id, db)).toBeNull();
-    expect(await getTutorial(stored.id, db, "draft")).toMatchObject({ title: "Corrected" });
+    expect(await getTutorial(stored.id, "live", db)).toBeNull();
+    expect(await getTutorial(stored.id, "draft", db)).toMatchObject({ title: "Corrected" });
   });
 
   test("a release never shows a hidden item or one of another kind", async () => {

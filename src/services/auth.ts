@@ -4,7 +4,7 @@ import { mcp } from "@better-auth/mcp";
 import { verifyOAuthQueryParams } from "@better-auth/oauth-provider";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
+import { APIError, createAuthMiddleware, getIP, getSessionFromCtx } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { jwt, magicLink } from "better-auth/plugins";
 import { eq } from "drizzle-orm";
@@ -108,13 +108,16 @@ export function createAuth(db: Database, options: AuthOptions) {
     plugins: [
       magicLink({
         storeToken: "hashed",
-        sendMagicLink: async ({ email, url }) => {
+        sendMagicLink: async ({ email, url }, ctx) => {
           // Same answer, equally fast, for every address, so nobody can probe
           // for accounts. That is why all are counted and looked up, and why
           // nothing waits for the delivery or its errors.
           // Phase 6: wrap it in after(), or a serverless function may stop early.
-          const { allowed } = await countUse("link", email, db);
-          if (!allowed) throw new APIError("TOO_MANY_REQUESTS", { message: "Too many links for this address." });
+          const source = ctx?.request ?? ctx?.headers;
+          const network = (source && ctx && getIP(source, ctx.context.options)) ?? "unknown";
+          // In this order: a refused network does not use up the mailbox.
+          const allowed = (await countUse("network", network, db)).allowed && (await countUse("link", email, db)).allowed;
+          if (!allowed) throw new APIError("TOO_MANY_REQUESTS", { message: "Too many links." });
           if (await mayEnter(email)) void deliver({ email, url });
         },
       }),

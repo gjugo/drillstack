@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { ReadAloud } from "@/components/read-aloud";
 import { Button } from "@/components/ui/button";
+import { usePageKeys } from "@/lib/use-page-keys";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -28,17 +29,12 @@ export function Steps({ steps, views, finish }: Props) {
     top.current?.scrollIntoView({ block: "start" });
   }
 
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      // Areas that scroll sideways keep their arrow keys. Buttons have a tabindex too, but do not need them.
-      const isBusy = e.target instanceof Element && e.target.closest("pre, div[tabindex='0'], input, textarea, [role=dialog]");
-      if (view !== undefined || isBusy || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.key === "ArrowRight") show(index + 1);
-      if (e.key === "ArrowLeft") show(index - 1);
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  });
+  // Areas that scroll sideways keep their arrow keys. Buttons have a tabindex too, but do not need them.
+  usePageKeys((key) => {
+    if (view !== undefined) return;
+    if (key === "ArrowRight") show(index + 1);
+    if (key === "ArrowLeft") show(index - 1);
+  }, "pre, div[tabindex='0']");
 
   const others = (
     <div className="flex flex-wrap gap-2">

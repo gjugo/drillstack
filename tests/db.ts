@@ -37,9 +37,10 @@ export async function createFilledDb() {
   return db;
 }
 
+export const tables = Object.values(schema).flatMap((t) => (is(t, PgTable) ? [t as PgTable] : []));
+
 /** Every row of every table, to prove that something changed nothing. */
 export async function dump(db: Database) {
-  const tables = Object.values(schema).flatMap((t) => (is(t, PgTable) ? [t as PgTable] : []));
   const rows: Record<string, string[]> = {};
   for (const table of tables)
     rows[getTableName(table)] = (await db.select().from(table)).map((r) => JSON.stringify(r)).sort();

@@ -1,11 +1,11 @@
-import { inArray } from "drizzle-orm";
+import { and, inArray } from "drizzle-orm";
 
 import type { ContentType } from "@/config/settings";
 import { contentImport } from "@/db/schema";
 
 import type { Tx } from "./ids";
 
-/** The tool that writes each type, as it stands in the log. */
+/** The tool that writes each type. The log has these names, so a new name needs the old one here too. */
 export const saveTools = {
   question: "save_questions",
   tutorial: "save_tutorial",
@@ -21,7 +21,7 @@ export async function loadEdited(tx: Tx) {
   const rows = await tx
     .selectDistinct({ tool: contentImport.tool, id: contentImport.contentId })
     .from(contentImport)
-    .where(inArray(contentImport.result, ["created", "updated"]));
+    .where(and(inArray(contentImport.tool, Object.values(saveTools)), inArray(contentImport.result, ["created", "updated"])));
   const edited = new Set(rows.map((row) => `${row.tool}/${row.id}`));
   return (type: ContentType, id: string) => edited.has(`${saveTools[type]}/${id}`);
 }

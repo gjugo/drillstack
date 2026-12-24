@@ -9,6 +9,7 @@ import { Links, Prose, TextLink } from "@/components/text";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { LessonBody } from "@/content/lesson";
 import { cachedLesson } from "@/lib/cached";
+import { withDraft } from "@/lib/drafts";
 import { requireUser } from "@/lib/session";
 import { getTracks } from "@/services/choices";
 import { getDoneOn, getLesson, type LessonKind } from "@/services/learning";
@@ -28,15 +29,15 @@ type Props<B extends LessonBody> = {
 export async function LessonFrame<B extends LessonBody>({ kind, params, lead, parts, similar }: Props<B>) {
   const user = await requireUser();
   const { id } = await params;
-  const live = await cachedLesson(kind, id);
-  const lesson = live ?? (user.role === "admin" ? await getLesson(kind, id, undefined, "draft") : null);
-  if (!lesson) notFound();
+  const found = await withDraft(user, await cachedLesson(kind, id), () => getLesson(kind, id, "draft"));
+  if (!found) notFound();
+  const { item: lesson, isDraft } = found;
   const [tracks, doneOn, { quiet }] = await Promise.all([getTracks(kind), getDoneOn(user.id, kind, id), getSettings(user.id)]);
   const body = lesson.body as B;
   const { href, all } = lessonTexts[kind];
   return (
     <Page section={kind}>
-      {!live && <DraftNote />}
+      {isDraft && <DraftNote />}
       <Card>
         <CardHeader>
           <CardDescription>{lessonMeta({ ...lesson, trackTitle: tracks.find((t) => t.id === lesson.track)?.title ?? lesson.track })}</CardDescription>
@@ -46,7 +47,7 @@ export async function LessonFrame<B extends LessonBody>({ kind, params, lead, pa
         </CardHeader>
         <CardContent className="flex flex-col gap-5 text-base">
           <Prose className="text-muted-foreground">{lead(body)}</Prose>
-          <Steps {...parts(body)} finish={live && <FinishButton kind={kind} id={id} isDone={Boolean(doneOn)} quiet={quiet} />} />
+          <Steps {...parts(body)} finish={!isDraft && <FinishButton kind={kind} id={id} isDone={Boolean(doneOn)} quiet={quiet} />} />
           <SoonRow features={["explainSimply", "moreDetails", "ask"]} />
         </CardContent>
       </Card>

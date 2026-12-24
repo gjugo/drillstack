@@ -21,6 +21,7 @@ import type { FeatureId } from "@/config/features";
 import { combos } from "@/config/phrases";
 import { formatDay } from "@/domain/day";
 import { useAction } from "@/lib/use-action";
+import { usePageKeys } from "@/lib/use-page-keys";
 import { cn } from "@/lib/utils";
 import type { AnswerResult, GivenAnswer, Quiz } from "@/services/quiz";
 
@@ -112,16 +113,9 @@ export function QuizPlayer(props: Props) {
 function Options({ options, answered, isPending, onChoose }: { options: string[]; answered?: Answered; isPending: boolean; onChoose: (index: number) => void }) {
   const chosen = answered && "option" in answered.given ? answered.given.option : undefined;
   const buttons = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.metaKey || e.ctrlKey || e.altKey || !/^[1-4]$/.test(e.key)) return;
-      // A number in a report is not an answer.
-      if (e.target instanceof Element && e.target.closest("textarea, input, [role=dialog]")) return;
-      buttons.current?.querySelectorAll("button")[Number(e.key) - 1]?.click();
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, []);
+  usePageKeys((key) => {
+    if (/^[1-4]$/.test(key)) buttons.current?.querySelectorAll("button")[Number(key) - 1]?.click();
+  });
   return (
     <div ref={buttons} role="group" aria-label="Answers" className="flex flex-col gap-2">
       {options.map((option, i) => {

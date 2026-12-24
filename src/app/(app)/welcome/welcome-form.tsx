@@ -3,12 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { TrackToggles } from "@/components/learning/track-chips";
+import { LevelToggle } from "@/components/level-toggle";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Toggle } from "@/components/ui/toggle";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { levelNames } from "@/config/labels";
-import { levels, type Level } from "@/config/settings";
+import type { Level } from "@/config/settings";
 import { useAction } from "@/lib/use-action";
 
 import { startAccountAction } from "../actions";
@@ -35,18 +35,11 @@ export function WelcomeForm({ tracks }: { tracks: { id: string; title: string }[
           <CardDescription>Choose at least one area. They take turns.</CardDescription>
         </CardHeader>
         <CardContent>
-          <div role="group" aria-label="Areas" className="flex flex-wrap gap-2">
-            {tracks.map(({ id, title }) => (
-              <Toggle
-                key={id}
-                variant="section"
-                pressed={chosen.includes(id)}
-                onPressedChange={(on) => setChosen((all) => (on ? [...all, id] : all.filter((x) => x !== id)))}
-              >
-                {title}
-              </Toggle>
-            ))}
-          </div>
+          <TrackToggles
+            label="Areas"
+            tracks={tracks.map((t) => ({ ...t, isChosen: chosen.includes(t.id) }))}
+            onChange={({ id, isChosen }) => setChosen((all) => (isChosen ? [...all, id] : all.filter((x) => x !== id)))}
+          />
         </CardContent>
       </Card>
       <Card>
@@ -57,13 +50,7 @@ export function WelcomeForm({ tracks }: { tracks: { id: string; title: string }[
           <CardDescription>{levelNames[level].hint}</CardDescription>
         </CardHeader>
         <CardContent>
-          <ToggleGroup aria-label="Level" variant="section" value={[level]} onValueChange={([next]) => next && setLevel(next as Level)}>
-            {levels.map((id) => (
-              <ToggleGroupItem key={id} value={id}>
-                {levelNames[id].label}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
+          <LevelToggle value={level} onChange={setLevel} />
         </CardContent>
       </Card>
       <Button variant="section" size="lg" className="self-start" disabled={!chosen.length || isPending} onClick={start}>

@@ -17,7 +17,7 @@ export type ContentKind = (typeof contentDone.$inferSelect)["kind"];
 type Shown = "live" | "draft";
 
 /** One tutorial with its place in the reading order. The same for everyone. */
-export async function getTutorial(id: string, db: Database = getDb(), status: Shown = "live") {
+export async function getTutorial(id: string, status: Shown = "live", db: Database = getDb()) {
   const [row] = await db
     .select({ tutorial, topic })
     .from(tutorial)
@@ -30,7 +30,7 @@ export async function getTutorial(id: string, db: Database = getDb(), status: Sh
 }
 
 /** One written coding example or system design. The same for everyone. */
-export async function getLesson(kind: LessonKind, id: string, db: Database = getDb(), status: Shown = "live") {
+export async function getLesson(kind: LessonKind, id: string, status: Shown = "live", db: Database = getDb()) {
   const [row] = await db
     .select()
     .from(lesson)
@@ -172,7 +172,7 @@ export async function getDoneOn(userId: string, kind: ContentKind, id: string, d
 /** Marks a tutorial as read or a lesson as done. A second time changes nothing. */
 export const finishContent = (userId: string, kind: ContentKind, id: string, db: Database = getDb()) =>
   asUser(db, userId, async (tx) => {
-    const exists = kind === "tutorial" ? await getTutorial(id, tx) : await getLesson(kind, id, tx);
+    const exists = kind === "tutorial" ? await getTutorial(id, "live", tx) : await getLesson(kind, id, "live", tx);
     if (!exists) throw new UserError("This item does not exist any more.");
     const today = await getToday(userId, tx);
     const before = await getDone(tx, userId);

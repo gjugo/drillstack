@@ -14,7 +14,7 @@ import { createFilledDb } from "./db";
 const state = vi.hoisted(() => ({ db: undefined as unknown, userId: "ann" }));
 vi.mock("next/cache", () => ({ refresh: vi.fn(), revalidateTag: vi.fn(), cacheLife: vi.fn(), cacheTag: vi.fn() }));
 vi.mock("@/db/client", () => ({ getDb: () => state.db }));
-vi.mock("@/lib/session", () => ({ requireUser: async () => ({ id: state.userId, email: `${state.userId}@example.com` }) }));
+vi.mock("@/lib/session", () => ({ requireUser: async () => ({ id: state.userId, email: `${state.userId}@example.com`, role: state.userId === "bob" ? "admin" : "user" }) }));
 
 let db: Database;
 const id = "bulk-java-1";
@@ -22,7 +22,6 @@ const statusOf = async () => (await db.select().from(question).where(eq(question
 
 beforeEach(async () => {
   state.db = db = await createFilledDb();
-  await db.update(user).set({ role: "admin" }).where(eq(user.id, "bob"));
   await db.update(question).set({ status: "draft" }).where(eq(question.id, id));
   state.userId = "ann";
 });
