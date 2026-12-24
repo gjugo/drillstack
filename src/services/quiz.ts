@@ -243,6 +243,7 @@ async function getSolution(db: Database, userId: string, q: Question): Promise<S
     .where(
       and(
         eq(contentDone.userId, userId),
+        eq(tutorial.status, "live"),
         q.tutorialId ? eq(tutorial.id, q.tutorialId) : eq(tutorial.topicId, q.topicId),
       ),
     )
@@ -265,7 +266,8 @@ async function getSolution(db: Database, userId: string, q: Question): Promise<S
  */
 async function getOptions(db: Database, sessionId: string, item: { position: number; options: string[] | null }, q: Question) {
   const fresh = shuffledOptions(q.body);
-  const isCurrent = !fresh || (item.options?.length === fresh.length && fresh.every((o) => item.options!.includes(o)));
+  if (!fresh) return null; // an open prompt, even if it had options when the set was made
+  const isCurrent = item.options?.length === fresh.length && fresh.every((o) => item.options!.includes(o));
   if (isCurrent) return item.options;
   await db
     .update(sessionItem)

@@ -4,12 +4,14 @@ import { z } from "zod";
  * A terminal acts on control characters in pasted text, and characters that
  * turn the reading direction show code in another order than it runs.
  */
-const printable = z
+export const printable = z
   .string()
   .regex(
     /^[^\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]*$/,
     "must not have control characters; end lines with a line feed only",
-  );
+  )
+  // Postgres cannot store half of an emoji in JSON.
+  .refine((value) => value.isWellFormed(), "must not have half of a character pair");
 
 /** Code and output. Surrounding white space is kept as written. */
 export const code = printable.regex(/\S/, "must not be empty");
@@ -20,6 +22,7 @@ const dangerous = [
   // Output may only go into programs that read or unpack it: no curl ... | bash
   /(?<!\|)\|(?!\|)(?!\s*(cat|jq|grep|head|tail|wc|sort|tar|python3? -m json\.tool)\b)/,
   /(\$\(|`|<\()[^)`]*\b(curl|wget)\b/, // bash -c "$(curl ...)"
+  /\b(curl|wget)\b[^]*>\(/, // curl ... > >(bash)
 ];
 
 /**
@@ -34,7 +37,8 @@ export const command = optionalCommand.regex(/\S/, "must not be empty");
 
 const markdown = [
   /```/,
-  /\*\*[^\s*]([^*]*[^\s*])?\*\*/, // **bold**, but not f(**a, **b)
+  // **bold**, but not f(**a, **b) or the paths "/api/**" and "/admin/**"
+  /(?<![\w/*])\*\*[^\s*/]([^*]*[^\s*/])?\*\*(?![\w/*])/,
   /\[[^\]]+\]\(https?:/, // [link](https://...)
   /^#{1,6} \S/m, // # heading
   /(^|\s)`[^`$\n]+`(?=[\s.,;:!?)]|$)/, // `code`, but not `/api/${id}`
@@ -49,7 +53,9 @@ export const note = printable.refine(
 /** Text that must say something. */
 export const text = note.regex(/\S/, "must not be empty");
 
-export const httpsUrl = z.url({ protocol: /^https$/, error: "must be an https link" });
+export const httpsUrl = z
+  .url({ protocol: /^https$/, error: "must be an https link" })
+  .refine((value) => printable.safeParse(value).success, "must not have control characters");
 
 export const link = z.strictObject({ title: text, url: httpsUrl });
 export const notedLink = link.extend({ note: text });

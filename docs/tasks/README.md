@@ -21,7 +21,9 @@ claude mcp login drillstack
 Then run a prompt:
 
 ```bash
-claude -p "$(cat docs/tasks/questions.md)" --allowedTools "mcp__drillstack,WebSearch,WebFetch"
+claude -p "$(cat docs/tasks/questions.md)" --allowedTools "mcp__drillstack,WebSearch,WebFetch" --disallowedTools "mcp__drillstack__retire_content"
 ```
+
+The last option matters: a run reads web pages without anyone watching, so it must not be able to hide content.
 
 `/admin` in the app lists what was saved and what was rejected.

@@ -20,7 +20,7 @@ export class ImportReport {
     try {
       return convert();
     } catch (error) {
-      this.add(type, id, "rejected", describe(error));
+      this.add(type, id, "rejected", storable(describe(error)));
     }
   }
 
@@ -38,6 +38,9 @@ export class ImportReport {
     return counts;
   }
 }
+
+/** A reason may quote the rejected item, with characters that Postgres refuses. */
+const storable = (text: string) => text.toWellFormed().replaceAll("\0", "\ufffd");
 
 function describe(error: unknown) {
   if (error instanceof ZodError)

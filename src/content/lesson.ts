@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { code, command, duplicates, isSafeFolder, isSafePath, link, note, notedLink, optionalCommand, term, text } from "./common";
+import { code, command, duplicates, isSafeFolder, isSafePath, link, note, notedLink, optionalCommand, printable, term, text } from "./common";
 
 const issue = (path: PropertyKey[], message: string) =>
   ({ code: "custom", path, message }) as const;
@@ -43,7 +43,7 @@ export const codeBodySchema = z.strictObject({
       .array(z.strictObject({ path: filePath, about: text, code }))
       .optional(),
     start: command,
-    open: z.string(),
+    open: printable,
     check: z.array(z.strictObject({ cmd: command, expect: text })),
     note,
     docker: z.boolean().optional(),
@@ -76,7 +76,7 @@ export const diagramSchema = z
       z.strictObject({
         from: text,
         to: text,
-        label: z.string().optional(),
+        label: printable.optional(),
         style: z.literal("async").optional(),
       }),
     ),
@@ -159,7 +159,7 @@ export const designBodySchema = z
     brief: text,
     diagrams: z.strictObject({ arch: diagramSchema, deploy: diagramSchema }),
     services: z.record(
-      z.string(),
+      printable,
       z.strictObject({ name: text, what: text, why: text, instead: text }),
     ),
     steps: z

@@ -48,11 +48,12 @@ async function getHistory(db: Database, userId: string, kind: ContentKind) {
 
 /** What decides the order of the user's tutorials. */
 export async function getTutorialPlan(userId: string, db: Database = getDb()) {
-  const [tracks, states, history, topics] = await Promise.all([
+  const [tracks, states, history, topics, hidden] = await Promise.all([
     getChosenTracks(userId, "tutorial", db),
     getTopicStates(userId, db),
     getHistory(db, userId, "tutorial"),
     db.select().from(topic).orderBy(topic.position),
+    db.select({ id: tutorial.id }).from(tutorial).where(eq(tutorial.status, "retired")),
   ]);
   const withState = (state: string) => new Set([...states].filter(([, s]) => s === state).map(([id]) => id));
   const plan: ContentPlan = {
@@ -61,6 +62,7 @@ export async function getTutorialPlan(userId: string, db: Database = getDb()) {
     off: withState("off"),
     priority: withState("priority"),
     history: history.map((h) => h.id),
+    hidden: new Set(hidden.map((t) => t.id)),
     parts: maxTutorialParts,
   };
   return { plan, tracks, states, history, topics };

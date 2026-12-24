@@ -78,6 +78,26 @@ describe("save_questions", () => {
     expect(await logged()).toEqual(results.map(({ id, result }) => ["save_questions", id, result]));
   });
 
+  test("text that the database cannot store rejects only its own question", async () => {
+    const { results } = await call("save_questions", {
+      questions: [
+        makeQuestion("java-a"),
+        makeQuestion("java-\u0000"),
+        makeQuestion("java-c", {}, { why: "half of an emoji: \ud83d" }),
+        makeQuestion("java-d", {}, { doc: { title: "Docs", url: "https://example.com/\u0000" } }),
+        makeQuestion("java-e", { "extra\u0000": 1 }),
+      ],
+    });
+    expect(results.map(({ id, result }) => [id, result])).toEqual([
+      ["java-a", "created"],
+      ["question 2", "rejected"],
+      ["java-c", "rejected"],
+      ["java-d", "rejected"],
+      ["java-e", "rejected"],
+    ]);
+    expect(await logged()).toHaveLength(5);
+  });
+
   test("a call in which nothing was saved is an error", async () => {
     expect((await call("save_questions", { questions: [{}] })).isError).toBe(true);
   });
@@ -228,6 +248,15 @@ describe("retire_content", () => {
     const { results } = await call("save_questions", { questions: [makeQuestion("java-a", {}, { why: "New." })], replace: true });
     expect(results).toEqual([{ id: "java-a", result: "updated", detail: "question 1: this item is hidden and stays so" }]);
     expect(await db.$count(question, eq(question.status, "retired"))).toBe(1);
+  });
+
+  test("a hidden part does not keep readers from the next one", async () => {
+    await call("save_tutorial", { tutorial: { ...(await example("tutorial")), id: "java-01-p3" } });
+    await db.insert(contentDone).values({ userId: "ann", kind: "tutorial", contentId: "java-01", doneOn: today });
+    await db.insert(topicChoice).values({ userId: "ann", topicId: "java-01", state: "priority" });
+    expect((await getTutorials("ann", db)).next?.id).toBe("java-01-p2");
+    await call("retire_content", { type: "tutorial", id: "java-01-p2", reason: "wrong" });
+    expect((await getTutorials("ann", db)).next?.id).toBe("java-01-p3");
   });
 
   test("only what exists", async () => {

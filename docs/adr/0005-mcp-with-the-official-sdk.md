@@ -22,4 +22,6 @@ Scheduled Claude tasks write new content through `/api/mcp`. Claude signs in wit
 
 ## Consequences
 
-Tested with MCP Inspector 2.20 and Claude Code 2.1. A new client needs a line in the configuration. OAuth needs https or localhost, so MCP is off in `pnpm dev:phone`. An access token stays valid for up to an hour after its owner signed out, but not after they lost the role.
+Tested with MCP Inspector 2.20 and Claude Code 2.1. A new client needs a line in the configuration. OAuth needs https or localhost, so MCP is off in `pnpm dev:phone`.
+
+Signing out does not end the access of Claude: the daily tasks have to run without a session. Its refresh token lasts 30 days, and every renewal starts them again. Losing the role ends the access at once. There is no button for it yet; delete the rows in `oauth_refresh_token` and `oauth_consent`, and the last access token expires within an hour.

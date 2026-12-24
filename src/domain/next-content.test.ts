@@ -28,6 +28,15 @@ test("skips topics that are off or not written yet", () => {
   expect(nextContent({ ...plan, isAvailable: () => false })).toBeUndefined();
 });
 
+test("a hidden part does not block the parts after it", () => {
+  const priority = new Set(["java-01"]);
+  const next = (hidden: string[], history: string[]) =>
+    nextContent({ ...plan, tracks: ["java"], priority, history, hidden: new Set(hidden), isAvailable: (id) => !hidden.includes(id) });
+  expect(next([], ["java-01"])).toBe("java-01-p2");
+  expect(next(["java-01-p2"], ["java-01"])).toBe("java-01-p3");
+  expect(next(["java-01"], [])).toBe("java-01-p2");
+});
+
 test.skipIf(!hasOldApp)("agrees with the old app", () => {
   type Flags = Record<string, 1>;
   const old = oldRules<{

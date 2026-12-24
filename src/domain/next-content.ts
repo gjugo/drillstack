@@ -14,6 +14,8 @@ export type ContentPlan = {
   priority?: ReadonlySet<string>;
   /** Finished items, oldest first. */
   history: string[];
+  /** Items that were taken away again. They count as finished, or the parts after them would never come. */
+  hidden?: ReadonlySet<string>;
   /** Priority topics continue with extra parts up to this number. */
   parts?: number;
 };
@@ -28,10 +30,11 @@ export function nextContent({
   off = new Set(),
   priority = new Set(),
   history,
+  hidden = new Set(),
   isAvailable,
   parts = 1,
 }: ContentPlan & { isAvailable: (id: string) => boolean }): string | undefined {
-  const done = new Set(history);
+  const done = new Set([...history, ...hidden]);
   const last = history.at(-1) ?? "";
   const isFree = (id: string) => !done.has(id) && isAvailable(id);
 
