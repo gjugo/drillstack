@@ -515,14 +515,16 @@ ADMIN_EMAIL=<your e-mail>
 
 ### Phase 2: the app itself
 
-- [ ] Domain functions from section 4, tests first.
-- [ ] Daily review and mixed practice, with scoring on the server.
-- [ ] Tutorials with topic picker, priorities and extra parts.
-- [ ] Coding examples and system designs, including diagrams, sequences and table models.
-- [ ] Day, week and month progress; badges, medals, trophies; stars and phrases; section colours; dark mode.
-- [ ] `SoonButton` in all places listed in section 6.
-- [ ] Read aloud with the browser's own speech function. The Claude voice is not available outside Claude.
-- [ ] Phone first: check every screen at 390 px and 900 px.
+**Built** (PR 2). Still open from "Done when": a full day on a real phone.
+
+- [x] Domain functions from section 4, tests first.
+- [x] Daily review and mixed practice, with scoring on the server.
+- [x] Tutorials with topic picker, priorities and extra parts.
+- [x] Coding examples and system designs, including diagrams, sequences and table models.
+- [x] Day, week and month progress; badges, medals, trophies; stars and phrases; section colours; dark mode.
+- [x] `SoonButton` in all places listed in section 6.
+- [x] Read aloud with the browser's own speech function. The Claude voice is not available outside Claude.
+- [x] Phone first: check every screen at 390 px and 900 px.
 
 **Done when:** you can do a full day in the local app, also on your phone in the same Wi-Fi, a double click scores once, a tap on a "Soon" button only shows its hint, and the page source of an unanswered question does not contain the answer.
 
