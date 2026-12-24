@@ -9,7 +9,7 @@ Sign-in, page actions, the MCP server and the data download need limits. Counter
 
 ## Decision
 
-One table, `rate_limit`, with one upsert per request. Better Auth uses it for its limits per network address. The limits per person are in `src/config/limits.ts`. Sign-in links are also limited per network and per e-mail address, both for a day, so nobody can flood a mailbox from many networks. The limit per address is three times the one per network: a single network cannot use up the links of somebody else. Resend sends 100 e-mails a day on the free plan; 60 links and 10 error reports to the admin stay below that, which limits per hour did not. Keys are stored as hashes, and expired rows are deleted along the way.
+One table, `rate_limit`, with one upsert per request. Better Auth uses it for its limits per network address. The limits per person are in `src/config/limits.ts`. Sign-in links are also limited per network and per e-mail address, both for a day, so nobody can flood a mailbox from many networks. The limit per address is three times the one per network: a single network cannot use up the links of somebody else. Resend sends 100 e-mails a day on the free plan; 60 links and 10 error reports to the admin stay below that, which limits per hour did not. The day starts with the first request, so somebody with several networks can still pass 100 by asking just before and just after it ends. Keys are stored as hashes, and expired rows are deleted along the way.
 
 ## Alternatives
 

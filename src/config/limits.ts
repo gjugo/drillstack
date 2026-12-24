@@ -8,7 +8,7 @@ export const limits = {
   network: { max: 20, window: day },
   /**
    * Links to one mailbox. Well above `network`, or a single stranger could lock somebody out.
-   * Together with `errorMail` below the 100 e-mails a day of Resend's free plan.
+   * Together with `errorMail` below the 100 e-mails a day of Resend's free plan, except around the end of a window.
    */
   link: { max: 60, window: day },
   /** Everything the pages save. */
