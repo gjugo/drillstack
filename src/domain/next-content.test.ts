@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import { hasOldApp, oldRules, seeded } from "../../tests/old-app";
 
-import { nextContent } from "./next-content";
+import { missingNext, nextContent } from "./next-content";
 
 const topics = new Map([
   ["java", ["java-01", "java-02", "java-03"]],
@@ -62,4 +62,11 @@ test.skipIf(!hasOldApp)("agrees with the old app", () => {
       history.push(next);
     }
   }
+});
+
+test("looks ahead for items that nobody has written", () => {
+  const written = (id: string) => ["java-01", "react-01"].includes(id);
+  expect(missingNext(plan, written)).toEqual(["java-02", "react-02", "java-03"]);
+  expect(missingNext(plan, written, 3)).toEqual(["java-02"]);
+  expect(missingNext({ ...plan, priority: new Set(["react-02"]) }, written, 1)).toEqual(["react-02"]);
 });

@@ -1,13 +1,13 @@
 import { z } from "zod";
 
-import { link, term, text, tutorialId } from "./common";
+import { code, link, term, text, tutorialId } from "./common";
 
 export const tutorialBodySchema = z.strictObject({
   intro: text,
   problem: text,
   how: text,
   concepts: z.array(term).min(1),
-  example: text, // code
+  example: code,
   useWhen: z.array(text).min(1),
   avoidWhen: z.array(text).min(1),
   remember: text,

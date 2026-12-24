@@ -13,6 +13,7 @@ import {
   trackOrder,
 } from "./artifact";
 import { idsOf, type Tx } from "./ids";
+import { loadKnownQuestions } from "./known-questions";
 import { compare, ImportReport } from "./report";
 
 /** One exported JSON file; the name has no folder and no extension. */
@@ -137,12 +138,7 @@ async function importTutorials(tx: Tx, files: Document[], report: ImportReport) 
 }
 
 async function importQuestions(tx: Tx, files: Document[], report: ImportReport) {
-  const tracks = await idsOf(tx, track);
-  const topics = await idsOf(tx, topic);
-  const tutorials = await idsOf(tx, tutorial);
-  const existing = await tx.select().from(question);
-  const questions = byId(existing);
-  const idByHash = new Map(existing.map((q) => [q.promptHash, q.id]));
+  const known = await loadKnownQuestions(tx);
   const checkId = onlyOnce();
 
   for (const { name, data } of files) {
@@ -153,25 +149,19 @@ async function importQuestions(tx: Tx, files: Document[], report: ImportReport) 
       const label = idOf(raw) ?? `${name}, question ${index + 1}`;
       const row = report.attempt("question", label, () => {
         const row = toQuestion(raw);
-        if (!tracks.has(row.trackId)) throw new Error(`track ${row.trackId} does not exist`);
-        if (!topics.has(row.topicId)) throw new Error(`topic ${row.topicId} does not exist`);
-        if (row.tutorialId && !tutorials.has(row.tutorialId))
-          throw new Error(`tutorial ${row.tutorialId} does not exist`);
-        const twin = idByHash.get(row.promptHash);
-        if (twin && twin !== row.id) throw new Error(`same text as question ${twin}`);
+        known.check(row);
         checkId(row.id);
         return row;
       });
       if (!row) continue;
 
-      const stored = questions.get(row.id);
+      const stored = known.questions.get(row.id);
       const change = compare(stored, row);
       if (change === "created")
         await tx.insert(question).values({ ...row, createdAt: startOfDay(pack.added) });
       else if (change === "updated")
         await tx.update(question).set(row).where(eq(question.id, row.id));
-      if (stored) idByHash.delete(stored.promptHash);
-      idByHash.set(row.promptHash, row.id);
+      known.remember(row);
       report.add("question", row.id, change);
     }
   }
@@ -259,7 +249,7 @@ async function importLessons(
   }
 }
 
-function idOf(raw: unknown) {
+export function idOf(raw: unknown) {
   if (typeof raw === "object" && raw && "id" in raw && typeof raw.id === "string") return raw.id;
 }
 

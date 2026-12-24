@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { LinkButton } from "@/components/link-button";
 import { Page, PageTitle } from "@/components/page";
 import { QuizOptions } from "@/components/quiz/options-panel";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -29,6 +30,13 @@ export default async function SettingsPage() {
         <ThemeToggle />
         <QuietSwitch quiet={quiet} />
       </Panel>
+      {user.role === "admin" && (
+        <Panel title="Content" about="What the daily refill saved or could not save.">
+          <LinkButton href="/admin" variant="outline">
+            New content
+          </LinkButton>
+        </Panel>
+      )}
       <Panel title="Account" about={`Signed in as ${user.email}`}>
         <SignOutButton />
       </Panel>

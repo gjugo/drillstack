@@ -3,7 +3,7 @@ const topicOf = (id: string) => id.replace(/-p\d+$/, "");
 const trackOf = (id: string) => topicOf(id).replace(/-\d+$/, "");
 const isExtraPart = (id: string) => id !== topicOf(id);
 
-type ContentPlan = {
+export type ContentPlan = {
   /** Chosen tracks. They take turns. */
   tracks: string[];
   /** Topics per track in reading order. For lessons the lessons themselves. */
@@ -68,4 +68,20 @@ export function nextContent({
     const id = first ?? (isExtraPart(last) ? (regular ?? extra) : (extra ?? regular));
     if (id) return id;
   }
+}
+
+/**
+ * The items a user will reach next that nobody has written yet, as if the user
+ * finished everything on the way.
+ */
+export function missingNext(plan: Omit<ContentPlan, "isAvailable">, isWritten: (id: string) => boolean, steps = 12): string[] {
+  const history = [...plan.history];
+  const missing: string[] = [];
+  for (let i = 0; i < steps; i++) {
+    const id = nextContent({ ...plan, history, isAvailable: () => true });
+    if (!id) break;
+    if (!isWritten(id)) missing.push(id);
+    history.push(id);
+  }
+  return missing;
 }

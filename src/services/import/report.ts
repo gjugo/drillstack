@@ -49,7 +49,7 @@ function describe(error: unknown) {
 }
 
 /** What has to happen so that the stored row has every value of the new one. */
-export function compare(stored: object | undefined, next: object) {
+export function compare(stored: object | undefined, next: object): Exclude<Result, "rejected"> {
   if (!stored) return "created";
   const same = Object.entries(next).every(([key, value]) =>
     isDeepStrictEqual((stored as Record<string, unknown>)[key], value),

@@ -1,9 +1,9 @@
-import { and, asc, eq, isNotNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 
 import { maxTutorialParts } from "@/content/common";
 import { getDb, type Database } from "@/db/client";
 import { contentDone, lesson, topic, tutorial } from "@/db/schema";
-import { nextContent } from "@/domain/next-content";
+import { nextContent, type ContentPlan } from "@/domain/next-content";
 
 import { getChosenTracks, getTopicStates } from "./choices";
 import { UserError } from "./errors";
@@ -46,16 +46,63 @@ async function getHistory(db: Database, userId: string, kind: ContentKind) {
     .orderBy(asc(contentDone.doneOn), asc(contentDone.finishedAt), asc(contentDone.contentId));
 }
 
-export type TopicItem = Awaited<ReturnType<typeof getTutorials>>["tracks"][number]["topics"][number];
+type Plan = Omit<ContentPlan, "isAvailable">;
 
-/** All topics with the user's choices, what was read today and what comes next. */
-export async function getTutorials(userId: string, db: Database = getDb()) {
-  const [today, tracks, states, history, topics, tutorials] = await Promise.all([
-    getToday(userId, db),
+/** What decides the order of the user's tutorials. */
+export async function getTutorialPlan(userId: string, db: Database = getDb()) {
+  const [tracks, states, history, topics] = await Promise.all([
     getChosenTracks(userId, "tutorial", db),
     getTopicStates(userId, db),
     getHistory(db, userId, "tutorial"),
     db.select().from(topic).orderBy(topic.position),
+  ]);
+  const withState = (state: string) => new Set([...states].filter(([, s]) => s === state).map(([id]) => id));
+  const plan: Plan = {
+    tracks: tracks.filter((t) => t.isChosen).map((t) => t.id),
+    topics: new Map(tracks.map((t) => [t.id, topics.filter((x) => x.trackId === t.id).map((x) => x.id)])),
+    off: withState("off"),
+    priority: withState("priority"),
+    history: history.map((h) => h.id),
+    parts: maxTutorialParts,
+  };
+  return { plan, tracks, states, history, topics };
+}
+
+/** The same for coding examples or system designs. */
+export async function getLessonPlan(userId: string, kind: LessonKind, db: Database = getDb()) {
+  const [tracks, history, lessons] = await Promise.all([
+    getChosenTracks(userId, kind, db),
+    getHistory(db, userId, kind),
+    db
+      .select({
+        id: lesson.id,
+        track: lesson.track,
+        category: lesson.category,
+        title: lesson.title,
+        focus: lesson.focus,
+        level: lesson.level,
+        minutes: lesson.minutes,
+        status: lesson.status,
+      })
+      .from(lesson)
+      .where(and(eq(lesson.kind, kind), inArray(lesson.status, ["live", "planned"])))
+      .orderBy(lesson.position),
+  ]);
+  const plan: Plan = {
+    tracks: tracks.filter((t) => t.isChosen).map((t) => t.id),
+    topics: new Map(tracks.map((t) => [t.id, lessons.filter((l) => l.track === t.id).map((l) => l.id)])),
+    history: history.map((h) => h.id),
+  };
+  return { plan, tracks, history, lessons };
+}
+
+export type TopicItem = Awaited<ReturnType<typeof getTutorials>>["tracks"][number]["topics"][number];
+
+/** All topics with the user's choices, what was read today and what comes next. */
+export async function getTutorials(userId: string, db: Database = getDb()) {
+  const [today, { plan, tracks, states, history, topics }, tutorials] = await Promise.all([
+    getToday(userId, db),
+    getTutorialPlan(userId, db),
     db
       .select({ id: tutorial.id, topicId: tutorial.topicId, part: tutorial.part, title: tutorial.title, minutes: tutorial.minutes })
       .from(tutorial)
@@ -63,19 +110,8 @@ export async function getTutorials(userId: string, db: Database = getDb()) {
       .orderBy(tutorial.part),
   ]);
   const doneOn = new Map(history.map((h) => [h.id, h.doneOn]));
-  const withState = (state: string) => new Set([...states].filter(([, s]) => s === state).map(([id]) => id));
   const written = new Map(tutorials.map((t) => [t.id, t]));
-  const topicsOf = (trackId: string) => topics.filter((t) => t.trackId === trackId);
-
-  const next = nextContent({
-    tracks: tracks.filter((t) => t.isChosen).map((t) => t.id),
-    topics: new Map(tracks.map((t) => [t.id, topicsOf(t.id).map((x) => x.id)])),
-    off: withState("off"),
-    priority: withState("priority"),
-    history: history.map((h) => h.id),
-    isAvailable: (id) => written.has(id),
-    parts: maxTutorialParts,
-  });
+  const next = nextContent({ ...plan, isAvailable: (id) => written.has(id) });
   const trackOf = new Map(topics.map((t) => [t.id, tracks.find((x) => x.id === t.trackId)?.title ?? t.trackId]));
   const card = (id: string | undefined) => {
     const t = id ? written.get(id) : undefined;
@@ -87,7 +123,7 @@ export async function getTutorials(userId: string, db: Database = getDb()) {
     next: card(next),
     tracks: tracks.map((t) => ({
       ...t,
-      topics: topicsOf(t.id).map(({ id, title, focus, level }) => ({
+      topics: topics.filter((x) => x.trackId === t.id).map(({ id, title, focus, level }) => ({
         id,
         title,
         focus,
@@ -103,40 +139,18 @@ export async function getTutorials(userId: string, db: Database = getDb()) {
 
 /** The same for coding examples or system designs. */
 export async function getLessons(userId: string, kind: LessonKind, db: Database = getDb()) {
-  const [today, tracks, history, lessons] = await Promise.all([
+  const [today, { plan, tracks, history, lessons }] = await Promise.all([
     getToday(userId, db),
-    getChosenTracks(userId, kind, db),
-    getHistory(db, userId, kind),
-    db
-      .select({
-        id: lesson.id,
-        track: lesson.track,
-        category: lesson.category,
-        title: lesson.title,
-        focus: lesson.focus,
-        level: lesson.level,
-        minutes: lesson.minutes,
-        status: lesson.status,
-      })
-      .from(lesson)
-      .where(eq(lesson.kind, kind))
-      .orderBy(lesson.position),
+    getLessonPlan(userId, kind, db),
   ]);
   const doneOn = new Map(history.map((h) => [h.id, h.doneOn]));
-  const items = lessons
-    .filter((l) => l.status === "live" || l.status === "planned")
-    .map(({ status, ...l }) => ({
-      ...l,
-      trackTitle: tracks.find((t) => t.id === l.track)?.title ?? l.track,
-      isWritten: status === "live",
-      doneOn: doneOn.get(l.id) ?? null,
-    }));
-  const next = nextContent({
-    tracks: tracks.filter((t) => t.isChosen).map((t) => t.id),
-    topics: new Map(tracks.map((t) => [t.id, items.filter((l) => l.track === t.id).map((l) => l.id)])),
-    history: history.map((h) => h.id),
-    isAvailable: (id) => items.some((l) => l.id === id && l.isWritten),
-  });
+  const items = lessons.map(({ status, ...l }) => ({
+    ...l,
+    trackTitle: tracks.find((t) => t.id === l.track)?.title ?? l.track,
+    isWritten: status === "live",
+    doneOn: doneOn.get(l.id) ?? null,
+  }));
+  const next = nextContent({ ...plan, isAvailable: (id) => items.some((l) => l.id === id && l.isWritten) });
   return {
     doneToday: history.filter((h) => h.doneOn === today).flatMap((h) => items.filter((l) => l.id === h.id)),
     next: items.find((l) => l.id === next) ?? null,

@@ -1,7 +1,23 @@
 import { z } from "zod";
 
-/** Text that must say something. Surrounding white space is kept as written. */
-export const text = z.string().regex(/\S/, "must not be empty");
+/** Code, commands and output. Surrounding white space is kept as written. */
+export const code = z.string().regex(/\S/, "must not be empty");
+
+const markdown = [
+  /```/,
+  /\*\*[^\s*]([^*]*[^\s*])?\*\*/, // **bold**, but not f(**a, **b)
+  /\[[^\]]+\]\(https?:/, // [link](https://...)
+  /^#{1,6} \S/m, // # heading
+  /(^|\s)`[^`$\n]+`(?=[\s.,;:!?)]|$)/, // `code`, but not `/api/${id}`
+];
+
+/** The app shows texts as they are, so Markdown would stay visible. */
+export const note = z
+  .string()
+  .refine((value) => !markdown.some((pattern) => pattern.test(value)), "must be plain text without Markdown");
+
+/** Text that must say something. */
+export const text = note.regex(/\S/, "must not be empty");
 
 export const httpsUrl = z.url({ protocol: /^https$/, error: "must be an https link" });
 
@@ -25,3 +41,8 @@ export const tutorialId = z
 export function duplicates(values: string[]) {
   return [...new Set(values.filter((v, i) => values.indexOf(v) !== i))];
 }
+
+/** A relative path below the project folder. */
+export const isSafePath = (path: string) =>
+  /^[\w@.()[\]-]+(\/[\w@.()[\]-]+)*$/.test(path) && !path.split("/").some((part) => part === ".." || part === ".");
+export const isSafeFolder = (name: string) => /^[a-z0-9][a-z0-9-]{1,40}$/.test(name);

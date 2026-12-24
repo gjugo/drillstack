@@ -22,7 +22,7 @@ const handler = createMcpHandler(({ authInfo }) => {
         inputSchema,
         annotations: { readOnlyHint: readOnly, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       },
-      async (input) => {
+      async (input: unknown) => {
         // Checked on every call: a token can outlive the role it was given for.
         if (typeof userId !== "string" || !(await isAdmin(userId)))
           return reply({ error: "Only an admin may use this tool." }, true);
