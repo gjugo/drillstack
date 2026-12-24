@@ -4,6 +4,8 @@ import { cn } from "@/lib/utils";
 const column = 150;
 const row = 44;
 const top = 56;
+/** About the width of a letter. */
+const letter = 7;
 
 const kindClasses = {
   ok: { line: "stroke-section", head: "fill-section", text: "fill-foreground" },
@@ -13,9 +15,11 @@ const kindClasses = {
 
 /** Who talks to whom, from top to bottom. */
 export function Sequence({ sequence: { actors, messages } }: { sequence: SequenceData }) {
-  const width = actors.length * column + 40;
   const height = top + messages.length * row + 10;
   const x = (actor: string) => 20 + column / 2 + actors.indexOf(actor) * column;
+  // The text of an internal step stands to the right of its actor, so the last one may need more room.
+  const ends = messages.map((m) => (m.from === m.to ? x(m.from) + 28 + m.text.length * letter + 10 : 0));
+  const width = Math.max(actors.length * column + 40, ...ends);
   return (
     <div tabIndex={0} className="overflow-x-auto rounded-lg border bg-background" data-no-read>
       <svg

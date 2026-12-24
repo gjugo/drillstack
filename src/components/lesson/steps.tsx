@@ -30,7 +30,8 @@ export function Steps({ steps, views, finish }: Props) {
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      const isBusy = e.target instanceof Element && e.target.closest("pre, [tabindex='0'], input, textarea, [role=dialog]");
+      // Areas that scroll sideways keep their arrow keys. Buttons have a tabindex too, but do not need them.
+      const isBusy = e.target instanceof Element && e.target.closest("pre, div[tabindex='0'], input, textarea, [role=dialog]");
       if (view !== undefined || isBusy || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === "ArrowRight") show(index + 1);
       if (e.key === "ArrowLeft") show(index - 1);

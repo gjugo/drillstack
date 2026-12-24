@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
 
-const readable = "h1,h2,h3,p,dt,dd,li,[data-read]";
+const readable = "h1,h2,h3,h4,p,dt,dd,li,[data-read]";
 
 function textsIn(area: Element) {
   return [...area.querySelectorAll(readable)]
@@ -31,7 +31,14 @@ export function ReadAloud() {
     window.speechSynthesis?.cancel();
     setIsReading(false);
   }
-  useEffect(() => () => void window.speechSynthesis?.cancel(), []);
+  // Next.js only hides a page that is left, so the button would still say "Stop reading" on return.
+  useEffect(
+    () => () => {
+      window.speechSynthesis?.cancel();
+      setIsReading(false);
+    },
+    [],
+  );
 
   function read() {
     stop();

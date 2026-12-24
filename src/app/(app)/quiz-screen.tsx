@@ -96,11 +96,10 @@ function Finished({ kind, quiz: { right, total, pointsToday, streak, missed, mor
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
         <Figures items={figures} />
+        {/* Also when nothing is left: another area may still have questions. */}
+        {tracks}
         {more > 0 ? (
-          <>
-            {tracks}
-            <QuizOptions level={settings.level} mode={settings.mode} />
-          </>
+          <QuizOptions level={settings.level} mode={settings.mode} />
         ) : (
           <p className="text-muted-foreground">There is nothing more to repeat for now.</p>
         )}

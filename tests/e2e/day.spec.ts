@@ -1,7 +1,9 @@
 import { eq } from "drizzle-orm";
 import type { Page } from "@playwright/test";
 
-import { answer as answers, question } from "@/db/schema";
+import { answer as answers, question, quizSession, sessionItem, trackChoice } from "@/db/schema";
+import { defaultTimezone } from "@/config/settings";
+import { localDay } from "@/domain/day";
 
 import { clickUntil, expect, test } from "./fixtures";
 
@@ -104,11 +106,13 @@ test("the same answer sent several times at once scores once", async ({ signedIn
     await route.fulfill({ response: again[0] });
   });
   await page.getByRole("button", { name: "Right" }).click();
-  await expect(page.getByText(/^Correct/)).toBeVisible();
+  const verdict = page.getByText(/^Correct \+\d+ points$/);
+  await expect(verdict).toBeVisible();
+  const shown = (await verdict.textContent())!.match(/\d+/)![0]; // the set is random, and so is its first level
   expect(copies).toEqual([200, 200, 200, 200, 200]);
   expect(await db.select().from(answers).where(eq(answers.userId, user.id))).toHaveLength(1);
   await page.goto("/home");
-  await expect(page.getByText(/^10 points/)).toBeVisible();
+  await expect(page.getByText(new RegExp(`^${shown} points`))).toBeVisible();
 });
 
 test("nothing that is sent for an unanswered question gives the answer away", async ({ signedInPage: page, db }) => {
@@ -141,6 +145,62 @@ test("the keys 1 to 4 answer", async ({ signedInPage: page }) => {
   }).toPass();
 });
 
+test("the arrow keys still work after a click on Next", async ({ signedInPage: page }) => {
+  await page.goto("/design/aws-01");
+  await clickUntil(page, "Next", () => expect(page.getByText("Step 2 of")).toBeVisible({ timeout: 1000 }));
+  await expect(page.getByRole("button", { name: "Next", exact: true })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByText("Step 3 of")).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByText("Step 2 of")).toBeVisible();
+  // the text beside the last actor is not cut off
+  const cut = await page.locator("svg[role=img]").evaluate((svg) => {
+    const { right } = svg.getBoundingClientRect();
+    return [...svg.querySelectorAll("text")].filter((t) => t.getBoundingClientRect().right > right).map((t) => t.textContent);
+  });
+  expect(cut).toEqual([]);
+});
+
+/** Nothing is played; the texts are collected instead. */
+const recordSpeech = (page: Page) =>
+  page.addInitScript(() => {
+    const spoken: string[] = [];
+    Object.assign(window, { spoken });
+    window.speechSynthesis.speak = ({ text }) => void spoken.push(text);
+  });
+
+test("reading aloud also names the services of a design", async ({ signedInPage: page }) => {
+  await recordSpeech(page);
+  await page.goto("/design/aws-01");
+  const service = page.getByRole("heading", { name: "API", level: 4 });
+  await clickUntil(page, "Next", () => expect(service).toBeVisible({ timeout: 500 }));
+  await page.getByRole("button", { name: "Read aloud" }).click();
+  const spoken = await page.evaluate(() => (window as unknown as { spoken: string[] }).spoken);
+  expect(spoken).toEqual(expect.arrayContaining(["API", "Serves"]));
+});
+
+test("reading aloud ends when the page is left", async ({ signedInPage: page }) => {
+  await recordSpeech(page);
+  await page.goto("/tutorials/java-01");
+  await clickUntil(page, "Read aloud", () => expect(page.getByRole("button", { name: "Stop reading" })).toBeVisible({ timeout: 1000 }));
+  await page.getByRole("link", { name: "Drillstack" }).click();
+  await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("button", { name: "Read aloud" })).toBeVisible();
+});
+
+test("another area can be chosen when the chosen one has no questions left", async ({ signedInPage: page, user, db }) => {
+  await db.insert(trackChoice).values({ userId: user.id, area: "quiz", track: "java" });
+  const ids = (await db.select({ id: question.id }).from(question).where(eq(question.trackId, "java"))).map((q) => q.id);
+  const day = localDay(defaultTimezone);
+  const [{ id: sessionId }] = await db.insert(quizSession).values({ userId: user.id, kind: "mix", day, mode: "quiz", required: ids.length }).returning();
+  await db.insert(sessionItem).values(ids.map((questionId, position) => ({ sessionId, questionId, position })));
+  await db.insert(answers).values(ids.map((questionId) => ({ userId: user.id, sessionId, questionId, isCorrect: true, points: 5, ranked: false })));
+  await page.goto("/mix");
+  await expect(page.getByText("There is nothing more to repeat for now.")).toBeVisible();
+  await clickUntil(page, "System design", () => expect(page.getByRole("button", { name: "5 more questions" })).toBeVisible({ timeout: 2000 }));
+});
+
 test("a Soon button only shows its hint", async ({ signedInPage: page }) => {
   const posts: string[] = [];
   for (const [path, name, hint] of [
@@ -162,8 +222,9 @@ test("a Soon button only shows its hint", async ({ signedInPage: page }) => {
 test("topics can be switched off and made a priority", async ({ signedInPage: page }) => {
   await page.goto("/tutorials");
   const star = page.getByRole("button", { name: "Priority: Topic 2" });
+  const saved = page.waitForResponse((r) => r.request().method() === "POST"); // the star shows before it is saved
   await clickUntil(page, "Priority: Topic 2", () => expect(star).toHaveAttribute("aria-pressed", "true", { timeout: 1000 }));
-  await page.waitForLoadState("networkidle");
+  await (await saved).finished();
   await page.reload();
   await expect(star).toHaveAttribute("aria-pressed", "true");
   const box = page.getByRole("checkbox", { name: "Topic 2" });

@@ -119,7 +119,9 @@ async function getPool(db: Database, userId: string) {
     // Covered once its tutorial has been read, or for general questions any part of the topic.
     isCovered: tutorialId ? readTutorials.has(tutorialId) : readTopics.has(q.topicId),
   }));
-  return { questions, covered: questions.filter((q) => q.isCovered), cards };
+  const covered = questions.filter((q) => q.isCovered);
+  // A review needs multiple choice: some topics have open prompts only.
+  return { questions, covered, canReview: covered.some((q) => q.type === "choice"), cards };
 }
 
 type Pool = Awaited<ReturnType<typeof getPool>>;
@@ -280,7 +282,7 @@ export async function getQuiz(userId: string, kind: QuizKind, db: Database = get
   if (!session) {
     const pool = await getPool(db, userId);
     const ids = await pickSet(db, userId, kind, pool, today, settings);
-    return { status: "ready" as const, settings, available: ids.length, hasRead: pool.covered.length > 0 };
+    return { status: "ready" as const, settings, available: ids.length, hasRead: pool.canReview };
   }
 
   const items = await getItems(db, session.id);
@@ -474,8 +476,8 @@ async function finishSet(tx: Database, session: Session) {
   await tx.update(quizSession).set({ completedAt: new Date() }).where(eq(quizSession.id, session.id));
 
   const mixDone = session.kind === "mix" ? { mixDone: true } : {};
-  // Until a first tutorial has been read there is no review, so mixed practice keeps the streak.
-  const isReview = session.kind === "daily" || !(await getPool(tx, session.userId)).covered.length;
+  // Until a tutorial with questions for it has been read there is no review, so mixed practice keeps the streak.
+  const isReview = session.kind === "daily" || !(await getPool(tx, session.userId)).canReview;
   if (!isReview) return { points: 0, done: mixDone };
   const [day] = await tx
     .select({ reviewDone: dailyProgress.reviewDone })

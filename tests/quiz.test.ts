@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import type { Database } from "@/db/client";
@@ -179,6 +179,16 @@ describe("scoring", () => {
     await startQuiz(ann, "mix", db);
     expect(await finishAll("mix")).toMatchObject({ bonus: 0, celebration: { section: "mix" } });
     expect(await db.select().from(dailyProgress)).toMatchObject([{ reviewDone: false, mixDone: true }]);
+  });
+
+  test("mixed practice also keeps the streak while only topics without multiple choice were read", async () => {
+    await finishContent(ann, "tutorial", "java-01", db);
+    await db.update(question).set({ status: "retired" }).where(and(eq(question.topicId, "java-01"), eq(question.type, "choice")));
+    await db.update(question).set({ topicId: "java-01", tutorialId: null }).where(eq(question.id, "design-o01"));
+    expect(await getQuiz(ann, "daily", db)).toMatchObject({ status: "ready", available: 0, hasRead: false });
+    await startQuiz(ann, "mix", db);
+    expect(await finishAll("mix")).toMatchObject({ bonus: 20 });
+    expect(await db.select().from(dailyProgress)).toMatchObject([{ reviewDone: true, mixDone: true }]);
   });
 
   test("impossible answers are refused", async () => {
