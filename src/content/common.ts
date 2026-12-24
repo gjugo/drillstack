@@ -17,9 +17,8 @@ export const code = printable.regex(/\S/, "must not be empty");
 const dangerous = [
   /\bsudo\b/,
   /\beval\b/,
-  /\|&?\s*(\S*\/)?(ba|z|da|k|fi)?sh\b/,
-  // A download may only go into programs that read or unpack it.
-  /\b(curl|wget)\b[^]*(?<!\|)\|(?!\|)(?!\s*(jq|grep|head|tail|wc|sort|tar|python3? -m json\.tool)\b)/,
+  // Output may only go into programs that read or unpack it: no curl ... | bash
+  /(?<!\|)\|(?!\|)(?!\s*(cat|jq|grep|head|tail|wc|sort|tar|python3? -m json\.tool)\b)/,
   /(\$\(|`|<\()[^)`]*\b(curl|wget)\b/, // bash -c "$(curl ...)"
 ];
 
@@ -29,7 +28,7 @@ const dangerous = [
  */
 export const optionalCommand = printable.refine(
   (value) => !dangerous.some((pattern) => pattern.test(value)),
-  "must not use sudo or eval, or run a download without saving it first",
+  "must not use sudo or eval, run a download unseen, or pipe into anything but cat, jq, grep, head, tail, wc, sort or tar",
 );
 export const command = optionalCommand.regex(/\S/, "must not be empty");
 

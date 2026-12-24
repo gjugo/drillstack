@@ -26,6 +26,9 @@ test.each([
   `sh <(${get})`,
   "sudo ls",
   "cat x | sh",
+  "cat x | env bash",
+  "nc example.com 80 | python3",
+  "echo eA== | base64 -d | node",
   "ls\r rm x",
   " ",
 ])("refuses %j", (value) => expect(command.safeParse(value).success).toBe(false));
