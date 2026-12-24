@@ -2,9 +2,14 @@ import { randomUUID } from "node:crypto";
 
 import { eq } from "drizzle-orm";
 
-import { defaultTimezone } from "@/config/settings";
-import type { Database } from "@/db/client";
+import { defaultTimezone, type Level, type Mode } from "@/config/settings";
+import { getDb, type Database } from "@/db/client";
 import { user, userSettings } from "@/db/schema";
+import { localDay } from "@/domain/day";
+
+type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
+
+export type Settings = { level: Level; mode: Mode; timezone: string; quiet: boolean };
 
 /**
  * The admin's account, for imports that run before the first sign-in. The
@@ -20,10 +25,39 @@ export async function ensureAdmin(db: Database, adminEmail: string) {
   return admin;
 }
 
-export async function getTimezone(db: Database, userId: string) {
-  const [settings] = await db
-    .select({ timezone: userSettings.timezone })
+/**
+ * Runs changes of one user one after the other. Two tabs or a double click
+ * would otherwise read the same state and both write.
+ */
+export function asUser<T>(db: Database, userId: string, change: (tx: Tx) => Promise<T>) {
+  return db.transaction(async (tx) => {
+    await tx.select({ id: user.id }).from(user).where(eq(user.id, userId)).for("no key update");
+    return change(tx);
+  });
+}
+
+export async function getSettings(userId: string, db: Database = getDb()): Promise<Settings> {
+  const [row] = await db
+    .select({
+      level: userSettings.level,
+      mode: userSettings.mode,
+      timezone: userSettings.timezone,
+      quiet: userSettings.quiet,
+    })
     .from(userSettings)
     .where(eq(userSettings.userId, userId));
-  return settings?.timezone ?? defaultTimezone;
+  return row ?? { level: "senior", mode: "quiz", timezone: defaultTimezone, quiet: false };
+}
+
+export async function saveSettings(userId: string, changes: Partial<Settings>, db: Database = getDb()) {
+  if (!Object.keys(changes).length) return;
+  await db
+    .insert(userSettings)
+    .values({ userId, ...changes })
+    .onConflictDoUpdate({ target: userSettings.userId, set: changes });
+}
+
+/** Today in the user's own time zone. */
+export async function getToday(userId: string, db: Database = getDb()) {
+  return localDay((await getSettings(userId, db)).timezone);
 }
