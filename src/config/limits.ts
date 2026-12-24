@@ -10,4 +10,7 @@ export const limits = {
   action: { max: 120, window: 60 },
   mcp: { max: 120, window: 60 },
   export: { max: 10, window: 60 * 60 },
+  /** E-mails to the admin about one error, and about all of them. */
+  sameError: { max: 1, window: 60 * 60 },
+  errorMail: { max: 10, window: 24 * 60 * 60 },
 } satisfies Record<string, Limit>;

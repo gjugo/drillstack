@@ -1,0 +1,20 @@
+name: Uptime
+# GitHub mails the owner of the repository when a run fails.
+# Not more often: every run wakes the database, and its free hours are limited.
+on:
+  schedule:
+    - cron: "13,43 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    # The repository variable SITE_URL switches this on.
+    if: vars.SITE_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: curl --fail --silent --show-error --max-time 30 --retry 3 --retry-delay 20 --retry-all-errors "$SITE_URL/api/health"
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}

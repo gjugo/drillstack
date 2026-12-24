@@ -1,9 +1,15 @@
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
+
+import { readEnv } from "@/config/env";
 
 import { isLocalDatabase } from "../scripts/env";
+import { databaseFor } from "../scripts/target";
+
+const local = "postgres://a:b@localhost:5432/x";
+const cloud = "postgres://a:b@db.neon.tech/x";
 
 test("only localhost counts as a local database", () => {
-  expect(isLocalDatabase("postgres://a:b@localhost:5432/x")).toBe(true);
+  expect(isLocalDatabase(local)).toBe(true);
   expect(isLocalDatabase("postgres://a:b@127.0.0.1:5433/x")).toBe(true);
   expect(isLocalDatabase("postgres://a:b@db.neon.tech/localhost")).toBe(false);
   expect(isLocalDatabase("postgres://localhost:b@db.neon.tech/x")).toBe(false);
@@ -11,4 +17,50 @@ test("only localhost counts as a local database", () => {
   expect(isLocalDatabase("postgres://a:b@localhost/x?host=db.neon.tech")).toBe(false);
   expect(isLocalDatabase("postgres://a:b@localhost/x?sslmode=disable")).toBe(true);
   expect(isLocalDatabase(undefined)).toBe(false);
+});
+
+test("an import reaches production only when asked to, and never by mistake", () => {
+  expect(databaseFor("local", { DATABASE_URL: local })).toBe(local);
+  expect(() => databaseFor("local", { DATABASE_URL: cloud })).toThrow("--target production");
+  // the address that is used is the one that is checked
+  expect(() => databaseFor("local", { DATABASE_URL: local, DATABASE_URL_UNPOOLED: cloud })).toThrow("--target production");
+  expect(databaseFor("production", { DATABASE_URL: "postgres://pooled.neon.tech/x", DATABASE_URL_UNPOOLED: cloud })).toBe(cloud);
+  expect(() => databaseFor("production", { DATABASE_URL: local })).toThrow("localhost");
+  expect(() => databaseFor("production", {})).toThrow("missing");
+  expect(() => databaseFor("prod", { DATABASE_URL: cloud })).toThrow("Unknown target");
+});
+
+describe("settings", () => {
+  const base = {
+    DATABASE_URL: local,
+    BETTER_AUTH_URL: "http://localhost:3000",
+    BETTER_AUTH_SECRET: "a-secret-that-is-only-used-in-tests",
+    ADMIN_EMAIL: "admin@example.com",
+  };
+  const online = { ...base, BETTER_AUTH_URL: "https://app.example", RESEND_API_KEY: "re_test" };
+
+  test("this computer needs no e-mail service, and empty lines count as not set", () => {
+    expect(readEnv({ ...base, RESEND_API_KEY: "", EMAIL_FROM: "", GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "" })).toMatchObject({
+      RESEND_API_KEY: undefined,
+      EMAIL_FROM: "Drillstack <onboarding@resend.dev>",
+      GOOGLE_CLIENT_ID: undefined,
+      REGISTRATION: "closed",
+    });
+  });
+
+  test("a public address needs https and an e-mail service", () => {
+    expect(readEnv(online).BETTER_AUTH_URL).toBe("https://app.example");
+    expect(() => readEnv({ ...online, RESEND_API_KEY: "" })).toThrow("RESEND_API_KEY");
+    expect(() => readEnv({ ...online, BETTER_AUTH_URL: "http://app.example" })).toThrow("https");
+  });
+
+  test("Google needs both values", () => {
+    expect(() => readEnv({ ...base, GOOGLE_CLIENT_ID: "id" })).toThrow("together");
+  });
+
+  test("a preview uses the address of its branch, production never does", () => {
+    const branch = { ...online, VERCEL_BRANCH_URL: "branch.vercel.app" };
+    expect(readEnv({ ...branch, VERCEL_ENV: "preview" }).BETTER_AUTH_URL).toBe("https://branch.vercel.app");
+    expect(readEnv({ ...branch, VERCEL_ENV: "production" }).BETTER_AUTH_URL).toBe("https://app.example");
+  });
 });

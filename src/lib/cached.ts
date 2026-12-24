@@ -4,6 +4,12 @@ import type { SavedItem } from "@/services/authoring";
 import { getLesson, getTutorial, type LessonKind } from "@/services/learning";
 
 /**
+ * Every server keeps its own copy, and an expired tag reaches only the server
+ * that expired it. So a copy lives for minutes, not hours.
+ */
+const contentLife = { stale: 60, revalidate: 60, expire: 300 };
+
+/**
  * Content that is the same for everyone. Whoever changes an item must expire
  * its tag; nothing about a user may ever be read in here.
  */
@@ -18,14 +24,14 @@ export function expireSaved(items: SavedItem[]) {
 
 export async function cachedTutorial(id: string) {
   "use cache";
-  cacheLife("hours");
+  cacheLife(contentLife);
   cacheTag(contentTag("tutorial", id));
   return getTutorial(id);
 }
 
 export async function cachedLesson(kind: LessonKind, id: string) {
   "use cache";
-  cacheLife("hours");
+  cacheLife(contentLife);
   cacheTag(contentTag(kind, id));
   return getLesson(kind, id);
 }

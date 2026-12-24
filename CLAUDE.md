@@ -22,6 +22,7 @@ Node 24 (`nvm use`), pnpm and Docker.
 |---|---|
 | `pnpm db:up` | Starts Postgres and runs the migrations; creates `.env.local` on a fresh checkout |
 | `pnpm db:seed` | Imports `seed/`; safe to repeat, and keeps what was corrected through the MCP tools. `--content-only` leaves your progress alone |
+| `pnpm db:seed --target production` | The same for the real database. Only the user runs it: it needs a terminal and a confirmation |
 | `pnpm db:generate --name <name>` | Writes a migration after a change in `src/db/schema` |
 | `pnpm auth:generate` | Rewrites `src/db/schema/auth.ts` after a change in the Better Auth plugins |
 | `pnpm dev` | App on http://localhost:3000, test page at `/styleguide` |
@@ -32,7 +33,8 @@ Node 24 (`nvm use`), pnpm and Docker.
 
 ## Good to know
 
-- Sign-in links are printed in the terminal of `pnpm dev`. `ADMIN_EMAIL` becomes the admin; other new addresses get a link only with `REGISTRATION=open`.
+- Sign-in links are printed in the terminal of `pnpm dev` as long as `RESEND_API_KEY` is empty. `ADMIN_EMAIL` becomes the admin; other new addresses get a link only with `REGISTRATION=open`.
+- Production: `docs/deployment.md`. A merge to `main` deploys and migrates. The old version still runs for a moment, so a migration must not remove what it uses.
 - `src/db/migrations/0000_init.sql` has two parts written by hand (index `INCLUDE`, role check). Drizzle does not know them.
 - Tests use PGlite, a newer Postgres than the 17 in Docker. Avoid SQL that 17 does not have; CI migrates both.
 - shadcn/ui uses Base UI here: `render={<Button />}` instead of `asChild`.

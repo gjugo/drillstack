@@ -4,14 +4,15 @@
 
 A web app for practising technical interviews: quiz questions, tutorials, coding examples and system designs across ten tracks such as Java, Spring, React, security and system design. Your answers earn points, and daily reviews build a streak.
 
-**Status:** a full day of practice works: daily review, tutorials, mixed practice, coding examples, system designs and rewards. Several users can work side by side, each with their own progress. Claude can add new content through an MCP server. Buttons marked "Soon" have no function yet. Everything runs on your own computer for now. The full plan is in [docs/planning/drillstack-build-plan.md](docs/planning/drillstack-build-plan.md).
+**Status:** a full day of practice works: daily review, tutorials, mixed practice, coding examples, system designs and rewards. Several users can work side by side, each with their own progress. Claude can add new content through an MCP server. Buttons marked "Soon" have no function yet. It runs on your own computer and can be [deployed to Vercel](docs/deployment.md). The full plan is in [docs/planning/drillstack-build-plan.md](docs/planning/drillstack-build-plan.md).
 
 ## Tech stack
 
 - **App:** Next.js 16 (App Router), React 19, TypeScript
 - **UI:** Tailwind CSS 4, shadcn/ui on Base UI
 - **Data:** Postgres 17 in Docker, Drizzle ORM, Zod
-- **Sign-in:** Better Auth with magic links
+- **Sign-in:** Better Auth with magic links (sent by Resend) and Google
+- **Hosting:** Vercel, with Postgres from Neon
 - **MCP server:** official TypeScript SDK, with Better Auth as the OAuth server
 - **Tests:** Vitest with PGlite, Playwright
 
@@ -32,7 +33,7 @@ pnpm db:seed    # optional: imports the content, see below
 pnpm dev        # http://localhost:3000
 ```
 
-To sign in, enter your address on the sign-in page and open the link printed in the `pnpm dev` terminal. No e-mail is sent.
+To sign in, enter your address on the sign-in page and open the link printed in the `pnpm dev` terminal. No e-mail is sent unless you set `RESEND_API_KEY`.
 
 **On your phone:** run `pnpm dev:phone` instead of `pnpm dev`. It opens the app to your Wi-Fi and also prints the sign-in link as a QR code. Use it only in a network you trust: the connection is not encrypted.
 
@@ -48,6 +49,8 @@ These are in `.env.local`. Restart the app after a change.
 |---|---|
 | `REGISTRATION` | `closed` (default): only the admin and existing accounts can sign in. `open`: anyone can create an account |
 | `NEW_CONTENT` | `live` (default): what Claude saves is visible at once. `draft`: it waits at `/admin` until the admin releases it |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Sends sign-in links by e-mail instead of printing them. Empty by default |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Both together add "Continue with Google". Empty by default |
 
 ## New content from Claude
 

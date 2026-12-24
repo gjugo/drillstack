@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import type { Database } from "@/db/client";
-import { rateLimit, user, verification } from "@/db/schema";
+import { account, rateLimit, user, verification } from "@/db/schema";
 import { countUse } from "@/services/limits";
 import { createAuth } from "@/services/auth";
 import { ensureAdmin } from "@/services/users";
@@ -29,11 +29,11 @@ const makeAuth = (sendLink: (link: { email: string; url: string }) => void | Pro
     sendLink,
   });
 
-const requestLink = (email: string, ip?: string) =>
+const requestLink = (email: string, ip?: string, more: Record<string, string> = {}) =>
   auth.handler(
     new Request(`${baseURL}/api/auth/sign-in/magic-link`, {
       method: "POST",
-      headers: { "content-type": "application/json", origin: baseURL, ...(ip && { "x-forwarded-for": ip }) },
+      headers: { "content-type": "application/json", origin: baseURL, ...(ip && { "x-forwarded-for": ip }), ...more },
       body: JSON.stringify({ email, callbackURL: "/home" }),
     }),
   );
@@ -162,5 +162,107 @@ describe("limits", () => {
     for (let i = 0; i < 20; i++) await countUse("network", "203.0.113.1", db);
     expect((await requestLink("admin@example.com", "203.0.113.1")).status).toBe(429);
     expect((await requestLink("admin@example.com", "203.0.113.2")).status).toBe(200);
+  });
+
+  test("behind a proxy, a forged address does not get around the limit", async () => {
+    auth = createAuth(db, {
+      baseURL,
+      secret: "a-secret-that-is-only-used-in-tests",
+      adminEmail: "admin@example.com",
+      sendLink: () => {},
+      addressHeader: "x-vercel-forwarded-for",
+    });
+    const statuses = [];
+    for (let i = 0; i < 6; i++)
+      statuses.push((await requestLink(`u${i}@example.com`, `203.0.113.${i}`, { "x-vercel-forwarded-for": "198.51.100.1" })).status);
+    expect(statuses).toEqual([200, 200, 200, 200, 200, 429]);
+  });
+});
+
+test("the server is kept alive until the link is sent", async () => {
+  const work: Promise<unknown>[] = [];
+  let finish = () => {};
+  auth = createAuth(db, {
+    baseURL,
+    secret: "a-secret-that-is-only-used-in-tests",
+    adminEmail: "admin@example.com",
+    sendLink: () => new Promise<void>((resolve) => (finish = resolve)),
+    runInBackground: (promise) => void work.push(promise),
+  });
+  expect((await requestLink("admin@example.com")).status).toBe(200);
+  let isDone = false;
+  const all = Promise.all(work).then(() => (isDone = true));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(isDone).toBe(false);
+  finish();
+  await all;
+});
+
+describe("Google", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const segment = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
+
+  /** The way to Google and back; Google itself is replaced. */
+  async function signIn(profile: { email: string; email_verified: boolean }, isOpen = false) {
+    auth = createAuth(db, {
+      baseURL,
+      isOpen,
+      secret: "a-secret-that-is-only-used-in-tests",
+      adminEmail: "admin@example.com",
+      sendLink: (link) => void sent.push(link),
+      google: { clientId: "client", clientSecret: "secret" },
+    });
+    const start = await auth.handler(
+      new Request(`${baseURL}/api/auth/sign-in/social`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: baseURL },
+        body: JSON.stringify({ provider: "google", callbackURL: "/home", errorCallbackURL: "/sign-in" }),
+      }),
+    );
+    const { url } = (await start.json()) as { url: string };
+    const asked = new URL(url).searchParams;
+    expect(asked.get("redirect_uri")).toBe(`${baseURL}/api/auth/callback/google`);
+
+    const nonce = asked.get("nonce");
+    const claims = { sub: `google-${profile.email}`, name: "Ann", iss: "https://accounts.google.com", aud: "client", ...(nonce && { nonce }), ...profile };
+    const idToken = `${segment({ alg: "none" })}.${segment(claims)}.x`;
+    vi.stubGlobal("fetch", async () => Response.json({ access_token: "a-token", refresh_token: "r-token", id_token: idToken, token_type: "Bearer", expires_in: 3600 }));
+    return auth.handler(
+      new Request(`${baseURL}/api/auth/callback/google?code=c&state=${asked.get("state")}`, { headers: { cookie: cookieOf(start) } }),
+    );
+  }
+
+  const errorOf = (response: Response) => new URL(response.headers.get("location")!, baseURL).searchParams.get("error");
+
+  test("the admin signs in, and no token of Google is kept", async () => {
+    const response = await signIn({ email: "admin@example.com", email_verified: true });
+    expect(response.headers.get("location")).toBe("/home");
+    const session = await auth.api.getSession({ headers: new Headers({ cookie: cookieOf(response) }) });
+    expect(session?.user).toMatchObject({ email: "admin@example.com", role: "admin" });
+    expect(await db.select().from(account)).toMatchObject([{ providerId: "google", accessToken: null, refreshToken: null, idToken: null }]);
+
+    await signIn({ email: "admin@example.com", email_verified: true });
+    expect(await db.select().from(account)).toMatchObject([{ accessToken: null, refreshToken: null, idToken: null }]);
+  });
+
+  test("it opens the account that the link has created", async () => {
+    await requestLink("admin@example.com");
+    await open(sent[0].url);
+    expect((await signIn({ email: "admin@example.com", email_verified: true })).headers.get("location")).toBe("/home");
+    expect(await db.select().from(user)).toHaveLength(1);
+  });
+
+  test("strangers stay out, and an address that Google has not checked opens nothing", async () => {
+    expect(errorOf(await signIn({ email: "eve@example.com", email_verified: true }))).toBe("REGISTRATION_CLOSED");
+    expect(await db.select().from(user)).toEqual([]);
+    await requestLink("admin@example.com");
+    await open(sent[0].url);
+    expect(errorOf(await signIn({ email: "admin@example.com", email_verified: false }))).toBe("account_not_linked");
+  });
+
+  test("an account of the import needs a link by e-mail first", async () => {
+    await ensureAdmin(db, "admin@example.com");
+    expect(errorOf(await signIn({ email: "admin@example.com", email_verified: true }))).toBe("account_not_linked");
   });
 });
