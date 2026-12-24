@@ -26,4 +26,4 @@ claude -p "$(cat docs/tasks/questions.md)" --allowedTools "mcp__drillstack,WebSe
 
 The last option matters: a run reads web pages without anyone watching, so it must not be able to hide content.
 
-`/admin` in the app lists what was saved and what was rejected.
+`/admin` in the app lists what was saved and what was rejected. With `NEW_CONTENT=draft` in `.env.local`, new and corrected items wait there until you release them.

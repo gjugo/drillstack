@@ -32,13 +32,15 @@ Node 24 (`nvm use`), pnpm and Docker.
 
 ## Good to know
 
-- Sign-in links are printed in the terminal of `pnpm dev`. Only `ADMIN_EMAIL` gets one.
+- Sign-in links are printed in the terminal of `pnpm dev`. `ADMIN_EMAIL` becomes the admin; other new addresses get a link only with `REGISTRATION=open`.
 - `src/db/migrations/0000_init.sql` has two parts written by hand (index `INCLUDE`, role check). Drizzle does not know them.
 - Tests use PGlite, a newer Postgres than the 17 in Docker. Avoid SQL that 17 does not have; CI migrates both.
 - shadcn/ui uses Base UI here: `render={<Button />}` instead of `asChild`.
 - Links that look like buttons are `LinkButton`; `buttonVariants()` alone does not merge classes.
 - A question never leaves the server together with its answer; `tests/e2e/day.spec.ts` checks it.
 - Access to the MCP server: `src/config/mcp.ts` lists the only allowed clients. Every tool call checks the role; `tests/mcp-access.test.ts` covers all tools.
+- A new table with a `user_id` belongs in `src/services/account.ts` (export and deletion); `tests/account.test.ts` fails until it is there.
+- Admin actions check the role themselves (`src/app/(app)/admin/actions.ts`); hiding the page is no protection.
 - Whoever changes a tutorial or lesson expires its `contentTag` (`src/lib/cached.ts`), as the MCP tools do.
 - Cache Components is on: read per-user data inside `<Suspense>`.
 

@@ -2,6 +2,11 @@
 
 One dated entry of 2–3 lines per implementation, newest first.
 
+## 2026-12-24: Phase 4, features for other users
+
+Registration (closed by default), first steps, data download, account deletion, reports on questions, drafts that the admin releases, and limits on sign-in and API.
+`pnpm db:seed` now keeps what was corrected through the MCP tools. Run `pnpm db:up` once: there is a new migration.
+
 ## 2026-12-24: Phase 3, MCP server
 
 Claude can read what is missing and save questions, tutorials, coding examples and system designs at `/api/mcp`, after the admin allowed it. `/admin` lists what came in.

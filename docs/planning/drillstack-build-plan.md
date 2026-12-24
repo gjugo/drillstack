@@ -538,14 +538,14 @@ ADMIN_EMAIL=<your e-mail>
 
 **Done when:** each of the four prompts saves one real item into the local database, and a deliberately broken question is rejected with a useful message.
 
-### Phase 4: features for other users
+### Phase 4: features for other users ✅
 
-- [ ] Registration with e-mail verification, behind a setting that keeps it closed.
-- [ ] A short start: choose tracks and level, then the first tutorial.
-- [ ] Data export and account deletion.
-- [ ] Draft and release flow for new content, and a "Report a problem" link on every question.
-- [ ] Rate limits on login and API.
-- [ ] Tests that one user can never read or change another user's data.
+- [x] Registration with e-mail verification, behind a setting that keeps it closed.
+- [x] A short start: choose tracks and level, then the first tutorial.
+- [x] Data export and account deletion.
+- [x] Draft and release flow for new content, and a "Report a problem" link on every question.
+- [x] Rate limits on login and API.
+- [x] Tests that one user can never read or change another user's data.
 
 **Done when:** two test users work side by side locally, each sees only their own progress, and a deleted account leaves nothing behind.
 

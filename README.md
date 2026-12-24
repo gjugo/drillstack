@@ -4,7 +4,7 @@
 
 A web app for practising technical interviews: quiz questions, tutorials, coding examples and system designs across ten tracks such as Java, Spring, React, security and system design. Your answers earn points, and daily reviews build a streak.
 
-**Status:** a full day of practice works for one user: daily review, tutorials, mixed practice, coding examples, system designs and rewards. Claude can add new content through an MCP server. Buttons marked "Soon" have no function yet. Everything runs on your own computer for now. The full plan is in [docs/planning/drillstack-build-plan.md](docs/planning/drillstack-build-plan.md).
+**Status:** a full day of practice works: daily review, tutorials, mixed practice, coding examples, system designs and rewards. Several users can work side by side, each with their own progress. Claude can add new content through an MCP server. Buttons marked "Soon" have no function yet. Everything runs on your own computer for now. The full plan is in [docs/planning/drillstack-build-plan.md](docs/planning/drillstack-build-plan.md).
 
 ## Tech stack
 
@@ -25,20 +25,29 @@ pnpm install
 pnpm db:up      # starts Postgres, runs the migrations, creates .env.local
 ```
 
-Set `ADMIN_EMAIL` in `.env.local` to your e-mail address. It is the only address that can sign in. Then:
+Set `ADMIN_EMAIL` in `.env.local` to your e-mail address. That account becomes the admin. Nobody else can register unless you change `REGISTRATION`, see below. Then:
 
 ```bash
 pnpm db:seed    # optional: imports the content, see below
 pnpm dev        # http://localhost:3000
 ```
 
-To sign in, enter that address on the sign-in page and open the link printed in the `pnpm dev` terminal. No e-mail is sent.
+To sign in, enter your address on the sign-in page and open the link printed in the `pnpm dev` terminal. No e-mail is sent.
 
 **On your phone:** run `pnpm dev:phone` instead of `pnpm dev`. It opens the app to your Wi-Fi and also prints the sign-in link as a QR code. Use it only in a network you trust: the connection is not encrypted.
 
 **Content:** the questions and tutorials are not in this repository. If you have `drillstack-export.zip`, unpack it into the project folder before `pnpm db:seed`. Without it the app still runs, but the database is empty.
 
 `pnpm db:stop` stops the database. `pnpm db:reset` deletes it and builds it again from `seed/`.
+
+## Settings
+
+These are in `.env.local`. Restart the app after a change.
+
+| Setting | Values |
+|---|---|
+| `REGISTRATION` | `closed` (default): only the admin and existing accounts can sign in. `open`: anyone can create an account |
+| `NEW_CONTENT` | `live` (default): what Claude saves is visible at once. `draft`: it waits at `/admin` until the admin releases it |
 
 ## New content from Claude
 
