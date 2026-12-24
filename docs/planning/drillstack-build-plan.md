@@ -586,7 +586,7 @@ A `.vercel.app` address cannot be used to send e-mail, because Resend asks for a
 - [x] Vercel project and Neon database, both in Frankfurt, with a separate database branch for previews.
 - [x] Production secrets in Vercel, different from the local ones. Migrations run as part of the deployment.
 - [x] Sign-in links through Resend. The sender is a setting, so that the change to our own domain needs no code. Locally the links are still printed in the terminal.
-- [ ] Google sign-in with the production address.
+- [ ] Google sign-in with the production address. **To do later** (postponed on 25 December 2026; the code is ready, and sign-in by e-mail works without it). Create an OAuth client in the Google Cloud console with the redirect address `https://drillstack-app.vercel.app/api/auth/callback/google`, store `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in Vercel for production only, deploy again, and try it. Needed before 6d at the latest.
 - [x] Tell Better Auth which header holds the real client address (`advanced.ipAddress`), and check that a forged `x-forwarded-for` does not get around the sign-in limits (ADR 0008).
 - [ ] Security headers, error tracking, and an alert when the site is down.
 - [x] Import the content into production with an explicit `--target production` switch that asks for confirmation.
