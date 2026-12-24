@@ -13,13 +13,16 @@ import { asUser, getToday } from "./users";
 export type LessonKind = (typeof lesson.$inferSelect)["kind"];
 export type ContentKind = (typeof contentDone.$inferSelect)["kind"];
 
+/** Readers see live items; the admin can look at a draft before the release. */
+type Shown = "live" | "draft";
+
 /** One tutorial with its place in the reading order. The same for everyone. */
-export async function getTutorial(id: string, db: Database = getDb()) {
+export async function getTutorial(id: string, db: Database = getDb(), status: Shown = "live") {
   const [row] = await db
     .select({ tutorial, topic })
     .from(tutorial)
     .innerJoin(topic, eq(topic.id, tutorial.topicId))
-    .where(and(eq(tutorial.id, id), eq(tutorial.status, "live")));
+    .where(and(eq(tutorial.id, id), eq(tutorial.status, status)));
   if (!row) return null;
   const { body, title, minutes, part } = row.tutorial;
   const { id: topicId, trackId, level } = row.topic;
@@ -27,11 +30,11 @@ export async function getTutorial(id: string, db: Database = getDb()) {
 }
 
 /** One written coding example or system design. The same for everyone. */
-export async function getLesson(kind: LessonKind, id: string, db: Database = getDb()) {
+export async function getLesson(kind: LessonKind, id: string, db: Database = getDb(), status: Shown = "live") {
   const [row] = await db
     .select()
     .from(lesson)
-    .where(and(eq(lesson.id, id), eq(lesson.kind, kind), eq(lesson.status, "live"), isNotNull(lesson.body)));
+    .where(and(eq(lesson.id, id), eq(lesson.kind, kind), eq(lesson.status, status), isNotNull(lesson.body)));
   if (!row) return null;
   const { title, track, category, level, minutes, body } = row;
   return { id, title, track, category, level, minutes, body: body! };
@@ -85,7 +88,7 @@ export async function getLessonPlan(userId: string, kind: LessonKind, db: Databa
         status: lesson.status,
       })
       .from(lesson)
-      .where(and(eq(lesson.kind, kind), inArray(lesson.status, ["live", "planned"])))
+      .where(and(eq(lesson.kind, kind), inArray(lesson.status, ["live", "planned", "draft"])))
       .orderBy(lesson.position),
   ]);
   const plan: ContentPlan = {

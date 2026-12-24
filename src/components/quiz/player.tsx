@@ -24,6 +24,7 @@ import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
 import type { AnswerResult, GivenAnswer, Quiz } from "@/services/quiz";
 
+import { ReportButton } from "./report-button";
 import { Explanation } from "./solution";
 
 /** Its questions are design questions, whatever the track is called. */
@@ -100,6 +101,7 @@ export function QuizPlayer(props: Props) {
           {isAnswered && (
             <After {...answered} onNext={next} isMoving={hasMovedOn} />
           )}
+          <ReportButton questionId={q.id} />
         </CardContent>
       </Card>
       {dialog}
@@ -113,6 +115,8 @@ function Options({ options, answered, isPending, onChoose }: { options: string[]
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.metaKey || e.ctrlKey || e.altKey || !/^[1-4]$/.test(e.key)) return;
+      // A number in a report is not an answer.
+      if (e.target instanceof Element && e.target.closest("textarea, input, [role=dialog]")) return;
       buttons.current?.querySelectorAll("button")[Number(e.key) - 1]?.click();
     }
     document.addEventListener("keydown", onKey);

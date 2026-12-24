@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { env } from "@/config/env";
 import { contentTypes } from "@/config/settings";
 import { text, topicId } from "@/content/common";
 import { codeLessonSchema, designLessonSchema } from "@/content/lesson";
@@ -39,6 +40,8 @@ const replace = z
   .boolean()
   .default(false)
   .describe("Set to true only to change an item that exists already. Without it, existing items are never changed.");
+
+const asDraft = () => env().NEW_CONTENT === "draft";
 
 /** One line per item, and the pages show the change at once. */
 function report(items: SavedItem[]) {
@@ -88,7 +91,7 @@ export const tools = [
     inputSchema: z.object({ questions: z.array(described(questionSchema)).min(1).max(20), replace }),
     readOnly: false,
     run: async ({ questions, replace }) => {
-      const items = await saveQuestions(questions, { replace });
+      const items = await saveQuestions(questions, { replace, asDraft: asDraft() });
       // By number, because an id may be missing or used twice.
       return report(
         items.map((item, i) => (item.detail ? { ...item, detail: `question ${i + 1}: ${item.detail}` } : item)),
@@ -101,7 +104,7 @@ export const tools = [
     description: `Saves one tutorial. Its id is the topic id, or ends in -p2 to -p4 for an extra part. ${rules}`,
     inputSchema: z.object({ tutorial: described(tutorialSchema), replace }),
     readOnly: false,
-    run: async ({ tutorial, replace }) => report(await saveTutorial(tutorial, { replace })),
+    run: async ({ tutorial, replace }) => report(await saveTutorial(tutorial, { replace, asDraft: asDraft() })),
   }),
   tool({
     name: "save_code_example",
@@ -109,7 +112,7 @@ export const tools = [
     description: `Saves one planned coding example. The parts of a file, joined with line breaks, give the complete file. ${rules}`,
     inputSchema: z.object({ example: described(codeLessonSchema), replace }),
     readOnly: false,
-    run: async ({ example, replace }) => report(await saveLesson("code", example, { replace })),
+    run: async ({ example, replace }) => report(await saveLesson("code", example, { replace, asDraft: asDraft() })),
   }),
   tool({
     name: "save_system_design",
@@ -117,7 +120,7 @@ export const tools = [
     description: `Saves one planned system design with its diagrams and table models. ${rules}`,
     inputSchema: z.object({ design: described(designLessonSchema), replace }),
     readOnly: false,
-    run: async ({ design, replace }) => report(await saveLesson("design", design, { replace })),
+    run: async ({ design, replace }) => report(await saveLesson("design", design, { replace, asDraft: asDraft() })),
   }),
   tool({
     name: "retire_content",

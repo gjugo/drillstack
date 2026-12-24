@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, expect, type BrowserContext, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 
@@ -12,8 +12,49 @@ import { authSecret, baseURL, databaseUrl } from "./env";
 type Db = ReturnType<typeof connect>;
 const connect = () => drizzle(databaseUrl, { schema });
 
-/** `signedInPage` belongs to a new `user`, so every test has its own day. */
-export const test = base.extend<{ user: { id: string }; signedInPage: Page }, { db: Db }>({
+/** Every test comes from an address of its own, so that they do not use up each other's limit. */
+const someAddress = () => `10.${Array.from({ length: 3 }, () => Math.floor(Math.random() * 256)).join(".")}`;
+
+/** Creates an account through a real sign-in link and signs the browser in. */
+async function signIn(db: Db, context: BrowserContext, role: "admin" | "user") {
+  const email = `${randomUUID()}@example.com`;
+  let link = "";
+  const auth = createAuth(db, {
+    baseURL,
+    secret: authSecret,
+    adminEmail: role === "admin" ? email : "nobody@example.com",
+    isOpen: true,
+    sendLink: ({ url }) => void (link = url),
+  });
+  const headers = { "content-type": "application/json", origin: baseURL, "x-forwarded-for": someAddress() };
+  await auth.handler(
+    new Request(`${baseURL}/api/auth/sign-in/magic-link`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ email, callbackURL: "/home" }),
+    }),
+  );
+  const response = await auth.handler(new Request(link, { headers }));
+  await context.addCookies(
+    response.headers.getSetCookie().map((cookie) => {
+      const [pair] = cookie.split(";");
+      const at = pair.indexOf("=");
+      return { name: pair.slice(0, at), value: pair.slice(at + 1), url: baseURL };
+    }),
+  );
+  const [{ id }] = await db.select({ id: schema.user.id }).from(schema.user).where(eq(schema.user.email, email));
+  return { id, email };
+}
+
+type User = { id: string; email: string };
+
+/**
+ * `signedInPage` belongs to a new `user`, so every test has its own day. This
+ * one is an admin past the first steps. `newcomer` is a normal user in a second
+ * browser who has just registered.
+ */
+export const test = base.extend<{ user: User; signedInPage: Page; newcomer: User & { page: Page } }, { db: Db }>({
+  extraHTTPHeaders: async ({}, provide) => provide({ "x-forwarded-for": someAddress() }),
   db: [
     async ({}, use) => {
       const db = connect();
@@ -23,29 +64,18 @@ export const test = base.extend<{ user: { id: string }; signedInPage: Page }, { 
     { scope: "worker" },
   ],
   user: async ({ db, context }, provide) => {
-    const email = `${randomUUID()}@example.com`;
-    let link = "";
-    const auth = createAuth(db, { baseURL, secret: authSecret, adminEmail: email, sendLink: ({ url }) => void (link = url) });
-    await auth.handler(
-      new Request(`${baseURL}/api/auth/sign-in/magic-link`, {
-        method: "POST",
-        headers: { "content-type": "application/json", origin: baseURL },
-        body: JSON.stringify({ email, callbackURL: "/home" }),
-      }),
-    );
-    const response = await auth.handler(new Request(link));
-    await context.addCookies(
-      response.headers.getSetCookie().map((cookie) => {
-        const [pair] = cookie.split(";");
-        const at = pair.indexOf("=");
-        return { name: pair.slice(0, at), value: pair.slice(at + 1), url: baseURL };
-      }),
-    );
-    const [{ id }] = await db.select({ id: schema.user.id }).from(schema.user).where(eq(schema.user.email, email));
-    await provide({ id });
+    const user = await signIn(db, context, "admin");
+    await db.insert(schema.userSettings).values({ userId: user.id });
+    await provide(user);
   },
   // `user` comes first: it signs the browser in
   signedInPage: async ({ user, page }, provide) => provide(user && page),
+  newcomer: async ({ db, browser, contextOptions }, provide) => {
+    const context = await browser.newContext({ ...contextOptions, baseURL });
+    const user = await signIn(db, context, "user");
+    await provide({ ...user, page: await context.newPage() });
+    await context.close();
+  },
 });
 
 export { expect };

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ne, sql } from "drizzle-orm";
 
 import type { ContentType } from "@/config/settings";
 import { parseTutorialId } from "@/content/tutorial";
@@ -94,16 +94,17 @@ async function tutorialStatus(db: Database) {
 
 async function questionStatus(db: Database) {
   const topics = await getSyllabus(db);
-  const live = await db
+  // Drafts count, or the same gap would be filled again before they are released.
+  const written = await db
     .select({ id: question.id, topicId: question.topicId, trackId: question.trackId, level: question.level, type: question.type })
     .from(question)
-    .where(eq(question.status, "live"));
+    .where(ne(question.status, "retired"));
   const tutorials = await db
     .select({ id: tutorial.id, topicId: tutorial.topicId })
     .from(tutorial)
-    .where(eq(tutorial.status, "live"))
+    .where(ne(tutorial.status, "retired"))
     .orderBy(tutorial.part);
-  const perTopic = Map.groupBy(live, (q) => q.topicId);
+  const perTopic = Map.groupBy(written, (q) => q.topicId);
   const tutorialsOf = Map.groupBy(tutorials, (t) => t.topicId);
 
   const short = topics
@@ -119,7 +120,7 @@ async function questionStatus(db: Database) {
   const wanted = new Set((await wantedTutorials(db)).map((id) => parseTutorialId(id).topicId));
   const shortOf = byId(short);
   return {
-    tracks: countPerTrack(live, (q) => ({
+    tracks: countPerTrack(written, (q) => ({
       questions: 1,
       open: q.type === "open" ? 1 : 0,
       level1: q.level === 1 ? 1 : 0,
@@ -229,3 +230,13 @@ export const getRecentImports = (days: number, db: Database = getDb()) =>
     .where(gte(contentImport.createdAt, sql`now() - make_interval(days => ${days})`))
     .orderBy(desc(contentImport.id))
     .limit(500);
+
+/** Everything that waits for its release, oldest first. */
+export async function getDrafts(db: Database = getDb()) {
+  const [questions, tutorials, lessons] = await Promise.all([
+    db.select().from(question).where(eq(question.status, "draft")).orderBy(question.createdAt, question.id),
+    db.select({ id: tutorial.id, title: tutorial.title }).from(tutorial).where(eq(tutorial.status, "draft")).orderBy(tutorial.createdAt, tutorial.id),
+    db.select({ id: lesson.id, kind: lesson.kind, title: lesson.title }).from(lesson).where(eq(lesson.status, "draft")).orderBy(lesson.createdAt, lesson.id),
+  ]);
+  return { questions, tutorials, code: lessons.filter((l) => l.kind === "code"), design: lessons.filter((l) => l.kind === "design") };
+}

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 import { Page, PageTitle } from "@/components/page";
 import { BadgeArt, badgeName, StarArt } from "@/components/progress/art";
@@ -15,11 +16,13 @@ import { requireUser } from "@/lib/session";
 import { getLessons, getTutorials } from "@/services/learning";
 import { getProgress } from "@/services/progress";
 import { getQuizShares } from "@/services/quiz";
+import { hasSettings } from "@/services/users";
 
 export const metadata: Metadata = { title: "Home" };
 
 export default async function HomePage() {
   const user = await requireUser();
+  if (!(await hasSettings(user.id))) redirect("/welcome");
   const [progress, shares, tutorials, code, design] = await Promise.all([
     getProgress(user.id),
     getQuizShares(user.id),

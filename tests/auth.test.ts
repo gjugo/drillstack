@@ -1,7 +1,7 @@
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import type { Database } from "@/db/client";
-import { user, verification } from "@/db/schema";
+import { rateLimit, user, verification } from "@/db/schema";
 import { createAuth } from "@/services/auth";
 import { ensureAdmin } from "@/services/users";
 
@@ -19,8 +19,9 @@ beforeEach(async () => {
   auth = makeAuth((link) => void sent.push(link));
 });
 
-const makeAuth = (sendLink: (link: { email: string; url: string }) => void | Promise<void>) =>
+const makeAuth = (sendLink: (link: { email: string; url: string }) => void | Promise<void>, isOpen = false) =>
   createAuth(db, {
+    isOpen,
     baseURL,
     secret: "a-secret-that-is-only-used-in-tests",
     adminEmail: "Admin@example.com",
@@ -95,4 +96,73 @@ test("the token is not stored in readable form", async () => {
   await requestLink("admin@example.com");
   const token = new URL(sent[0].url).searchParams.get("token")!;
   expect(JSON.stringify(await db.select().from(verification))).not.toContain(token);
+});
+
+describe("with open registration", () => {
+  beforeEach(() => void (auth = makeAuth((link) => void sent.push(link), true)));
+
+  const signIn = async (email: string) => {
+    await requestLink(email);
+    const response = await open(sent.at(-1)!.url);
+    return auth.api.getSession({ headers: new Headers({ cookie: cookieOf(response) }) });
+  };
+
+  test("anyone may register and becomes a normal user, only the admin's address an admin", async () => {
+    expect((await signIn("eve@example.com"))?.user).toMatchObject({ role: "user", emailVerified: true });
+    expect((await signIn("admin@example.com"))?.user.role).toBe("admin");
+    expect(await db.select().from(user)).toHaveLength(2);
+  });
+
+  test("a registered user can still sign in after it was closed again", async () => {
+    await signIn("eve@example.com");
+    auth = makeAuth((link) => void sent.push(link));
+    expect((await signIn("Eve@example.com"))?.user.email).toBe("eve@example.com");
+    await requestLink("mallory@example.com");
+    expect(sent.map((link) => link.email)).not.toContain("mallory@example.com");
+  });
+
+  test("nobody becomes the admin without proof of the address, or by asking for the role", async () => {
+    const { internalAdapter } = await auth.$context;
+    const created = await internalAdapter.createUser({ email: "admin@example.com", name: "", emailVerified: false }, { method: "magic-link" });
+    expect(created).toMatchObject({ role: "user" });
+
+    await requestLink("eve@example.com");
+    const cookie = cookieOf(await open(sent.at(-1)!.url));
+    await auth.handler(
+      new Request(`${baseURL}/api/auth/update-user`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: baseURL, cookie },
+        body: JSON.stringify({ role: "admin" }),
+      }),
+    );
+    expect((await db.select().from(user)).map((u) => u.role)).toEqual(["user", "user"]);
+  });
+});
+
+describe("limits", () => {
+  const from = (ip: string, email: string) =>
+    auth.handler(
+      new Request(`${baseURL}/api/auth/sign-in/magic-link`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: baseURL, "x-forwarded-for": ip },
+        body: JSON.stringify({ email, callbackURL: "/home" }),
+      }),
+    );
+
+  test("one network address gets five links a minute", async () => {
+    const statuses = [];
+    for (let i = 0; i < 6; i++) statuses.push((await from("203.0.113.1", `u${i}@example.com`)).status);
+    expect(statuses).toEqual([200, 200, 200, 200, 200, 429]);
+    expect((await from("203.0.113.2", "u@example.com")).status).toBe(200);
+  });
+
+  test("a mailbox cannot be flooded from many addresses, and strangers see the same", async () => {
+    for (const email of ["admin@example.com", "eve@example.com"]) {
+      const statuses = [];
+      for (let i = 0; i < 11; i++) statuses.push((await from(`203.0.113.${i}`, email)).status);
+      expect(statuses).toEqual([...Array(10).fill(200), 429]);
+      await db.delete(rateLimit);
+    }
+    expect(sent).toHaveLength(10);
+  });
 });

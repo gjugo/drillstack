@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 
 import { CodeBlock } from "@/components/code-block";
 import { ContentCard } from "@/components/learning/content-card";
+import { DraftNote } from "@/components/learning/draft-note";
 import { FinishButton } from "@/components/learning/finish-button";
 import { PriorityToggle } from "@/components/learning/topic-controls";
 import { ReadAloud } from "@/components/read-aloud";
@@ -15,7 +16,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { topicLevelNames } from "@/config/labels";
 import { cachedTutorial } from "@/lib/cached";
 import { requireUser } from "@/lib/session";
-import { getTutorials } from "@/services/learning";
+import { getTutorial, getTutorials } from "@/services/learning";
 import { getSettings } from "@/services/users";
 
 export const metadata: Metadata = { title: "Tutorial" };
@@ -23,7 +24,8 @@ export const metadata: Metadata = { title: "Tutorial" };
 export default async function TutorialPage({ params }: PageProps<"/tutorials/[id]">) {
   const user = await requireUser();
   const { id } = await params;
-  const tutorial = await cachedTutorial(id);
+  const live = await cachedTutorial(id);
+  const tutorial = live ?? (user.role === "admin" ? await getTutorial(id, undefined, "draft") : null);
   if (!tutorial) notFound();
   const [{ tracks, next }, { quiet }] = await Promise.all([getTutorials(user.id), getSettings(user.id)]);
   const track = tracks.find((t) => t.id === tutorial.trackId)!;
@@ -33,6 +35,7 @@ export default async function TutorialPage({ params }: PageProps<"/tutorials/[id
 
   return (
     <Page section="tutorial">
+      {!live && <DraftNote />}
       <Card data-read-area>
         <CardHeader>
           <div className="flex flex-wrap justify-between gap-2 text-muted-foreground" data-no-read>
@@ -75,7 +78,7 @@ export default async function TutorialPage({ params }: PageProps<"/tutorials/[id
             <Links items={body.docs} />
           </section>
           <div className="flex flex-wrap items-center gap-3 border-t pt-5" data-no-read>
-            <FinishButton kind="tutorial" id={id} isDone={isDone} quiet={quiet} />
+            {live && <FinishButton kind="tutorial" id={id} isDone={isDone} quiet={quiet} />}
             <PriorityToggle topicId={topic.id} title={topic.title} state={topic.state} />
           </div>
           {isDone && (

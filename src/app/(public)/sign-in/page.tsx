@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 import {
@@ -8,6 +9,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { env } from "@/config/env";
 import { site } from "@/config/site";
 
 import { SignInForm } from "./sign-in-form";
@@ -26,12 +28,25 @@ export default function SignInPage() {
             You get a link by e-mail. There is no password.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="flex flex-col gap-4">
           <Suspense>
             <SignInForm />
+          </Suspense>
+          <Suspense>
+            <Registration />
           </Suspense>
         </CardContent>
       </Card>
     </main>
+  );
+}
+
+/** Read for each request: the setting may change without a new build. */
+async function Registration() {
+  await connection();
+  return (
+    <p className="text-sm text-muted-foreground">
+      {env().REGISTRATION === "open" ? "New here? The same link creates your account." : "New accounts are closed for now."}
+    </p>
   );
 }

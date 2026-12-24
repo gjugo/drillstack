@@ -194,3 +194,16 @@ export const dailyProgress = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.day] })],
 );
+
+/** What a user says is wrong with a question. A second report of the same question replaces the first. */
+export const questionReport = pgTable(
+  "question_report",
+  {
+    userId: userId(),
+    questionId: questionId(),
+    text: text("text").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.questionId] })],
+);

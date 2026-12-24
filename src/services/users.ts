@@ -53,6 +53,10 @@ export async function getSettings(userId: string, db: Database = getDb()): Promi
   return row ?? { level: "senior", mode: "quiz", timezone: defaultTimezone, quiet: false };
 }
 
+/** Whether the user has been through the first steps, or has settings from an import. */
+export const hasSettings = async (userId: string, db: Database = getDb()) =>
+  (await db.$count(userSettings, eq(userSettings.userId, userId))) > 0;
+
 export async function saveSettings(userId: string, changes: Partial<Settings>, db: Database = getDb()) {
   if (!Object.keys(changes).length) return;
   await db

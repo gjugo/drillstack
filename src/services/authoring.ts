@@ -19,7 +19,11 @@ import type { LessonKind } from "./learning";
  * input is unchecked: whatever is wrong with an item becomes its `detail`.
  */
 
-type Options = { replace?: boolean };
+type Options = {
+  replace?: boolean;
+  /** Keep it from readers until an admin releases it. */
+  asDraft?: boolean;
+};
 export type SavedItem = ItemResult & { type: ContentType };
 
 /** An `ImportReport` for items of one type. */
@@ -48,12 +52,20 @@ async function write(
   return items.map((item) => ({ ...item, type }));
 }
 
-/** Nothing is overwritten by accident, for example when two runs use the same id. */
-function decide(stored: { status: string } | undefined, next: { id: string }, { replace }: Options) {
+const draftNote = "a draft; readers see it after an admin has released it";
+
+/**
+ * Nothing is overwritten by accident, for example when two runs use the same
+ * id. With drafts switched on, a corrected item has to be released again:
+ * nobody has read the new text yet.
+ */
+function decide<S extends string>(stored: { status: S } | undefined, next: { id: string }, { replace, asDraft }: Options) {
   const change = compare(stored, next);
   if (change === "updated" && !replace)
     throw new Error(`${next.id} already exists with other content; use a new id, or replace: true to change it`);
-  return { change, detail: stored?.status === "retired" ? "this item is hidden and stays so" : "" };
+  if (stored?.status === "retired") return { change, status: stored.status, detail: "this item is hidden and stays so" };
+  const status: S | "live" | "draft" = asDraft && change !== "unchanged" ? "draft" : (stored?.status ?? "live");
+  return { change, status, detail: status === "draft" ? draftNote : "" };
 }
 
 export const saveQuestions = (items: unknown[], options: Options = {}, db: Database = getDb()) =>
@@ -69,9 +81,9 @@ export const saveQuestions = (items: unknown[], options: Options = {}, db: Datab
         return { row, ...decision };
       });
       if (!saved) continue;
-      const { row, change, detail } = saved;
-      if (change === "created") await tx.insert(question).values(row);
-      else if (change === "updated") await tx.update(question).set(row).where(eq(question.id, row.id));
+      const { row, change, status, detail } = saved;
+      if (change === "created") await tx.insert(question).values({ ...row, status });
+      else if (change === "updated") await tx.update(question).set({ ...row, status }).where(eq(question.id, row.id));
       known.remember(row);
       report.add(row.id, change, detail);
     }
@@ -93,9 +105,9 @@ export const saveTutorial = (raw: unknown, options: Options = {}, db: Database =
       return { row, ...decide(stored, row, options) };
     });
     if (!saved) return;
-    const { row, change, detail } = saved;
-    if (change === "created") await tx.insert(tutorial).values(row);
-    else if (change === "updated") await tx.update(tutorial).set(row).where(eq(tutorial.id, id));
+    const { row, change, status, detail } = saved;
+    if (change === "created") await tx.insert(tutorial).values({ ...row, status });
+    else if (change === "updated") await tx.update(tutorial).set({ ...row, status }).where(eq(tutorial.id, id));
     report.add(id, change, detail);
   });
 
@@ -110,20 +122,35 @@ export const saveLesson = (kind: LessonKind, raw: unknown, options: Options = {}
       return { row, ...decide(stored.status === "planned" ? undefined : stored, row, options) };
     });
     if (!saved) return;
-    const { row, change, detail } = saved;
+    const { row, change, status, detail } = saved;
     if (change !== "unchanged")
       await tx
         .update(lesson)
-        .set({ ...row, ...(change === "created" && { status: "live" as const, createdAt: new Date() }) })
+        .set({ ...row, status, ...(change === "created" && { createdAt: new Date() }) })
         .where(eq(lesson.id, id));
     report.add(id, change, detail);
   });
 
 const tables = { question, tutorial, code: lesson, design: lesson } satisfies Record<ContentType, unknown>;
 
+/** Shows drafts to everyone. */
+export const releaseContent = (type: ContentType, ids: string[], db: Database = getDb()) =>
+  write(db, "admin", type, async (tx, report) => {
+    const table = tables[type];
+    for (const id of ids) {
+      const released = await tx
+        .update(table)
+        .set({ status: "live" })
+        .where(and(eq(table.id, id), eq(table.status, "draft"), "kind" in table ? eq(table.kind, type as LessonKind) : undefined))
+        .returning({ id: table.id });
+      if (released.length) report.add(id, "updated", "released");
+      else report.add(id, "unchanged", "is not a draft");
+    }
+  });
+
 /** Hides an item. It is never deleted: progress refers to it. */
-export const retireContent = (type: ContentType, id: string, reason: string, db: Database = getDb()) =>
-  write(db, "retire_content", type, async (tx, report) => {
+export const retireContent = (type: ContentType, id: string, reason: string, db: Database = getDb(), tool = "retire_content") =>
+  write(db, tool, type, async (tx, report) => {
     const table = tables[type];
     const [stored] = await tx.select().from(table).where(eq(table.id, id));
     const exists = stored && stored.status !== "planned" && (!("kind" in stored) || stored.kind === type);

@@ -3,7 +3,7 @@
 import { useOptimistic, useRef, useTransition } from "react";
 import { toast } from "sonner";
 
-import type { ActionResult } from "@/app/(app)/actions";
+import type { ActionResult } from "@/lib/action";
 
 function useRun() {
   const [isPending, startTransition] = useTransition();

@@ -1,0 +1,111 @@
+import { readFileSync } from "node:fs";
+
+import { eq } from "drizzle-orm";
+
+import { question, questionReport, tutorial, user as users } from "@/db/schema";
+
+import { clickUntil, expect, test } from "./fixtures";
+
+test("a new user chooses areas and level, then reads the first tutorial", async ({ newcomer: { page } }) => {
+  await page.goto("/home");
+  await expect(page).toHaveURL(/\/welcome$/);
+  const start = page.getByRole("button", { name: "Start with my first tutorial" });
+  await expect(start).toBeDisabled();
+  await clickUntil(page, "Java", () => expect(start).toBeEnabled({ timeout: 1000 }));
+  await page.getByRole("button", { name: "Junior" }).click();
+  await start.click();
+  await expect(page).toHaveURL(/\/tutorials\/java-01$/);
+
+  await page.goto("/settings");
+  await expect(page.getByRole("button", { name: "Junior" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("heading", { name: "Content" })).toHaveCount(0);
+  await page.goto("/welcome"); // only once
+  await expect(page).toHaveURL(/\/home$/);
+  await page.goto("/admin");
+  await expect(page.getByRole("heading", { name: "Not found" })).toBeVisible();
+});
+
+test("two users side by side see only their own progress", async ({ signedInPage: ann, newcomer: { page: bob } }) => {
+  await bob.goto("/welcome");
+  await clickUntil(bob, "Java", () => expect(bob.getByRole("button", { name: "Start with my first tutorial" })).toBeEnabled({ timeout: 1000 }));
+  await bob.getByRole("button", { name: "Start with my first tutorial" }).click();
+  await expect(bob).toHaveURL(/java-01$/);
+
+  await ann.goto("/tutorials/java-01");
+  await clickUntil(ann, "Mark as read", () => expect(ann.getByText("Its questions are part of your daily review.")).toBeVisible({ timeout: 2000 }));
+  await ann.goto("/review");
+  await clickUntil(ann, "Start today’s review", () => expect(ann.locator("[data-question]")).toBeVisible({ timeout: 2000 }));
+  await ann.getByRole("button", { name: "Right" }).click();
+  await expect(ann.getByText(/^Correct \+\d+ points$/)).toBeVisible();
+  await ann.goto("/home");
+  await expect(ann.getByText("1 of 5 done")).toBeVisible();
+  await expect(ann.getByText(/^0 points/)).toHaveCount(0);
+
+  await bob.goto("/home");
+  await expect(bob.getByText("0 of 5 done")).toBeVisible();
+  await expect(bob.getByText(/^0 points/)).toBeVisible();
+  await bob.goto("/tutorials/java-01");
+  await expect(bob.getByRole("button", { name: "Mark as read" })).toBeVisible();
+});
+
+test("a user downloads the data, then deletes the account", async ({ newcomer: { page, id, email }, db }) => {
+  await page.goto("/settings");
+  const waiting = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Download my data" }).click();
+  const data = JSON.parse(readFileSync(await (await waiting).path(), "utf8"));
+  expect(data.profile).toMatchObject({ email, role: "user" });
+
+  const confirm = page.getByRole("button", { name: "Delete everything" });
+  await clickUntil(page, "Delete my account", () => expect(confirm).toBeVisible({ timeout: 1000 }));
+  await expect(confirm).toBeDisabled();
+  await page.getByLabel(/to confirm$/).fill(email);
+  await confirm.click();
+  await expect(page.getByText("Your account and everything in it was deleted.")).toBeVisible();
+  expect(await db.$count(users, eq(users.id, id))).toBe(0);
+  await page.goto("/home");
+  await expect(page).toHaveURL(/\/sign-in$/);
+});
+
+test("the export needs a login", async ({ page }) => {
+  const response = await page.request.get("/api/export", { maxRedirects: 0 });
+  expect(response.status()).toBe(307);
+  expect(response.headers().location).toBe("/sign-in");
+});
+
+test("a reported question reaches the admin", async ({ signedInPage: admin, newcomer: { page, id }, db }) => {
+  await page.goto("/mix");
+  await clickUntil(page, "Start mixed practice", () => expect(page.locator("[data-question]")).toBeVisible({ timeout: 2000 }));
+  const text = `1 or 2 is wrong, says ${id}`;
+  const box = page.getByRole("textbox", { name: "The problem" });
+  await clickUntil(page, "Report a problem", () => expect(box).toBeVisible({ timeout: 1000 }));
+  await box.pressSequentially(text); // the keys 1 and 2 must not answer the question
+  await page.getByRole("button", { name: "Send report" }).click();
+  await expect(page.getByText("Your report was sent.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^(Next question|Finish)$/ })).toHaveCount(0);
+
+  await admin.goto("/admin");
+  await expect(admin.getByText(text)).toBeVisible();
+  const [{ questionId }] = await db.select().from(questionReport).where(eq(questionReport.userId, id));
+  await clickUntil(admin, `Done: ${questionId}`, () => expect(admin.getByText(text)).toBeHidden({ timeout: 2000 }));
+  expect(await db.$count(question, eq(question.id, questionId))).toBe(1);
+});
+
+test("a draft is visible to the admin only, until it is released", async ({ signedInPage: admin, newcomer: { page }, db }, { project }) => {
+  const id = project.name === "phone" ? "java-01-p4" : "java-01-p3"; // both run at the same time
+  const [first] = await db.select().from(tutorial).where(eq(tutorial.id, "java-01"));
+  const title = `Draft for the ${project.name}`;
+  await db.insert(tutorial).values({ ...first, id, part: Number(id.at(-1)), title, status: "draft" });
+
+  await page.goto(`/tutorials/${id}`);
+  await expect(page.getByRole("heading", { name: "Not found" })).toBeVisible();
+  await admin.goto("/admin");
+  await admin.getByRole("link", { name: title }).click();
+  await expect(admin.getByText("This is a draft that only you can see.")).toBeVisible();
+  await expect(admin.getByRole("button", { name: "Mark as read" })).toHaveCount(0);
+
+  await admin.goto("/admin");
+  await expect(admin.getByRole("link", { name: title })).toBeVisible();
+  await clickUntil(admin, `Release ${id}`, () => expect(admin.getByRole("link", { name: title })).toBeHidden({ timeout: 2000 }));
+  await page.reload(); // "not found" was in the cache
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+});

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 
 import { Steps } from "@/components/lesson/steps";
 import { FinishButton } from "@/components/learning/finish-button";
+import { DraftNote } from "@/components/learning/draft-note";
 import { Page } from "@/components/page";
 import { SoonRow } from "@/components/soon-row";
 import { Links, Prose, TextLink } from "@/components/text";
@@ -10,7 +11,7 @@ import type { LessonBody } from "@/content/lesson";
 import { cachedLesson } from "@/lib/cached";
 import { requireUser } from "@/lib/session";
 import { getTracks } from "@/services/choices";
-import { getDoneOn, type LessonKind } from "@/services/learning";
+import { getDoneOn, getLesson, type LessonKind } from "@/services/learning";
 import { getSettings } from "@/services/users";
 
 import { lessonMeta, lessonTexts } from "./lessons-screen";
@@ -27,13 +28,15 @@ type Props<B extends LessonBody> = {
 export async function LessonFrame<B extends LessonBody>({ kind, params, lead, parts, similar }: Props<B>) {
   const user = await requireUser();
   const { id } = await params;
-  const lesson = await cachedLesson(kind, id);
+  const live = await cachedLesson(kind, id);
+  const lesson = live ?? (user.role === "admin" ? await getLesson(kind, id, undefined, "draft") : null);
   if (!lesson) notFound();
   const [tracks, doneOn, { quiet }] = await Promise.all([getTracks(kind), getDoneOn(user.id, kind, id), getSettings(user.id)]);
   const body = lesson.body as B;
   const { href, all } = lessonTexts[kind];
   return (
     <Page section={kind}>
+      {!live && <DraftNote />}
       <Card>
         <CardHeader>
           <CardDescription>{lessonMeta({ ...lesson, trackTitle: tracks.find((t) => t.id === lesson.track)?.title ?? lesson.track })}</CardDescription>
@@ -43,7 +46,7 @@ export async function LessonFrame<B extends LessonBody>({ kind, params, lead, pa
         </CardHeader>
         <CardContent className="flex flex-col gap-5 text-base">
           <Prose className="text-muted-foreground">{lead(body)}</Prose>
-          <Steps {...parts(body)} finish={<FinishButton kind={kind} id={id} isDone={Boolean(doneOn)} quiet={quiet} />} />
+          <Steps {...parts(body)} finish={live && <FinishButton kind={kind} id={id} isDone={Boolean(doneOn)} quiet={quiet} />} />
           <SoonRow features={["explainSimply", "moreDetails", "ask"]} />
         </CardContent>
       </Card>
