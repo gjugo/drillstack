@@ -551,7 +551,9 @@ ADMIN_EMAIL=<your e-mail>
 
 **Done when:** two test users work side by side locally, each sees only their own progress, and a deleted account leaves nothing behind.
 
-### Phase 5: leaderboard
+### Phase 5: leaderboard ✅
+
+**Finished** (PR 9).
 
 Comes after step 6a. The board only matters once other people use the app.
 
