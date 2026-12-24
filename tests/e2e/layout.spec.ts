@@ -4,7 +4,7 @@ import { clickUntil, expect, test } from "./fixtures";
 
 const paths = [
   "/home", "/review", "/mix", "/tutorials", "/tutorials/java-01", "/coding", "/coding/java-01", "/design", "/design/aws-01",
-  "/progress", "/progress?view=month", "/progress?view=rewards", "/settings",
+  "/progress", "/progress?view=month", "/progress?view=rewards", "/settings", "/admin",
 ];
 
 /** Nothing scrolls sideways, and a finger hits every control. */

@@ -50,7 +50,7 @@ The rule that keeps this simple: pages and MCP tools never touch the database di
 | Database | Postgres from Neon, via the Vercel Marketplace | Relational data, leaderboard queries, development branches |
 | Database access | Drizzle ORM with SQL migrations | Close to SQL, typed, small |
 | Login | Better Auth | Users stay in our own database; it can also act as the OAuth server for MCP |
-| MCP server | `mcp-handler` v2 or the official MCP SDK v2 | Decided by the tests in phase 3 |
+| MCP server | Official MCP SDK v2 with `@better-auth/mcp` | Decided by the tests in phase 3, see ADR 0005 |
 | Validation | Zod v4 | Same schemas for MCP input, forms and generated content |
 | Tests | Vitest, PGlite for database tests, Playwright | PGlite runs real Postgres in the test process |
 

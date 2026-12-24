@@ -1,7 +1,38 @@
 import { z } from "zod";
 
-/** Code, commands and output. Surrounding white space is kept as written. */
-export const code = z.string().regex(/\S/, "must not be empty");
+/**
+ * A terminal acts on control characters in pasted text, and characters that
+ * turn the reading direction show code in another order than it runs.
+ */
+const printable = z
+  .string()
+  .regex(
+    /^[^\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]*$/,
+    "must not have control characters; end lines with a line feed only",
+  );
+
+/** Code and output. Surrounding white space is kept as written. */
+export const code = printable.regex(/\S/, "must not be empty");
+
+const before = String.raw`\|&?\s*(\S*/)?(env\s+)?(\S*/)?`; // a pipe, and a path to the program
+const dangerous = [
+  /\bsudo\b/,
+  /\beval\b/,
+  new RegExp(String.raw`${before}(ba|z|da|k|fi)?sh\b`), // curl ... | bash
+  // Reading data is fine: curl ... | python3 -m json.tool
+  new RegExp(String.raw`${before}(python[\d.]*|node|deno|bun|perl|ruby|php|osascript)(?!\S|\s+-\w*[mcepn]\b)`),
+  /(\$\(|`|<\()[^)`]*\b(curl|wget)\b/, // bash -c "$(curl ...)"
+];
+
+/**
+ * Readers paste these into a terminal. This catches the usual mistakes, it is
+ * no sandbox: a generator that a command starts can still do anything.
+ */
+export const optionalCommand = printable.refine(
+  (value) => !dangerous.some((pattern) => pattern.test(value)),
+  "must not use sudo or eval, or run a download without saving it first",
+);
+export const command = optionalCommand.regex(/\S/, "must not be empty");
 
 const markdown = [
   /```/,
@@ -12,9 +43,10 @@ const markdown = [
 ];
 
 /** The app shows texts as they are, so Markdown would stay visible. */
-export const note = z
-  .string()
-  .refine((value) => !markdown.some((pattern) => pattern.test(value)), "must be plain text without Markdown");
+export const note = printable.refine(
+  (value) => !markdown.some((pattern) => pattern.test(value)),
+  "must be plain text without Markdown",
+);
 
 /** Text that must say something. */
 export const text = note.regex(/\S/, "must not be empty");

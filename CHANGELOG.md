@@ -2,6 +2,11 @@
 
 One dated entry of 2–3 lines per implementation, newest first.
 
+## 2026-12-24: Phase 3, MCP server
+
+Claude can read what is missing and save questions, tutorials, coding examples and system designs at `/api/mcp`, after the admin allowed it. `/admin` lists what came in.
+The prompts of the four content tasks are in `docs/tasks`. Run `pnpm db:up` once: there is a new migration.
+
 ## 2026-12-24: Phase 2, the app itself
 
 Daily review, mixed practice, tutorials with topic picker, coding examples and system designs with diagrams, scored on the server.

@@ -1,16 +1,11 @@
 import { z } from "zod";
 
-import { code, duplicates, isSafeFolder, isSafePath, link, note, notedLink, term, text } from "./common";
+import { code, command, duplicates, isSafeFolder, isSafePath, link, note, notedLink, optionalCommand, term, text } from "./common";
 
 const issue = (path: PropertyKey[], message: string) =>
   ({ code: "custom", path, message }) as const;
 
 const filePath = z.string().refine(isSafePath, "must be a path below the project folder, such as src/app.ts");
-/** Readers paste these into a terminal. */
-const command = z
-  .string()
-  .refine((value) => !/\bsudo\b|\|\s*(ba|z|da)?sh\b/.test(value), "must not use sudo or send a download into a shell");
-const someCommand = command.regex(/\S/, "must not be empty");
 
 // coding examples --------------------------------------------------------
 
@@ -38,18 +33,18 @@ export const codeBodySchema = z.strictObject({
     )
     .min(1),
   concepts: z.array(term).min(1),
-  run: code.optional(),
+  run: command.optional(),
   setup: z.strictObject({
     dir: z.string().refine(isSafeFolder, "must be a short folder name, such as spring-crud"),
-    needs: z.array(z.strictObject({ name: text, check: code })),
-    create: someCommand,
-    install: command,
+    needs: z.array(z.strictObject({ name: text, check: command })),
+    create: command,
+    install: optionalCommand,
     extra: z
       .array(z.strictObject({ path: filePath, about: text, code }))
       .optional(),
-    start: someCommand,
+    start: command,
     open: z.string(),
-    check: z.array(z.strictObject({ cmd: code, expect: text })),
+    check: z.array(z.strictObject({ cmd: command, expect: text })),
     note,
     docker: z.boolean().optional(),
     tested: z.boolean(),
@@ -185,7 +180,7 @@ export const designBodySchema = z
                 lang: text,
                 code,
                 notes: z.array(term),
-                cli: code.optional(),
+                cli: command.optional(),
               }),
             )
             .optional(),
