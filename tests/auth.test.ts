@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import type { Database } from "@/db/client";
@@ -159,6 +160,21 @@ describe("limits", () => {
     for (let i = 0; i < 20; i++) await countUse("network", "203.0.113.1", db);
     expect((await requestLink("admin@example.com", "203.0.113.1")).status).toBe(429);
     expect((await requestLink("admin@example.com", "203.0.113.2")).status).toBe(200);
+  });
+
+  test("used up links come back after a day, not after an hour, or the e-mails of the day would run out", async () => {
+    const hoursPass = (hours: number) =>
+      db.update(rateLimit).set({ resetsAt: sql`${rateLimit.resetsAt} - make_interval(hours => ${hours})` });
+    for (let i = 0; i < 20; i++) await countUse("network", "203.0.113.1", db);
+    for (let i = 0; i < 60; i++) await countUse("link", "eve@example.com", db);
+    const statuses = async () => [
+      (await requestLink("admin@example.com", "203.0.113.1")).status,
+      (await requestLink("eve@example.com", "203.0.113.2")).status,
+    ];
+    await hoursPass(23);
+    expect(await statuses()).toEqual([429, 429]);
+    await hoursPass(1);
+    expect(await statuses()).toEqual([200, 200]);
   });
 
   test("behind a proxy, a forged address does not get around the limit", async () => {
