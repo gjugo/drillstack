@@ -2,6 +2,11 @@
 
 One dated entry of 2–3 lines per implementation, newest first.
 
+## 2026-12-25: Step 6b, the daily tasks write to Drillstack
+
+Claude is connected to the live app, and four cloud tasks save new content every morning. The old tasks run beside them until the last import.
+`docs/tasks/README.md` describes the tasks, their environment and the connector.
+
 ## 2026-12-25: First security alerts
 
 `drizzle-kit` brought an old `esbuild` with a known problem; an override in `package.json` replaces it. It can go once `drizzle-kit` no longer needs `@esbuild-kit`.

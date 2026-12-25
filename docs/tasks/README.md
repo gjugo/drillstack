@@ -9,6 +9,30 @@ One prompt per content type. Each writes new items and saves them through the MC
 | [coding-examples.md](coding-examples.md) | 1 coding example |
 | [system-designs.md](system-designs.md) | 1 system design |
 
+## The daily tasks in the cloud
+
+Four scheduled tasks at https://claude.ai/code/routines run the prompts every morning, one task for each prompt.
+
+| Task | Daily, Europe/Zagreb |
+|---|---|
+| Drillstack system design | 04:20 |
+| Drillstack coding example | 04:40 |
+| Drillstack tutorials | 05:10 |
+| Drillstack questions | 06:30 |
+
+**A task holds a copy of its prompt.** A change in this folder reaches it only when you change the task too. The copy has one addition at the end of the first paragraph:
+
+> This runs unattended: do not ask questions. If the tools of "drillstack" are missing, load them with tool search; if they still are, stop and say so.
+
+To set them up again, for example at a new address:
+
+1. **Connector:** add `https://<address>/api/mcp` as a custom connector in Claude and sign in as the admin. Block "Hide an item" (`retire_content`) and set the other tools to "Always allow", or a run waits for an approval that nobody gives.
+2. **Environment:** use one with full network access, no repository and no variables. The default one blocks most documentation sites, and the prompts ask for facts from there.
+3. **Task:** attach only the Drillstack connector. A new task otherwise gets every connector of the account, such as mail and files, and a run that reads web pages unattended must not have those.
+4. Run each task once by hand and read its report.
+
+Every run ends with a report: what was saved, what was rejected and what it is unsure about. To correct an existing item, use a task of its own that names the item and allows `replace: true` for it; the daily prompts forbid it.
+
 ## Try one locally
 
 Start the app with `pnpm dev`, then connect once and sign in as the admin:
