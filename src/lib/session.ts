@@ -7,7 +7,8 @@ import { getAuth } from "@/services/auth";
 export async function findUser() {
   // First, so that prerendering stops here and `next build` needs no secrets.
   const requestHeaders = await headers();
-  const session = await getAuth().api.getSession({ headers: requestHeaders });
+  // A page cannot set cookies. Renewed here, the session would live on in the database only: see `StaySignedIn`.
+  const session = await getAuth().api.getSession({ headers: requestHeaders, query: { disableRefresh: true } });
   return session?.user ?? null;
 }
 

@@ -63,6 +63,7 @@ function Widget({ siteKey, onToken }: { siteKey: string; onToken: (token: string
     return () => {
       isGone = true;
       if (id) window.turnstile?.remove(id);
+      onToken(undefined); // nobody would notice any more when this proof expires
     };
   }, [siteKey, onToken]);
   return (

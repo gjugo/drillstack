@@ -7,7 +7,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware, getIP, getSessionFromCtx } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { anonymous, captcha, jwt, magicLink } from "better-auth/plugins";
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { after } from "next/server.js"; // with the ending, because Playwright loads this file without Next.js
 import { renderUnicodeCompact } from "uqr";
 
@@ -63,9 +63,9 @@ const networkOf = ({ request, headers, context }: Context) => {
 export function createAuth(db: Database, options: AuthOptions) {
   const adminEmail = options.adminEmail.toLowerCase();
   const isAdmin = (email: string) => email.toLowerCase() === adminEmail;
-  /** The admin, everyone who has an account, and with open registration all others. */
+  /** The admin, everyone who has an account, and with open registration all others. The address of a guest is made up. */
   const mayEnter = async (email: string) => {
-    const known = await db.$count(schema.user, eq(schema.user.email, email.toLowerCase()));
+    const known = await db.$count(schema.user, and(eq(schema.user.email, email.toLowerCase()), sql`${schema.user.isAnonymous} is not true`));
     return known > 0 || isAdmin(email) || Boolean(options.isOpen);
   };
   const runInBackground = options.runInBackground ?? (() => {});

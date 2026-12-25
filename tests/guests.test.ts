@@ -258,6 +258,16 @@ describe("registering", () => {
     expect(link).toBe("");
   });
 
+  test("the made-up address of a guest gets no link, or every guest would be another mailbox to fill", async () => {
+    auth = makeAuth({ isOpen: false });
+    const { email } = await newGuest();
+    link = "";
+    expect((await post("/sign-in/magic-link", { email })).status).toBe(200);
+    expect(link).toBe("");
+    await post("/sign-in/magic-link", { email: "ann@example.com" });
+    expect(link).not.toBe("");
+  });
+
   test("every table with something about a user is moved, or listed here for a reason", () => {
     const signIns = ["account", "session", "oauth_client", "oauth_refresh_token", "oauth_access_token", "oauth_consent"];
     const notForGuests = ["question_report"];

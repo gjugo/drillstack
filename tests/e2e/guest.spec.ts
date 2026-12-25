@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 
-import { tutorial, user as users } from "@/db/schema";
+import { contentDone, session, topicChoice, tutorial, user as users } from "@/db/schema";
 
 import { clickUntil, expect, test } from "./fixtures";
 
@@ -64,6 +64,43 @@ test("the privacy page says who is responsible, and every public page leads to i
 test("a refused start says what to do and can be tried again", async ({ page }) => {
   await page.route("**/api/auth/sign-in/anonymous", (route) => route.fulfill({ status: 429, json: {} }));
   await page.goto("/try");
-  await clickUntil(page, "Start as a guest", () => expect(page.getByText("Try again tomorrow")).toBeVisible({ timeout: 2000 }));
+  await clickUntil(page, "Start as a guest", () => expect(page.getByText("Try again in a minute, or tomorrow")).toBeVisible({ timeout: 2000 }));
   await expect(page.getByRole("button", { name: "Start as a guest" })).toBeEnabled();
+});
+
+test("a visit keeps a guest for another 7 days, in the browser too", async ({ page, context, db }) => {
+  await page.goto("/try");
+  await clickUntil(page, "Start as a guest", () => expect(page).toHaveURL(/\/welcome$/, { timeout: 3000 }));
+  const cookie = async () => (await context.cookies()).find((c) => c.name.endsWith("session_token"))!;
+  const inDays = (days: number) => Date.now() / 1000 + days * 24 * 60 * 60;
+
+  // As if the last visit had been five days ago.
+  const now = await cookie();
+  await context.addCookies([{ ...now, expires: inDays(2) }]);
+  const token = decodeURIComponent(now.value).split(".")[0];
+  const changed = await db.update(session).set({ expiresAt: new Date(inDays(2) * 1000) }).where(eq(session.token, token)).returning();
+  expect(changed).toHaveLength(1);
+
+  await page.goto("/home");
+  await expect.poll(async () => (await cookie()).expires).toBeGreaterThan(inDays(6));
+});
+
+test("a star cannot take away the tutorial that a guest is still reading", async ({ page, context, db }) => {
+  await page.goto("/try");
+  await clickUntil(page, "Start as a guest", () => expect(page).toHaveURL(/\/welcome$/, { timeout: 3000 }));
+  const token = decodeURIComponent((await context.cookies()).find((c) => c.name.endsWith("session_token"))!.value).split(".")[0];
+  const [{ userId }] = await db.select({ userId: session.userId }).from(session).where(eq(session.token, token));
+  // Part 2 is today's only because its topic has a star.
+  await db.insert(contentDone).values({ userId, kind: "tutorial", contentId: "java-01", doneOn: "2026-01-01" });
+  await db.insert(topicChoice).values({ userId, topicId: "java-01", state: "priority" });
+
+  await page.goto("/tutorials/java-01-p2");
+  const star = page.getByRole("button", { name: /^Priority/ });
+  await expect(page.getByRole("button", { name: "Mark as read" })).toBeVisible();
+  await expect(star).toHaveCount(0);
+  await clickUntil(page, "Mark as read", () => expect(star).toBeVisible({ timeout: 2000 }));
+  await star.click();
+  await expect(star).toHaveAttribute("aria-pressed", "false");
+  await page.reload();
+  await expect(star).toHaveAttribute("aria-pressed", "false");
 });

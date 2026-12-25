@@ -30,10 +30,13 @@ export async function refuseGuest(userId: string, message: string, db: Database 
  * account that was used before stays as it is: two histories cannot be joined.
  */
 export const keepProgress = (guestId: string, userId: string, db: Database = getDb()) =>
-  asUser(db, userId, async (tx) => {
-    for (const table of progress) if (await tx.$count(table, eq(table.userId, userId))) return;
-    for (const table of progress) await tx.update(table).set({ userId }).where(eq(table.userId, guestId));
-  });
+  // The guest first: an answer that another tab is just saving has to come along.
+  asUser(db, guestId, (guestTx) =>
+    asUser(guestTx, userId, async (tx) => {
+      for (const table of progress) if (await tx.$count(table, eq(table.userId, userId))) return;
+      for (const table of progress) await tx.update(table).set({ userId }).where(eq(table.userId, guestId));
+    }),
+  );
 
 /**
  * Guests have no other way back than their session, so without one the account

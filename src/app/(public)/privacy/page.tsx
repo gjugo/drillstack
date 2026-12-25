@@ -79,5 +79,5 @@ const Part = ({ title, children }: { title: string; children: React.ReactNode })
 
 async function Contact() {
   await connection();
-  return <p>{env().PRIVACY_CONTACT ?? "This copy of the app runs on somebody’s own computer."}</p>;
+  return <p>{env().PRIVACY_CONTACT ?? "Whoever runs this copy of the app has not named a contact yet."}</p>;
 }

@@ -2,6 +2,7 @@ import { Settings, Trophy } from "lucide-react";
 import Link from "next/link";
 
 import { LinkButton } from "@/components/link-button";
+import { StaySignedIn } from "@/components/stay-signed-in";
 import { Toaster } from "@/components/ui/sonner";
 import { site } from "@/config/site";
 
@@ -27,6 +28,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         </nav>
       </header>
       {children}
+      <StaySignedIn />
       <Toaster position="top-center" />
     </>
   );

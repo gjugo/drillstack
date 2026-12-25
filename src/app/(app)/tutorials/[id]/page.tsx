@@ -83,7 +83,8 @@ export default async function TutorialPage({ params }: PageProps<"/tutorials/[id
           </section>
           <div className="flex flex-wrap items-center gap-3 border-t pt-5" data-no-read>
             {!isDraft && <FinishButton kind="tutorial" id={id} isDone={isDone} quiet={quiet} />}
-            <PriorityToggle topicId={topic.id} title={topic.title} state={topic.state} />
+            {/* The star changes which tutorial is the guest's one for today, and would take away the one they are reading. */}
+            {(!user.isAnonymous || isDone) && <PriorityToggle topicId={topic.id} title={topic.title} state={topic.state} />}
           </div>
           {isDone && (
             <div className="flex flex-col gap-3" data-no-read>
