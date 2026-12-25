@@ -39,6 +39,13 @@ The database branch of a preview may hold a copy of the real data, and this repo
 - **Errors** in production arrive by e-mail at `ADMIN_EMAIL`. The details are in the logs in Vercel. To check the way there, for example after a change of the sender, press "Send a test error" at the end of the Content page.
 - **Outages:** set the repository variable `SITE_URL` in GitHub to the public address, without a slash at the end. The workflow `Uptime` then checks `/api/health` every 30 minutes.
 
+## Rolling back a deployment
+
+From Vercel's documentation of December 2026; **never tried here**.
+
+1. `vercel rollback` puts the previous version live, without a new build. The free Hobby plan can go back only this one step. The database stays as it is, so this works only while the previous version fits its structure.
+2. Check `/api/health`, then fix the problem and merge it. After a rollback Vercel no longer puts merges live by itself: `vercel promote <deployment>` with the fixed version does that, and turns it on again. `vercel ls --environment production` lists the versions.
+
 ## Restoring the database
 
 From Neon's documentation of December 2026; **never tried here**. The free plan keeps 6 hours of history, so older damage cannot be undone this way.

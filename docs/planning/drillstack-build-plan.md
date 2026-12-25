@@ -603,17 +603,17 @@ A `.vercel.app` address cannot be used to send e-mail, because Resend asks for a
 **6c. Prove that production is safe**
 
 - [x] Restore of the database: closed **without a rehearsal**, by the owner's decision on 25 December 2026. The steps are in `docs/deployment.md`, taken from Neon's documentation and not tried. Neon's free plan keeps only 6 hours of history.
-- [ ] Roll back one deployment.
+- [x] Rollback of a deployment: closed **without a rehearsal**, by the owner's decision on 25 December 2026. The steps are in `docs/deployment.md`, not tried.
 - [x] Test all screens on a real phone, and check loading times. Done on 25 December 2026: public pages answer in about 0.1 s, the first visit after a pause takes about 1 s.
 
 **6d. Open to other users**
 
-- [ ] Check domain, app stores and trademarks for the name, then buy the domain.
-- [ ] Move to the domain: add it in Vercel, verify it in Resend and change the sender, change `BETTER_AUTH_URL` and the Google sign-in address, connect Claude again at the new `/api/mcp`. Everybody signs in once more; progress stays.
+- [x] Domain: `drillstack.eonideas.hr`, a subdomain that the owner already has (decided on 26 December 2026). App stores and trademarks were not checked.
+- [ ] Move to the domain. Done: added in Vercel, verified in Resend. Open: change the sender (`EMAIL_FROM`), change `BETTER_AUTH_URL` and the Google sign-in address, connect Claude again at the new `/api/mcp`. Everybody signs in once more; progress stays.
 - [ ] Privacy page and terms. Users in the EU mean GDPR applies; have the texts checked. The privacy page is there, but nobody has checked it yet; the terms are missing.
 - [x] Protection against bots at registration: Cloudflare Turnstile, for guests and for sign-in links. It works once its keys are set.
 - [x] Visitors can use the app without registration (changed on 25 December 2026, instead of fixed samples). They get a funny name that they cannot change and one of everything a day; they see the leaderboard but are not on it. Registering keeps their progress and lifts the limits. ADR 0012.
-- [ ] Switch guests on in production, before the domain by the owner's decision: Cloudflare keys, `PRIVACY_CONTACT` and `GUESTS=open` in Vercel.
+- [ ] Switch guests on in production, after the move to the domain, because a guest cannot take their progress to a new address: Cloudflare keys, `PRIVACY_CONTACT` and `GUESTS=open` in Vercel.
 - [ ] Switch new content to `draft` with release in the admin page.
 - [ ] Move from Vercel Hobby to Pro if there is anything commercial about it; Hobby is for personal, non-commercial use only.
 - [ ] Invite three people first, then open registration.
