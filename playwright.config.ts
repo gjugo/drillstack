@@ -24,6 +24,11 @@ export default defineConfig({
       BETTER_AUTH_URL: baseURL,
       BETTER_AUTH_SECRET: authSecret,
       ADMIN_EMAIL: "e2e@example.com",
+      GUESTS: "open",
+      // No request to Cloudflare; tests/auth.test.ts covers the check.
+      TURNSTILE_SITE_KEY: "",
+      TURNSTILE_SECRET_KEY: "",
+      PRIVACY_CONTACT: "Someone, privacy@example.com",
       DATABASE_URL: databaseUrl,
       // Never real ones: these win over .env.local, so no test can send an e-mail.
       RESEND_API_KEY: "",

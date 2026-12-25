@@ -16,7 +16,8 @@ const listed = 10;
 const enoughQuestions = 5;
 
 async function getWanted(db: Database, planOf: (userId: string) => Promise<ContentPlan>) {
-  const users = await db.select({ id: user.id }).from(user).orderBy(user.createdAt);
+  // Not the guests: most of them never come back, and anyone could make a hundred.
+  const users = await db.select({ id: user.id }).from(user).where(sql`${user.isAnonymous} is not true`).orderBy(user.createdAt);
   return mostWanted(await Promise.all(users.map(async ({ id }) => upcoming(await planOf(id)))));
 }
 

@@ -1,3 +1,4 @@
+import { GuestNote } from "@/components/guest-note";
 import { ContentCard } from "@/components/learning/content-card";
 import { TrackChips } from "@/components/learning/track-chips";
 import { Page } from "@/components/page";
@@ -50,7 +51,7 @@ export async function LessonsScreen({ kind }: { kind: LessonKind }) {
         <CardContent className="flex flex-col gap-3">
           {doneToday.map(card)}
           {doneToday.length > 0 && <p>{next ? "Done for today. Want another one?" : "Done for today."}</p>}
-          {next ? card(next) : <p className="text-muted-foreground">{empty}</p>}
+          {next ? card(next) : !(user.isAnonymous && doneToday.length) && <p className="text-muted-foreground">{empty}</p>}
           <h2 className="pt-2 text-sm font-semibold text-section">{areas}</h2>
           <TrackChips
             area={kind}
@@ -64,6 +65,8 @@ export async function LessonsScreen({ kind }: { kind: LessonKind }) {
           />
         </CardContent>
       </Card>
+
+      {user.isAnonymous && <GuestNote>Guests open one of these a day. With an account you can open all of them.</GuestNote>}
 
       <Card>
         <CardHeader>
@@ -79,14 +82,14 @@ export async function LessonsScreen({ kind }: { kind: LessonKind }) {
                 {lessons.map((l) => (
                   <li key={l.id} className="py-2">
                     <span className="flex flex-wrap items-center gap-x-3">
-                      {l.isWritten ? (
+                      {l.isWritten && l.isOpen ? (
                         <TextLink quiet href={`${href}/${l.id}`} className="text-base font-medium">
                           {l.title}
                         </TextLink>
                       ) : (
                         <span className="text-base">{l.title}</span>
                       )}
-                      <Badge variant={l.doneOn ? "outline" : l.isWritten ? "section" : "secondary"}>{l.doneOn ? "Done" : l.isWritten ? "Ready" : "Not written yet"}</Badge>
+                      <Badge variant={l.doneOn ? "outline" : l.isWritten && l.isOpen ? "section" : "secondary"}>{l.doneOn ? "Done" : l.isWritten ? (l.isOpen ? "Ready" : "With an account") : "Not written yet"}</Badge>
                     </span>
                     <span className="block text-muted-foreground">
                       {[l.category && categoryNames[l.category], topicLevelNames[l.level], l.focus].filter(Boolean).join(" · ")}

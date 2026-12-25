@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { TextLink } from "@/components/text";
 import {
   Card,
   CardContent,
@@ -11,6 +12,7 @@ import {
 } from "@/components/ui/card";
 import { env } from "@/config/env";
 import { site } from "@/config/site";
+import { findUser } from "@/lib/session";
 
 import { SignInForm } from "./sign-in-form";
 
@@ -43,16 +45,25 @@ export default function SignInPage() {
 
 async function Form() {
   await connection();
-  const { google, mail } = env();
-  return <SignInForm hasGoogle={Boolean(google)} isPrinted={!mail} />;
+  const { google, mail, turnstile } = env();
+  return <SignInForm hasGoogle={Boolean(google)} isPrinted={!mail} siteKey={turnstile?.siteKey} />;
 }
 
 /** Read for each request: the setting may change without a new build. */
 async function Registration() {
-  await connection();
+  const user = await findUser();
+  const { REGISTRATION, GUESTS } = env();
   return (
-    <p className="text-sm text-muted-foreground">
-      {env().REGISTRATION === "open" ? "New here? The same link creates your account." : "New accounts are closed for now."}
-    </p>
+    <div className="text-sm text-muted-foreground">
+      <p>{REGISTRATION === "open" ? "New here? The same link creates your account." : "New accounts are closed for now."}</p>
+      {user?.isAnonymous ? (
+        <p>{REGISTRATION === "open" && `Open the link in this browser, ${user.name}, or your progress as a guest stays behind.`}</p>
+      ) : (
+        GUESTS === "open" && <TextLink href="/try">Try it without an account</TextLink>
+      )}
+      <TextLink href="/privacy" className="ml-auto block">
+        Privacy
+      </TextLink>
+    </div>
   );
 }

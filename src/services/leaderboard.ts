@@ -5,6 +5,7 @@ import { answer, userSettings } from "@/db/schema";
 import { nicknameRule, parseNickname, periodStart, type BoardPeriod } from "@/domain/leaderboard";
 
 import { UserError } from "./errors";
+import { refuseGuest } from "./guests";
 
 const shownPlaces = 50;
 
@@ -21,6 +22,7 @@ export async function getNickname(userId: string, db: Database = getDb()) {
 export async function joinBoard(userId: string, typed: string, db: Database = getDb()) {
   const nickname = parseNickname(typed);
   if (!nickname) throw new UserError(nicknameRule);
+  await refuseGuest(userId, "The leaderboard is for people with an account.", db);
   const saved = await db
     .update(userSettings)
     .set({ nickname, onLeaderboard: true })

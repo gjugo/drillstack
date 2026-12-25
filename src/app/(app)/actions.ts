@@ -7,7 +7,7 @@ import { z } from "zod";
 import { areas, contentKinds, defaultTimezone, levels, maxReportLength, modes, quizKinds, topicStates } from "@/config/settings";
 import { anyId as id, printable, topicId } from "@/content/common";
 import { runAction } from "@/lib/action";
-import { deleteAccount } from "@/services/account";
+import { deleteAccount, deletionPhrase } from "@/services/account";
 import { getAuth } from "@/services/auth";
 import { chooseTrack, setTopicState, startAccount } from "@/services/choices";
 import { UserError } from "@/services/errors";
@@ -131,11 +131,11 @@ export async function reportQuestionAction(input: z.input<typeof reportInput>) {
   return runAction(reportInput, input, ({ id: userId }, { questionId, text }) => reportQuestion(userId, questionId, text));
 }
 
-/** The address has to be typed again. Afterwards the browser forgets the session too. */
-export async function deleteAccountAction(input: { email: string }) {
-  return runAction(z.object({ email: z.string() }), input, async (user, typed) => {
-    if (typed.email.trim().toLowerCase() !== user.email.toLowerCase())
-      throw new UserError("This is not the address of your account.");
+/** The address, or the name of a guest, has to be typed again. Afterwards the browser forgets the session too. */
+export async function deleteAccountAction(input: { typed: string }) {
+  return runAction(z.object({ typed: z.string() }), input, async (user, { typed }) => {
+    if (typed.trim().toLowerCase() !== deletionPhrase(user).toLowerCase())
+      throw new UserError("This does not belong to your account.");
     await deleteAccount(user.id);
     await getAuth().api.signOut({ headers: await headers() });
   });

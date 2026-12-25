@@ -6,7 +6,7 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware, getIP, getSessionFromCtx } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
-import { jwt, magicLink } from "better-auth/plugins";
+import { anonymous, captcha, jwt, magicLink } from "better-auth/plugins";
 import { eq } from "drizzle-orm";
 import { after } from "next/server.js"; // with the ending, because Playwright loads this file without Next.js
 import { renderUnicodeCompact } from "uqr";
@@ -16,7 +16,9 @@ import { contentScope, mcpClients, mcpPath } from "@/config/mcp";
 import { site } from "@/config/site";
 import { getDb, type Database } from "@/db/client";
 import * as schema from "@/db/schema";
+import { guestName } from "@/domain/guest-name";
 
+import { deleteLostGuests, keepProgress } from "./guests";
 import { consume, countUse } from "./limits";
 import { linkMail, MailError, mailer } from "./mail";
 
@@ -27,6 +29,10 @@ type AuthOptions = {
   adminEmail: string;
   /** Whether other people may register. */
   isOpen?: boolean;
+  /** Whether visitors may use the app without registering. */
+  hasGuests?: boolean;
+  /** Asks Cloudflare whether a real person sent the request. */
+  turnstileSecret?: string;
   sendLink: (link: { email: string; url: string }) => void | Promise<void>;
   google?: { clientId: string; clientSecret: string };
   /** The header in which the host puts the real address of the visitor. */
@@ -46,6 +52,13 @@ export function mcpResource(baseURL: string) {
   if (url.protocol === "http:") url.hostname = "localhost";
   return url.href;
 }
+
+type Context = { request?: Request; headers?: Headers; context: { options: Parameters<typeof getIP>[1] } };
+
+const networkOf = ({ request, headers, context }: Context) => {
+  const source = request ?? headers;
+  return (source && getIP(source, context.options)) ?? "unknown";
+};
 
 export function createAuth(db: Database, options: AuthOptions) {
   const adminEmail = options.adminEmail.toLowerCase();
@@ -69,7 +82,10 @@ export function createAuth(db: Database, options: AuthOptions) {
     appName: site.name,
     baseURL: options.baseURL,
     secret: options.secret,
-    disabledPaths: ["/token"], // would hand out tokens signed with the key of the MCP tokens
+    disabledPaths: [
+      "/token", // would hand out tokens signed with the key of the MCP tokens
+      "/update-user", // the app has no use for it, and guests must not change their name
+    ],
     database: drizzleAdapter(db, { provider: "pg", schema }),
     advanced: {
       ...(options.addressHeader && { ipAddress: { ipAddressHeaders: [options.addressHeader] } }),
@@ -92,6 +108,11 @@ export function createAuth(db: Database, options: AuthOptions) {
         create: {
           // Every way to create an account passes here, not only the link.
           before: async (user) => {
+            // Only the guest plugin can set this, a request cannot.
+            if (user.isAnonymous) {
+              if (options.hasGuests) return { data: { ...user, role: "user" } };
+              throw new APIError("FORBIDDEN", { code: "GUESTS_CLOSED", message: "Guests are not allowed." });
+            }
             // Whoever has not proved to own the address does not become the admin.
             if (isAdmin(user.email) && user.emailVerified) return { data: { ...user, role: "admin" } };
             if (!options.isOpen)
@@ -124,6 +145,13 @@ export function createAuth(db: Database, options: AuthOptions) {
     hooks: {
       // The page asks only admins, but anyone could send its request.
       before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === "/sign-in/anonymous" && options.hasGuests) {
+          // It would replace the session of somebody with an account.
+          if (await getSessionFromCtx(ctx)) throw new APIError("CONFLICT", { message: "Signed in already." });
+          if (!(await countUse("guest", networkOf(ctx), db)).allowed)
+            throw new APIError("TOO_MANY_REQUESTS", { message: "Too many guests." });
+          runInBackground(deleteLostGuests(db).catch((error) => console.error("Old guests could not be deleted.", error)));
+        }
         if (ctx.path !== "/oauth2/consent") return;
         const session = await getSessionFromCtx(ctx);
         if (session && session.user.role !== "admin")
@@ -137,14 +165,26 @@ export function createAuth(db: Database, options: AuthOptions) {
           // Same answer, equally fast, for every address, so nobody can probe
           // for accounts. That is why all are counted and looked up, and why
           // nothing waits for the delivery or its errors.
-          const source = ctx?.request ?? ctx?.headers;
-          const network = (source && ctx && getIP(source, ctx.context.options)) ?? "unknown";
+          const network = ctx ? networkOf(ctx) : "unknown";
           // In this order: a refused network does not use up the mailbox.
           const allowed = (await countUse("network", network, db)).allowed && (await countUse("link", email, db)).allowed;
           if (!allowed) throw new APIError("TOO_MANY_REQUESTS", { message: "Too many links." });
           if (await mayEnter(email)) runInBackground(deliver({ email, url }));
         },
       }),
+      anonymous({
+        generateName: () => guestName(),
+        onLinkAccount: ({ anonymousUser, newUser }) => keepProgress(anonymousUser.user.id, newUser.user.id, db),
+      }),
+      ...(options.turnstileSecret
+        ? [
+            captcha({
+              provider: "cloudflare-turnstile",
+              secretKey: options.turnstileSecret,
+              endpoints: ["/sign-in/anonymous", "/sign-in/magic-link"],
+            }),
+          ]
+        : []),
       jwt({ disableSettingJwtHeader: true }),
       mcp({
         loginPage: "/sign-in",
@@ -176,13 +216,15 @@ let auth: ReturnType<typeof createAuth> | undefined;
 
 export function getAuth() {
   if (auth) return auth;
-  const { BETTER_AUTH_URL, BETTER_AUTH_SECRET, ADMIN_EMAIL, REGISTRATION, google } = env();
+  const { BETTER_AUTH_URL, BETTER_AUTH_SECRET, ADMIN_EMAIL, REGISTRATION, GUESTS, google, turnstile } = env();
   const send = mailer();
   return (auth = createAuth(getDb(), {
     baseURL: BETTER_AUTH_URL,
     secret: BETTER_AUTH_SECRET,
     adminEmail: ADMIN_EMAIL,
     isOpen: REGISTRATION === "open",
+    hasGuests: GUESTS === "open",
+    turnstileSecret: turnstile?.secretKey,
     // A public address always has an e-mail service, see config/env.ts.
     sendLink: send ? (link) => send(linkMail(link)) : printLink,
     google,

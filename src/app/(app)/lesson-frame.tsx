@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 
 import { Steps } from "@/components/lesson/steps";
 import { FinishButton } from "@/components/learning/finish-button";
+import { GuestLimit } from "@/components/learning/guest-limit";
 import { DraftNote } from "@/components/learning/draft-note";
 import { Page } from "@/components/page";
 import { SoonRow } from "@/components/soon-row";
@@ -12,7 +13,7 @@ import { cachedLesson } from "@/lib/cached";
 import { withDraft } from "@/lib/drafts";
 import { requireUser } from "@/lib/session";
 import { getTracks } from "@/services/choices";
-import { getDoneOn, getLesson, type LessonKind } from "@/services/learning";
+import { getDoneOn, getLesson, getLessons, type LessonKind } from "@/services/learning";
 import { getSettings } from "@/services/users";
 
 import { lessonMeta, lessonTexts } from "./lessons-screen";
@@ -32,6 +33,8 @@ export async function LessonFrame<B extends LessonBody>({ kind, params, lead, pa
   const found = await withDraft(user, await cachedLesson(kind, id), () => getLesson(kind, id, "draft"));
   if (!found) notFound();
   const { item: lesson, isDraft } = found;
+  if (user.isAnonymous && !(await getLessons(user.id, kind)).tracks.some((t) => t.lessons.some((l) => l.id === id && l.isOpen)))
+    return <GuestLimit section={kind} href={lessonTexts[kind].href} />;
   const [tracks, doneOn, { quiet }] = await Promise.all([getTracks(kind), getDoneOn(user.id, kind, id), getSettings(user.id)]);
   const body = lesson.body as B;
   const { href, all } = lessonTexts[kind];

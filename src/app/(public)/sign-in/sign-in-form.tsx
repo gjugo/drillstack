@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 
+import { useHumanCheck } from "@/components/human-check";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,6 +22,7 @@ const unreachable = 0;
 const sendErrors: Record<number, string> = {
   [unreachable]: "The server did not answer. Check the connection, then try again.",
   400: "This is not a complete e-mail address.",
+  403: "We could not confirm that you are a person. Try again.",
   429: "Too many attempts. Try again in a few minutes, or tomorrow if that does not help.",
 };
 const sendError = (status: number, otherwise = "The server could not send the link. Its log says why.") =>
@@ -46,11 +48,12 @@ function withoutError(params: URLSearchParams) {
 }
 
 /** `isPrinted`: this server has no e-mail service and writes the links to the terminal. */
-export function SignInForm({ hasGoogle, isPrinted }: { hasGoogle: boolean; isPrinted: boolean }) {
+export function SignInForm({ hasGoogle, isPrinted, siteKey }: { hasGoogle: boolean; isPrinted: boolean; siteKey?: string }) {
   const params = useSearchParams();
   const linkError = params.get("error");
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const [failure, setFailure] = useState<string>();
+  const { isReady, widget, spend } = useHumanCheck(siteKey);
 
   const targets = {
     callbackURL: afterSignIn(params),
@@ -70,7 +73,7 @@ export function SignInForm({ hasGoogle, isPrinted }: { hasGoogle: boolean; isPri
   async function submit(form: FormData) {
     setState("sending");
     const { error } = await authClient.signIn
-      .magicLink({ email: String(form.get("email")), ...targets })
+      .magicLink({ email: String(form.get("email")), ...targets }, { headers: spend() })
       .catch(() => ({ error: { status: unreachable } }));
     setFailure(error ? sendError(error.status) : undefined);
     setState(error ? "idle" : "sent");
@@ -118,7 +121,8 @@ export function SignInForm({ hasGoogle, isPrinted }: { hasGoogle: boolean; isPri
           <Label htmlFor="email">E-mail</Label>
           <Input id="email" name="email" type="email" autoComplete="email" required />
         </div>
-        <Button type="submit" disabled={state === "sending"}>
+        {widget}
+        <Button type="submit" disabled={!isReady || state === "sending"}>
           {state === "sending" ? "Sending…" : "Send sign-in link"}
         </Button>
         {hasGoogle && (

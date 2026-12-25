@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 
+import { GuestNote } from "@/components/guest-note";
 import { LinkButton } from "@/components/link-button";
 import { Page, PageTitle } from "@/components/page";
 import { QuizOptions } from "@/components/quiz/options-panel";
+import { TextLink } from "@/components/text";
 import { buttonVariants } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireUser } from "@/lib/session";
+import { deletionPhrase } from "@/services/account";
 import { getNickname } from "@/services/leaderboard";
 import { getSettings } from "@/services/users";
 
@@ -39,7 +42,7 @@ export default async function SettingsPage() {
         title="Leaderboard"
         about="Off until you join. Other users then see your nickname and your points from first answers, also earlier ones, and nothing else."
       >
-        <LeaderboardControls nickname={nickname} />
+        {user.isAnonymous ? <p>You can join once you have an account.</p> : <LeaderboardControls nickname={nickname} />}
         <LinkButton href="/leaderboard" variant="outline">
           Show the leaderboard
         </LinkButton>
@@ -51,15 +54,22 @@ export default async function SettingsPage() {
           </LinkButton>
         </Panel>
       )}
-      <Panel title="Account" about={`Signed in as ${user.email}`}>
-        <SignOutButton />
-      </Panel>
+      {user.isAnonymous ? (
+        <GuestNote>
+          You are a guest, and your name here is <strong>{user.name}</strong>. It stays as it is until you have an account.
+        </GuestNote>
+      ) : (
+        <Panel title="Account" about={`Signed in as ${user.email}`}>
+          <SignOutButton />
+        </Panel>
+      )}
       <Panel title="Your data" about="Everything stored about you, as a JSON file. Deleting your account removes it for good.">
         {/* Not a LinkButton: Next.js would load the file ahead of the click. The server names the file; `download` would hide a refusal. */}
         <a href="/api/export" className={buttonVariants({ variant: "outline" })}>
           Download my data
         </a>
-        <DeleteAccount email={user.email} />
+        <DeleteAccount confirmation={deletionPhrase(user)} />
+        <TextLink href="/privacy">Privacy</TextLink>
       </Panel>
     </Page>
   );

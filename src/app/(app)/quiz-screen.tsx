@@ -2,6 +2,7 @@ import { connection } from "next/server";
 
 import { TrackChips } from "@/components/learning/track-chips";
 import { Figures } from "@/components/progress/figures";
+import { GuestNote } from "@/components/guest-note";
 import { QuizOptions } from "@/components/quiz/options-panel";
 import { QuizPlayer } from "@/components/quiz/player";
 import { StartButton } from "@/components/quiz/start-button";
@@ -30,9 +31,14 @@ export async function QuizScreen({ kind }: { kind: QuizKind }) {
   // Links load this page ahead. That stops here, or a question would count as shown before the user has opened it.
   await connection();
   const quiz = await getQuiz(user.id, kind);
-  if (quiz.status === "question") return <QuizPlayer {...quiz} />;
+  if (quiz.status === "question") return <QuizPlayer {...quiz} canReport={!user.isAnonymous} />;
   const tracks = kind === "mix" ? <TrackChips area="quiz" tracks={await getChosenTracks(user.id, "quiz")} /> : null;
-  return quiz.status === "ready" ? <Ready kind={kind} quiz={quiz} tracks={tracks} /> : <Finished kind={kind} quiz={quiz} tracks={tracks} />;
+  return quiz.status === "ready" ? <Ready kind={kind} quiz={quiz} tracks={tracks} /> : (
+    <>
+      <Finished kind={kind} quiz={quiz} tracks={tracks} isGuest={Boolean(user.isAnonymous)} />
+      {user.isAnonymous && <GuestNote>That was your set for today. With an account you can go on with more questions.</GuestNote>}
+    </>
+  );
 }
 
 type Props<S extends Quiz["status"]> = { kind: QuizKind; quiz: Extract<Quiz, { status: S }>; tracks: React.ReactNode };
@@ -82,7 +88,7 @@ function Ready({ kind, quiz: { available, hasRead, settings }, tracks }: Props<"
   );
 }
 
-function Finished({ kind, quiz: { right, total, pointsToday, streak, missed, more, settings }, tracks }: Props<"finished">) {
+function Finished({ kind, quiz: { right, total, pointsToday, streak, missed, more, settings }, tracks, isGuest }: Props<"finished"> & { isGuest: boolean }) {
   const figures = [
     { value: pointsToday, label: "points today" },
     { value: streak, label: "day streak" },
@@ -105,7 +111,7 @@ function Finished({ kind, quiz: { right, total, pointsToday, streak, missed, mor
         {more > 0 ? (
           <QuizOptions level={settings.level} mode={settings.mode} />
         ) : (
-          <p className="text-muted-foreground">There is nothing more to repeat for now.</p>
+          !isGuest && <p className="text-muted-foreground">There is nothing more to repeat for now.</p>
         )}
         <div className="flex flex-wrap gap-3">
           {more > 0 && (
