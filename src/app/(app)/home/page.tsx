@@ -38,14 +38,14 @@ export default async function HomePage() {
   const count = sectionsDone(done, today);
   const left = sections.length - count;
 
-  const lesson = (id: SectionId, next: { title: string } | null, empty: string) =>
-    next?.title ?? (user.isAnonymous && finished?.has(id) ? "Done for today. A guest’s next one comes tomorrow." : empty);
+  const lesson = ({ next, isUsedUp }: { next: { title: string } | null; isUsedUp: boolean }, empty: string) =>
+    next?.title ?? (isUsedUp ? "Done for today. A guest’s next one comes tomorrow." : empty);
   const texts: Record<SectionId, string> = {
     review: "Questions on what your tutorials taught you.",
-    tutorial: lesson("tutorial", tutorials.next, "Nothing new is ready for your topics."),
+    tutorial: lesson(tutorials, "Nothing new is ready for your topics."),
     mix: "Interview practice on everything, with one open design prompt.",
-    code: lesson("code", code.next, "No new example is ready for your areas."),
-    design: lesson("design", design.next, "No new design is ready for your clouds."),
+    code: lesson(code, "No new example is ready for your areas."),
+    design: lesson(design, "No new design is ready for your clouds."),
   };
   const action = (id: SectionId) => {
     const value = share(id);

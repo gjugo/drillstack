@@ -1,6 +1,6 @@
 import { PGlite } from "@electric-sql/pglite";
 import { getTableName, is } from "drizzle-orm";
-import { PgTable } from "drizzle-orm/pg-core";
+import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 
@@ -38,6 +38,12 @@ export async function createFilledDb() {
 }
 
 export const tables = Object.values(schema).flatMap((t) => (is(t, PgTable) ? [t as PgTable] : []));
+
+/** The names of the tables with a reference to the user. */
+export const personalTables = tables
+  .map((table) => getTableConfig(table))
+  .filter((t) => t.foreignKeys.some((key) => key.reference().foreignTable === schema.user))
+  .map((t) => t.name);
 
 /** Every row of every table, to prove that something changed nothing. */
 export async function dump(db: Database) {

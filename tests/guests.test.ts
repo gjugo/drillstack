@@ -1,5 +1,4 @@
 import { eq } from "drizzle-orm";
-import { getTableConfig } from "drizzle-orm/pg-core";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import type { Database } from "@/db/client";
@@ -16,7 +15,7 @@ import { getProgress } from "@/services/progress";
 import { extendQuiz, getQuiz, revealSolution, startQuiz, submitAnswer } from "@/services/quiz";
 import { reportQuestion } from "@/services/reports";
 
-import { createFilledDb, dump, tables } from "./db";
+import { createFilledDb, dump, personalTables } from "./db";
 import { cookieOf } from "./oauth";
 
 type Options = Parameters<typeof createAuth>[1];
@@ -169,7 +168,7 @@ describe("what a guest may do in a day", () => {
   test("one coding example, next to the tutorial of the same day", async () => {
     const { id } = await newGuest();
     await finishContent(id, "tutorial", "java-01", db);
-    const open = async () => (await getLessons(id, "code", db)).tracks.flatMap((t) => t.lessons.filter((l) => l.isWritten && l.isOpen).map((l) => l.id));
+    const open = async () => (await getLessons(id, "code", db)).tracks.flatMap((t) => t.lessons.filter((l) => l.isOpen).map((l) => l.id));
     expect(await open()).toEqual(["java-01"]);
     await finishContent(id, "code", "java-01", db);
     expect((await getLessons(id, "code", db)).next).toBeNull();
@@ -188,9 +187,9 @@ describe("what a guest may do in a day", () => {
   test("one set of questions, without more", async () => {
     const { id } = await newGuest();
     for (const userId of [id, "ann"]) await startQuiz(userId, "mix", db);
-    expect(await answerAll(id, "mix")).toMatchObject({ status: "finished", more: 0 });
+    expect(await answerAll(id, "mix")).toMatchObject({ status: "finished", more: 0, isLimited: true });
     await expect(extendQuiz(id, "mix", db)).rejects.toThrow("one set a day");
-    expect(await answerAll("ann", "mix")).toMatchObject({ status: "finished", more: 5 });
+    expect(await answerAll("ann", "mix")).toMatchObject({ status: "finished", more: 5, isLimited: false });
   });
 
   test("no place on the leaderboard and no reports", async () => {
@@ -260,13 +259,9 @@ describe("registering", () => {
   });
 
   test("every table with something about a user is moved, or listed here for a reason", () => {
-    const personal = tables
-      .map((table) => getTableConfig(table))
-      .filter((t) => t.foreignKeys.some((key) => key.reference().foreignTable === user))
-      .map((t) => t.name);
     const signIns = ["account", "session", "oauth_client", "oauth_refresh_token", "oauth_access_token", "oauth_consent"];
     const notForGuests = ["question_report"];
-    expect(personal.filter((name) => ![...signIns, ...notForGuests].includes(name)).sort()).toEqual([
+    expect(personalTables.filter((name) => ![...signIns, ...notForGuests].includes(name)).sort()).toEqual([
       "answer",
       "content_done",
       "daily_progress",

@@ -53,14 +53,12 @@ async function Form() {
 async function Registration() {
   const user = await findUser();
   const { REGISTRATION, GUESTS } = env();
+  const isOpen = REGISTRATION === "open";
   return (
     <div className="text-sm text-muted-foreground">
-      <p>{REGISTRATION === "open" ? "New here? The same link creates your account." : "New accounts are closed for now."}</p>
-      {user?.isAnonymous ? (
-        <p>{REGISTRATION === "open" && `Open the link in this browser, ${user.name}, or your progress as a guest stays behind.`}</p>
-      ) : (
-        GUESTS === "open" && <TextLink href="/try">Try it without an account</TextLink>
-      )}
+      <p>{isOpen ? "New here? The same link creates your account." : "New accounts are closed for now."}</p>
+      {user?.isAnonymous && isOpen && <p>Open the link in this browser, {user.name}, or your progress as a guest stays behind.</p>}
+      {!user && GUESTS === "open" && <TextLink href="/try">Try it without an account</TextLink>}
       <TextLink href="/privacy" className="ml-auto block">
         Privacy
       </TextLink>

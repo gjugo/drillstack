@@ -336,6 +336,7 @@ export async function getQuiz(userId: string, kind: QuizKind, db: Database = get
   if (!session.completedAt) await closeSet(db, userId, kind, today);
   const answered = items.filter((i) => i.isCorrect !== null);
   const { streak, pointsToday } = await getTotals(db, userId, today);
+  const isLimited = await isGuest(userId, db);
   return {
     status: "finished" as const,
     settings,
@@ -344,7 +345,9 @@ export async function getQuiz(userId: string, kind: QuizKind, db: Database = get
     missed: answered.filter((i) => !i.isCorrect && i.type === "choice").length,
     pointsToday,
     streak: streak.current,
-    more: (await isGuest(userId, db)) ? 0 : (await pickMore(db, userId, session, settings)).length,
+    /** Guests get one set a day, whatever is left. */
+    isLimited,
+    more: isLimited ? 0 : (await pickMore(db, userId, session, settings)).length,
   };
 }
 

@@ -1,5 +1,5 @@
 {
-  "id": "f6922160-b00c-4c4a-8bf2-34634a1c8617",
+  "id": "306ac8f0-4501-4051-b60c-1512e2057ad7",
   "prevId": "045d9777-7879-4924-91bf-6316328ef382",
   "version": "7",
   "dialect": "postgresql",
@@ -2263,6 +2263,21 @@
           ],
           "isUnique": true,
           "where": "ranked",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "answer_user": {
+          "name": "answer_user",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}

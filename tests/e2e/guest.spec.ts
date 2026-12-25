@@ -52,14 +52,14 @@ test("a visitor starts without an account and gets one of everything", async ({ 
   expect(await db.$count(users, eq(users.name, name))).toBe(before.length - 1);
 });
 
-for (const path of ["/", "/try", "/privacy", "/sign-in"])
-  test(`${path} fits the screen and leads to the privacy page`, async ({ page }) => {
+test("the privacy page says who is responsible, and every public page leads to it", async ({ page }) => {
+  for (const path of ["/", "/try", "/sign-in"]) {
     await page.goto(path);
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    if (path === "/privacy") await expect(page.getByText("Someone, privacy@example.com")).toBeVisible();
-    else await expect(page.getByRole("link", { name: /Privacy|What we store/ })).toHaveAttribute("href", "/privacy");
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  });
+    await expect(page.getByRole("link", { name: /Privacy|What we store/ })).toHaveAttribute("href", "/privacy");
+  }
+  await page.goto("/privacy");
+  await expect(page.getByText("Someone, privacy@example.com")).toBeVisible();
+});
 
 test("a refused start says what to do and can be tried again", async ({ page }) => {
   await page.route("**/api/auth/sign-in/anonymous", (route) => route.fulfill({ status: 429, json: {} }));

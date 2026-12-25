@@ -8,7 +8,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { authClient } from "@/lib/auth-client";
+import { authClient, commonErrors, failureOf } from "@/lib/auth-client";
 
 const linkErrors: Record<string, string> = {
   INVALID_TOKEN: "This link has expired or was already used. Ask for a new one.",
@@ -18,11 +18,9 @@ const linkErrors: Record<string, string> = {
   EMAIL_NOT_VERIFIED: "Google has not checked this address. Use a link by e-mail.",
 };
 
-const unreachable = 0;
 const sendErrors: Record<number, string> = {
-  [unreachable]: "The server did not answer. Check the connection, then try again.",
+  ...commonErrors,
   400: "This is not a complete e-mail address.",
-  403: "We could not confirm that you are a person. Try again.",
   429: "Too many attempts. Try again in a few minutes, or tomorrow if that does not help.",
 };
 const sendError = (status: number, otherwise = "The server could not send the link. Its log says why.") =>
@@ -62,21 +60,19 @@ export function SignInForm({ hasGoogle, isPrinted, siteKey }: { hasGoogle: boole
 
   async function continueWithGoogle() {
     setState("sending");
-    const { error } = await authClient.signIn
-      .social({ provider: "google", ...targets })
-      .catch(() => ({ error: { status: unreachable } }));
-    setFailure(error ? sendError(error.status, "Google sign-in did not start. Use a link by e-mail.") : undefined);
+    const status = await failureOf(authClient.signIn.social({ provider: "google", ...targets }));
+    setFailure(status !== undefined ? sendError(status, "Google sign-in did not start. Use a link by e-mail.") : undefined);
     // Without an error the browser is on its way to Google. "Back" shows the page as it was left, so it must stay usable.
     setState("idle");
   }
 
   async function submit(form: FormData) {
     setState("sending");
-    const { error } = await authClient.signIn
-      .magicLink({ email: String(form.get("email")), ...targets }, { headers: spend() })
-      .catch(() => ({ error: { status: unreachable } }));
-    setFailure(error ? sendError(error.status) : undefined);
-    setState(error ? "idle" : "sent");
+    const status = await failureOf(
+      authClient.signIn.magicLink({ email: String(form.get("email")), ...targets }, { headers: spend() }),
+    );
+    setFailure(status !== undefined ? sendError(status) : undefined);
+    setState(status !== undefined ? "idle" : "sent");
   }
 
   if (state === "sent")

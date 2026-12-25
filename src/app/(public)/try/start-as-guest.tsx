@@ -6,13 +6,11 @@ import { useState } from "react";
 import { useHumanCheck } from "@/components/human-check";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { authClient } from "@/lib/auth-client";
+import { authClient, commonErrors, failureOf } from "@/lib/auth-client";
 
-const unreachable = 0;
 const signedInAlready = 409;
 const errors: Record<number, string> = {
-  [unreachable]: "The server did not answer. Check the connection, then try again.",
-  403: "We could not confirm that you are a person. Try again.",
+  ...commonErrors,
   429: "Too many guests came from your network today. Try again tomorrow.",
 };
 
@@ -24,11 +22,9 @@ export function StartAsGuest({ siteKey }: { siteKey?: string }) {
 
   async function start() {
     setIsStarting(true);
-    const { error } = await authClient.signIn
-      .anonymous({ fetchOptions: { headers: spend() } })
-      .catch(() => ({ error: { status: unreachable } }));
-    if (!error || error.status === signedInAlready) return router.push("/home");
-    setFailure(errors[error.status] ?? "That did not work. Try again in a moment.");
+    const status = await failureOf(authClient.signIn.anonymous({ fetchOptions: { headers: spend() } }));
+    if (status === undefined || status === signedInAlready) return router.push("/home");
+    setFailure(errors[status] ?? "That did not work. Try again in a moment.");
     setIsStarting(false);
   }
 

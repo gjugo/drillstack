@@ -3,6 +3,7 @@ import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 import { maxTutorialParts } from "@/content/common";
 import { getDb, type Database } from "@/db/client";
 import { contentDone, lesson, topic, tutorial } from "@/db/schema";
+import { allowance } from "@/domain/allowance";
 import { nextContent, type ContentPlan } from "@/domain/next-content";
 
 import { getChosenTracks, getTopicStates } from "./choices";
@@ -48,9 +49,6 @@ async function getHistory(db: Database, userId: string, kind: ContentKind) {
     .where(and(eq(contentDone.userId, userId), eq(contentDone.kind, kind)))
     .orderBy(asc(contentDone.doneOn), asc(contentDone.finishedAt), asc(contentDone.contentId));
 }
-
-/** Guests finish one item of each kind a day. */
-const isUsedUp = (history: { doneOn: string }[], today: string) => history.some((h) => h.doneOn === today);
 
 /** What decides the order of the user's tutorials. */
 export async function getTutorialPlan(userId: string, db: Database = getDb()) {
@@ -106,7 +104,7 @@ export type TopicItem = Awaited<ReturnType<typeof getTutorials>>["tracks"][numbe
 
 /** All topics with the user's choices, what was read today and what comes next. */
 export async function getTutorials(userId: string, db: Database = getDb()) {
-  const [today, guest, { plan, tracks, states, history, topics }, tutorials] = await Promise.all([
+  const [today, isGuestUser, { plan, tracks, states, history, topics }, tutorials] = await Promise.all([
     getToday(userId, db),
     isGuest(userId, db),
     getTutorialPlan(userId, db),
@@ -118,7 +116,12 @@ export async function getTutorials(userId: string, db: Database = getDb()) {
   ]);
   const doneOn = new Map(history.map((h) => [h.id, h.doneOn]));
   const written = new Map(tutorials.map((t) => [t.id, t]));
-  const next = guest && isUsedUp(history, today) ? undefined : nextContent({ ...plan, isAvailable: (id) => written.has(id) });
+  const { next, isUsedUp, isOpen } = allowance({
+    isGuest: isGuestUser,
+    history,
+    today,
+    next: nextContent({ ...plan, isAvailable: (id) => written.has(id) }),
+  });
   const trackOf = new Map(topics.map((t) => [t.id, tracks.find((x) => x.id === t.trackId)?.title ?? t.trackId]));
   const card = (id: string | undefined) => {
     const t = id ? written.get(id) : undefined;
@@ -128,6 +131,7 @@ export async function getTutorials(userId: string, db: Database = getDb()) {
   return {
     doneToday: history.filter((h) => h.doneOn === today).flatMap((h) => card(h.id) ?? []),
     next: card(next),
+    isUsedUp,
     tracks: tracks.map((t) => ({
       ...t,
       topics: topics.filter((x) => x.trackId === t.id).map(({ id, title, focus, level }) => ({
@@ -138,7 +142,7 @@ export async function getTutorials(userId: string, db: Database = getDb()) {
         state: states.get(id) ?? null,
         parts: tutorials
           .filter((x) => x.topicId === id)
-          .map((x) => ({ id: x.id, part: x.part, title: x.title, doneOn: doneOn.get(x.id) ?? null, isOpen: !guest || doneOn.has(x.id) || x.id === next })),
+          .map((x) => ({ id: x.id, part: x.part, title: x.title, doneOn: doneOn.get(x.id) ?? null, isOpen: isOpen(x.id) })),
       })),
     })),
   };
@@ -146,25 +150,31 @@ export async function getTutorials(userId: string, db: Database = getDb()) {
 
 /** The same for coding examples or system designs. */
 export async function getLessons(userId: string, kind: LessonKind, db: Database = getDb()) {
-  const [today, guest, { plan, tracks, history, lessons }] = await Promise.all([
+  const [today, isGuestUser, { plan, tracks, history, lessons }] = await Promise.all([
     getToday(userId, db),
     isGuest(userId, db),
     getLessonPlan(userId, kind, db),
   ]);
   const doneOn = new Map(history.map((h) => [h.id, h.doneOn]));
   const live = new Set(lessons.filter((l) => l.status === "live").map((l) => l.id));
-  const next = guest && isUsedUp(history, today) ? undefined : nextContent({ ...plan, isAvailable: (id) => live.has(id) });
+  const { next, isUsedUp, isOpen } = allowance({
+    isGuest: isGuestUser,
+    history,
+    today,
+    next: nextContent({ ...plan, isAvailable: (id) => live.has(id) }),
+  });
   const items = lessons.map(({ status, ...l }) => ({
     ...l,
     trackTitle: tracks.find((t) => t.id === l.track)?.title ?? l.track,
     isWritten: status === "live",
     doneOn: doneOn.get(l.id) ?? null,
-    isOpen: !guest || doneOn.has(l.id) || l.id === next,
+    isOpen: live.has(l.id) && isOpen(l.id),
   }));
   return {
     // Without corrected ones that wait for their release: nobody can open them.
     doneToday: history.filter((h) => h.doneOn === today).flatMap((h) => items.filter((l) => l.id === h.id && l.isWritten)),
     next: items.find((l) => l.id === next) ?? null,
+    isUsedUp,
     tracks: tracks.map((t) => ({ ...t, lessons: items.filter((l) => l.track === t.id) })),
   };
 }
@@ -186,7 +196,7 @@ export const finishContent = (userId: string, kind: ContentKind, id: string, db:
     if (await isGuest(userId, tx)) {
       const history = await getHistory(tx, userId, kind);
       if (history.some((h) => h.id === id)) return null;
-      if (isUsedUp(history, today)) throw new UserError("Guests get one of these a day. The next one is ready tomorrow.");
+      if (allowance({ isGuest: true, history, today, next: id }).isUsedUp) throw new UserError("Guests get one of these a day. The next one is ready tomorrow.");
     }
     const before = await getDone(tx, userId);
     await tx.insert(contentDone).values({ userId, kind, contentId: id, doneOn: today }).onConflictDoNothing();
