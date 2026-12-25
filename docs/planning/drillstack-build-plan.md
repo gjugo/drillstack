@@ -602,7 +602,7 @@ A `.vercel.app` address cannot be used to send e-mail, because Resend asks for a
 
 **6c. Prove that production is safe**
 
-- [ ] Restore the database once from a backup, and write down how.
+- [x] Restore of the database: closed **without a rehearsal**, by the owner's decision on 25 December 2026. The steps are in `docs/deployment.md`, taken from Neon's documentation and not tried. Neon's free plan keeps only 6 hours of history.
 - [ ] Roll back one deployment.
 - [ ] Test all screens on a real phone, and check loading times.
 
@@ -617,7 +617,7 @@ A `.vercel.app` address cannot be used to send e-mail, because Resend asks for a
 - [ ] Move from Vercel Hobby to Pro if there is anything commercial about it; Hobby is for personal, non-commercial use only.
 - [ ] Invite three people first, then open registration.
 
-**Done when:** three mornings in a row bring new content without help, a restore has worked, and three invited people have used it for a week with their reports fixed.
+**Done when:** three mornings in a row bring new content without help, and three invited people have used it for a week with their reports fixed.
 
 ### Until phase 6 is reached
 

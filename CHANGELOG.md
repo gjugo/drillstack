@@ -2,6 +2,10 @@
 
 One dated entry of 2–3 lines per implementation, newest first.
 
+## 2026-12-25: How to restore the database
+
+`docs/deployment.md` has the steps for a restore in Neon. They were not rehearsed, by the owner's decision.
+
 ## 2026-12-25: Step 6b, the daily tasks write to Drillstack
 
 Claude is connected to the live app, and four cloud tasks save new content every morning. The old tasks run beside them until the last import.
