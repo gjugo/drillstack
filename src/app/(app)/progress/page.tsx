@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
+import { LinkButton } from "@/components/link-button";
+import { LinkTabs } from "@/components/link-tabs";
 import { Page, PageTitle } from "@/components/page";
 import { Figures } from "@/components/progress/figures";
 import { requireUser } from "@/lib/session";
-import { cn } from "@/lib/utils";
 import { getAccuracy, getProgress } from "@/services/progress";
 
 import { MonthView } from "./month-view";
@@ -34,18 +34,10 @@ export default async function ProgressPage({ searchParams }: PageProps<"/progres
     <Page>
       <PageTitle>Progress</PageTitle>
       <Figures items={figures} size="xl" />
-      <nav aria-label="Period" className="flex gap-1 rounded-lg bg-muted p-1">
-        {views.map(({ id, label }) => (
-          <Link
-            key={id}
-            href={`/progress?view=${id}`}
-            aria-current={id === view ? "page" : undefined}
-            className={cn("flex min-h-11 flex-1 items-center justify-center rounded-md font-medium", id === view ? "bg-background shadow-sm" : "text-muted-foreground")}
-          >
-            {label}
-          </Link>
-        ))}
-      </nav>
+      <LinkButton href="/leaderboard" variant="outline" className="self-start">
+        Leaderboard
+      </LinkButton>
+      <LinkTabs label="Period" items={views.map(({ id, label }) => ({ href: `/progress?view=${id}`, label, isCurrent: id === view }))} />
       {view === "week" && <WeekView {...progress} back={back} />}
       {view === "month" && <MonthView {...progress} back={back} />}
       {view === "rewards" && <RewardShelf done={progress.done} />}

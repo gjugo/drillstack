@@ -39,7 +39,7 @@ export const userSettings = pgTable(
     mode: text("mode", { enum: modes }).notNull().default("quiz"),
     timezone: text("timezone").notNull().default(defaultTimezone),
     quiet: boolean("quiet").notNull().default(false),
-    nickname: text("nickname").unique(),
+    nickname: text("nickname"),
     onLeaderboard: boolean("on_leaderboard").notNull().default(false),
   },
   (t) => [
@@ -49,6 +49,8 @@ export const userSettings = pgTable(
       "user_settings_nickname_check",
       sql`not ${t.onLeaderboard} or ${t.nickname} is not null`,
     ),
+    // "Ann" and "ann" would look like the same person.
+    uniqueIndex("user_settings_nickname_once").on(sql`lower(${t.nickname})`),
   ],
 );
 
@@ -128,6 +130,8 @@ export const sessionItem = pgTable(
     options: text("options").array(), // shuffled order as shown; null for open prompts
     // The user has seen the answer before answering, so it never counts for the leaderboard.
     revealedAt: timestamp("revealed_at", { withTimezone: true }),
+    // When the question first left the server, to notice answers that nobody could give so fast.
+    shownAt: timestamp("shown_at", { withTimezone: true }),
   },
   (t) => [
     primaryKey({ columns: [t.sessionId, t.position] }),

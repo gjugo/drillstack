@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { eq } from "drizzle-orm";
 
-import { question, questionReport, session, tutorial, user as users } from "@/db/schema";
+import { answer, question, questionReport, session, tutorial, user as users, userSettings } from "@/db/schema";
 import { countUse } from "@/services/limits";
 
 import { clickUntil, expect, test } from "./fixtures";
@@ -128,4 +128,34 @@ test("the admin can cause an error on purpose", async ({ signedInPage: admin }) 
   await admin.goto("/admin");
   await clickUntil(admin, "Send a test error", () => expect(admin.getByText("The server had its error.")).toBeVisible({ timeout: 2000 }));
   await expect(admin.getByRole("heading", { name: "Content" })).toBeVisible(); // the page itself goes on working
+});
+
+test("a user joins the leaderboard, sees the own place and leaves again", async ({ newcomer: { page, id, email }, signedInPage: other, db }) => {
+  await db.insert(userSettings).values({ userId: id });
+  await db.insert(answer).values({ userId: id, questionId: "bulk-java-1", isCorrect: true, points: 15, ranked: true });
+  await page.goto("/leaderboard");
+  await expect(page.getByText("You are not on the board.")).toBeVisible();
+  await page.getByRole("link", { name: "Join the leaderboard" }).click();
+
+  const name = `T ${id.replaceAll("-", "").slice(0, 12)}`;
+  const box = page.getByLabel("Nickname");
+  await expect(async () => {
+    await box.fill("");
+    await box.fill(name);
+    await page.getByRole("button", { name: "Join", exact: true }).click({ timeout: 1000 });
+    await expect(page.getByRole("button", { name: "Leave the leaderboard" })).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 15_000 });
+
+  await page.goto("/leaderboard");
+  await expect(page.getByText(/^You are in place \d+ with 15 points\.$/)).toBeVisible();
+  await expect(page.getByRole("row", { name: new RegExp(`${name} You 15$`) })).toBeVisible();
+  await other.goto("/leaderboard?period=all");
+  await expect(other.getByRole("cell", { name, exact: true })).toBeVisible();
+  expect(await other.content()).not.toMatch(new RegExp(`${email}|${id}`));
+
+  await page.goto("/settings");
+  await clickUntil(page, "Leave the leaderboard", () => expect(page.getByRole("button", { name: "Join", exact: true })).toBeVisible({ timeout: 2000 }));
+  await other.reload();
+  await expect(other.locator("main h1")).toBeVisible();
+  await expect(other.getByRole("cell", { name, exact: true })).toHaveCount(0);
 });

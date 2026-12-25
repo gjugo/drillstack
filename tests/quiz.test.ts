@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import type { Database } from "@/db/client";
@@ -20,6 +20,7 @@ beforeEach(async () => {
 async function current(kind: QuizKind = "daily", userId = ann) {
   const quiz = await getQuiz(userId, kind, db);
   if (quiz.status !== "question") throw new Error(`no question, but ${quiz.status}`);
+  await db.update(sessionItem).set({ shownAt: new Date(Date.now() - 5000) }).where(isNotNull(sessionItem.shownAt)); // time to read
   return quiz;
 }
 

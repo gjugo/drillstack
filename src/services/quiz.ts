@@ -1,4 +1,4 @@
-import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, count, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 
 import type { Mode } from "@/config/settings";
 import type { QuestionBody } from "@/content/question";
@@ -15,6 +15,7 @@ import {
   tutorial,
 } from "@/db/schema";
 import { addDays, localDay, type Day } from "@/domain/day";
+import { isPlausible } from "@/domain/leaderboard";
 import {
   nextCard,
   nextOpenCard,
@@ -302,6 +303,10 @@ export async function getQuiz(userId: string, kind: QuizKind, db: Database = get
       .innerJoin(track, eq(track.id, question.trackId))
       .where(eq(question.id, current.questionId));
     const q = row.question;
+    await db
+      .update(sessionItem)
+      .set({ shownAt: new Date() })
+      .where(and(eq(sessionItem.sessionId, session.id), eq(sessionItem.questionId, q.id), isNull(sessionItem.shownAt)));
     const open: OpenQuestion = {
       id: q.id,
       type: q.type,
@@ -402,16 +407,21 @@ function judge(
 
 /**
  * Only a real first attempt counts for the leaderboard: multiple choice in quiz
- * mode, never answered before (every answer leaves a card) and never looked at.
+ * mode, never answered before (every answer leaves a card), never looked at, and
+ * given at a speed that a reader can have.
  */
-async function isFirstAttempt(db: Database, userId: string, q: Question, mode: Mode, card: Card | undefined) {
+async function isRanked(db: Database, userId: string, q: Question, mode: Mode, card: Card | undefined, shownAt: Date | null) {
   if (q.type !== "choice" || mode !== "quiz" || card) return false;
   const [{ revealed }] = await db
     .select({ revealed: sql<number>`count(${sessionItem.revealedAt})::int` })
     .from(sessionItem)
     .innerJoin(quizSession, eq(quizSession.id, sessionItem.sessionId))
     .where(and(eq(quizSession.userId, userId), eq(sessionItem.questionId, q.id)));
-  return !revealed;
+  if (revealed) return false;
+  const answeredAt = new Date();
+  const dayAgo = new Date(answeredAt.getTime() - 24 * 60 * 60 * 1000);
+  const rankedToday = await db.$count(answer, and(eq(answer.userId, userId), answer.ranked, gt(answer.answeredAt, dayAgo)));
+  return isPlausible({ shownAt, answeredAt, rankedToday });
 }
 
 /**
@@ -443,7 +453,7 @@ export const submitAnswer = (
     }
 
     const { isCorrect, points } = judge(q, { mode: session.mode, item }, given);
-    const ranked = await isFirstAttempt(tx, userId, q, session.mode, card);
+    const ranked = await isRanked(tx, userId, q, session.mode, card, item.shownAt);
     await tx.insert(answer).values({ userId, sessionId, questionId, isCorrect, points, ranked });
 
     const next = (q.type === "open" ? nextOpenCard : nextCard)(card, isCorrect, today);

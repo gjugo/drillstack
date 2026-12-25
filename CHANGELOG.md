@@ -2,6 +2,11 @@
 
 One dated entry of 2–3 lines per implementation, newest first.
 
+## 2026-12-25: Phase 5, leaderboard
+
+A board for this week, this month and all time, with your own place always shown. Nobody is on it without choosing a nickname in the settings. Only first answers to multiple-choice questions count, and none that come in under a second or after 100 in 24 hours.
+`pnpm db:test-users` fills the local board, `--remove` empties it. Reasons: `docs/adr/0011-fair-leaderboard.md`.
+
 ## 2026-12-25: A test for the error e-mails
 
 The Content page has a button for the admin that causes an error on the server, to check that error e-mails arrive.

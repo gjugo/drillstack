@@ -7,17 +7,19 @@ import { buttonVariants } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireUser } from "@/lib/session";
+import { getNickname } from "@/services/leaderboard";
 import { getSettings } from "@/services/users";
 
 import { DeleteAccount } from "./account-controls";
 import { QuietSwitch, TimezoneSelect } from "./controls";
+import { LeaderboardControls } from "./leaderboard-controls";
 import { SignOutButton } from "./sign-out-button";
 
 export const metadata: Metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
   const user = await requireUser();
-  const { level, mode, timezone, quiet } = await getSettings(user.id);
+  const [{ level, mode, timezone, quiet }, nickname] = await Promise.all([getSettings(user.id), getNickname(user.id)]);
   const timezones = [...new Set([timezone, ...Intl.supportedValuesOf("timeZone")])].sort();
   return (
     <Page>
@@ -31,6 +33,16 @@ export default async function SettingsPage() {
       <Panel title="Look">
         <ThemeToggle />
         <QuietSwitch quiet={quiet} />
+      </Panel>
+      <Panel
+        id="leaderboard"
+        title="Leaderboard"
+        about="Off until you join. Other users then see your nickname and your points from first answers, also earlier ones, and nothing else."
+      >
+        <LeaderboardControls nickname={nickname} />
+        <LinkButton href="/leaderboard" variant="outline">
+          Show the leaderboard
+        </LinkButton>
       </Panel>
       {user.role === "admin" && (
         <Panel title="Content" about="Drafts, reported questions, and what the daily refill saved.">
@@ -53,9 +65,9 @@ export default async function SettingsPage() {
   );
 }
 
-function Panel({ title, about, children }: { title: string; about?: string; children: React.ReactNode }) {
+function Panel({ id, title, about, children }: { id?: string; title: string; about?: string; children: React.ReactNode }) {
   return (
-    <Card>
+    <Card id={id}>
       <CardHeader>
         <CardTitle>
           <h2>{title}</h2>

@@ -1,3 +1,5 @@
+import { connection } from "next/server";
+
 import { TrackChips } from "@/components/learning/track-chips";
 import { Figures } from "@/components/progress/figures";
 import { QuizOptions } from "@/components/quiz/options-panel";
@@ -25,6 +27,8 @@ const texts = {
 
 export async function QuizScreen({ kind }: { kind: QuizKind }) {
   const user = await requireUser();
+  // Links load this page ahead. That stops here, or a question would count as shown before the user has opened it.
+  await connection();
   const quiz = await getQuiz(user.id, kind);
   if (quiz.status === "question") return <QuizPlayer {...quiz} />;
   const tracks = kind === "mix" ? <TrackChips area="quiz" tracks={await getChosenTracks(user.id, "quiz")} /> : null;

@@ -82,7 +82,7 @@ CREATE TABLE user_settings (
   mode           text NOT NULL DEFAULT 'quiz' CHECK (mode IN ('quiz','flash')),
   timezone       text NOT NULL DEFAULT 'Europe/Zagreb',
   quiet          boolean NOT NULL DEFAULT false,
-  nickname       text UNIQUE,
+  nickname       text,                        -- unique index on lower(nickname)
   on_leaderboard boolean NOT NULL DEFAULT false,
   CHECK (NOT on_leaderboard OR nickname IS NOT NULL)
 );
@@ -551,15 +551,17 @@ ADMIN_EMAIL=<your e-mail>
 
 **Done when:** two test users work side by side locally, each sees only their own progress, and a deleted account leaves nothing behind.
 
-### Phase 5: leaderboard
+### Phase 5: leaderboard ✅
+
+**Finished** (PR 9).
 
 Comes after step 6a. The board only matters once other people use the app.
 
-- [ ] Nickname and opt-in; off by default.
-- [ ] This week, this month and all time, with your own place always shown.
-- [ ] Weekly board as the default, so that new users have a chance.
-- [ ] Simple checks for cheating: answers under one second, unusual numbers per day.
-- [ ] A script that creates test users and answers, for local use only.
+- [x] Nickname and opt-in; off by default.
+- [x] This week, this month and all time, with your own place always shown.
+- [x] Weekly board as the default, so that new users have a chance.
+- [x] Simple checks for cheating: answers under one second, unusual numbers per day.
+- [x] A script that creates test users and answers, for local use only.
 
 **Done when:** the board is right for the test users, and repeating a question, flashcards and open prompts do not change it.
 
@@ -588,7 +590,7 @@ A `.vercel.app` address cannot be used to send e-mail, because Resend asks for a
 - [x] Sign-in links through Resend. The sender is a setting, so that the change to our own domain needs no code. Locally the links are still printed in the terminal.
 - [ ] Google sign-in with the production address. **To do later** (postponed on 25 December 2026; the code is ready, and sign-in by e-mail works without it). Create an OAuth client in the Google Cloud console with the redirect address `https://drillstack-app.vercel.app/api/auth/callback/google`, store `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in Vercel for production only, deploy again, and try it. Needed before 6d at the latest.
 - [x] Tell Better Auth which header holds the real client address (`advanced.ipAddress`), and check that a forged `x-forwarded-for` does not get around the sign-in limits (ADR 0008).
-- [ ] Security headers, error tracking, and an alert when the site is down.
+- [x] Security headers, error tracking, and an alert when the site is down.
 - [x] Import the content into production with an explicit `--target production` switch that asks for confirmation.
 
 **6b. Connect the scheduled tasks**
@@ -609,6 +611,7 @@ A `.vercel.app` address cannot be used to send e-mail, because Resend asks for a
 - [ ] Move to the domain: add it in Vercel, verify it in Resend and change the sender, change `BETTER_AUTH_URL` and the Google sign-in address, connect Claude again at the new `/api/mcp`. Everybody signs in once more; progress stays.
 - [ ] Privacy page and terms. Users in the EU mean GDPR applies; have the texts checked.
 - [ ] Protection against bots at registration.
+- [ ] Visitors can try the app without registration (decided on 25 December 2026). Suggested: a "Try it" button on the sign-in page leads to a few fixed sample questions and one tutorial. Answers are checked on the server as always, but nothing is saved: no points, streak or leaderboard. At the end comes an invitation to register. Needs a limit per network address, and a test that visitors reach only the samples.
 - [ ] Switch new content to `draft` with release in the admin page.
 - [ ] Move from Vercel Hobby to Pro if there is anything commercial about it; Hobby is for personal, non-commercial use only.
 - [ ] Invite three people first, then open registration.
@@ -648,6 +651,7 @@ Suggested defaults, so that work can start:
 3. **Content for other users:** all content is shared; nobody gets private content.
 4. **Repository:** public since 24 December 2026; content and personal progress stay out of it.
 5. **Domain:** the name is **Drillstack**, the tagline "Learn it. Drill it. Own it." Check domain, app stores and trademarks (EUIPO, WIPO) before buying it in step 6d, or earlier if you want to be sure of the name. Until then the app runs on a free `.vercel.app` address. Keep name and tagline in one place, `config/site.ts`.
+6. **Trying without registration:** which questions and which tutorial visitors see. Decide before building it in step 6d.
 
 ## 12. First instruction for Claude Code
 

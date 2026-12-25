@@ -29,6 +29,7 @@ Node 24 (`nvm use`), pnpm and Docker.
 | `pnpm dev:phone` | The same for a phone in the same Wi-Fi; prints the sign-in link as a QR code |
 | `pnpm lint`, `pnpm typecheck`, `pnpm test` | Checks; unit and database tests need no Docker |
 | `pnpm test:e2e` | Builds, then runs Playwright on port 3100 in the database `drillstack_e2e`, which it creates anew |
+| `pnpm db:test-users` | Puts 60 made-up users on the local leaderboard; `--remove` takes them away |
 | `pnpm db:reset`, `pnpm db:stop` | Rebuild the local database from `seed/`, or stop it |
 
 ## Good to know
