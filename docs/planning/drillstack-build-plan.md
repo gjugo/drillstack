@@ -604,7 +604,7 @@ A `.vercel.app` address cannot be used to send e-mail, because Resend asks for a
 
 - [x] Restore of the database: closed **without a rehearsal**, by the owner's decision on 25 December 2026. The steps are in `docs/deployment.md`, taken from Neon's documentation and not tried. Neon's free plan keeps only 6 hours of history.
 - [ ] Roll back one deployment.
-- [ ] Test all screens on a real phone, and check loading times.
+- [x] Test all screens on a real phone, and check loading times. Done on 25 December 2026: public pages answer in about 0.1 s, the first visit after a pause takes about 1 s.
 
 **6d. Open to other users**
 
