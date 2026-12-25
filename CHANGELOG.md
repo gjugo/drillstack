@@ -2,6 +2,11 @@
 
 One dated entry of 2–3 lines per implementation, newest first.
 
+## 2026-12-25: Settings for a public repository
+
+`SECURITY.md` says how to report a security problem privately.
+On GitHub, `main` changes only through a pull request with a green `check`, merged as a squash. Dependabot and code scanning are on, and workflows of outsiders need approval.
+
 ## 2026-12-25: Phase 5, leaderboard
 
 A board for this week, this month and all time, with your own place always shown. Nobody is on it without choosing a nickname in the settings. Only first answers to multiple-choice questions count, and none that come in under a second or after 100 in 24 hours.
