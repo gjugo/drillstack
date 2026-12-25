@@ -595,15 +595,16 @@ A `.vercel.app` address cannot be used to send e-mail, because Resend asks for a
 
 **6b. Connect the scheduled tasks**
 
-- [ ] Add `https://<address>/api/mcp` as a custom connector in Claude and sign in as admin.
-- [ ] Give the four content tasks their new prompts. Run old and new side by side for a few days.
+- [x] Add `https://<address>/api/mcp` as a custom connector in Claude and sign in as admin.
+- [x] Give the four content tasks their new prompts: four new cloud tasks, described in `docs/tasks/README.md`.
+- [ ] Run old and new side by side for a few days. The first automatic runs are on 26 December 2026.
 - [ ] Do a last export and import of content and your progress, stop the old tasks, and point the reminder to Drillstack.
 
 **6c. Prove that production is safe**
 
-- [ ] Restore the database once from a backup, and write down how.
+- [x] Restore of the database: closed **without a rehearsal**, by the owner's decision on 25 December 2026. The steps are in `docs/deployment.md`, taken from Neon's documentation and not tried. Neon's free plan keeps only 6 hours of history.
 - [ ] Roll back one deployment.
-- [ ] Test all screens on a real phone, and check loading times.
+- [x] Test all screens on a real phone, and check loading times. Done on 25 December 2026: public pages answer in about 0.1 s, the first visit after a pause takes about 1 s.
 
 **6d. Open to other users**
 
@@ -616,7 +617,7 @@ A `.vercel.app` address cannot be used to send e-mail, because Resend asks for a
 - [ ] Move from Vercel Hobby to Pro if there is anything commercial about it; Hobby is for personal, non-commercial use only.
 - [ ] Invite three people first, then open registration.
 
-**Done when:** three mornings in a row bring new content without help, a restore has worked, and three invited people have used it for a week with their reports fixed.
+**Done when:** three mornings in a row bring new content without help, and three invited people have used it for a week with their reports fixed.
 
 ### Until phase 6 is reached
 
@@ -632,7 +633,7 @@ See section 6. Start only after step 6b.
 
 | Risk | Handling |
 |---|---|
-| OAuth between Claude and the MCP server is harder than expected | Test locally in phase 3. The connection from the Claude app itself is first tested in step 6b: Better Auth's current guide accepts only the newest MCP protocol version, so allow time there for a change or a hosted login service |
+| OAuth between Claude and the MCP server is harder than expected | Settled: tested locally in phase 3, and the connection from the Claude app works since step 6b without a change |
 | Deployment comes after phase 4, so cloud problems show up late | Use the same Postgres version, driver and migrations locally; run `next build` and `next start` in CI; keep no files on the server's disk |
 | Only the owner can get sign-in links before there is a domain | Accepted for 6a to 6c; buy and verify the domain before inviting anyone (6d) |
 | The database cannot be reached from many function instances at once | Use Neon's pooled address for the app and the direct one for migrations |

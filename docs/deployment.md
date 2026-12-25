@@ -30,6 +30,19 @@ The database branch of a preview may hold a copy of the real data, and this repo
 - **Errors** in production arrive by e-mail at `ADMIN_EMAIL`. The details are in the logs in Vercel. To check the way there, for example after a change of the sender, press "Send a test error" at the end of the Content page.
 - **Outages:** set the repository variable `SITE_URL` in GitHub to the public address, without a slash at the end. The workflow `Uptime` then checks `/api/health` every 30 minutes.
 
+## Restoring the database
+
+From Neon's documentation of December 2026; **never tried here**. The free plan keeps 6 hours of history, so older damage cannot be undone this way.
+
+1. In the Neon console open Branches, then New branch. Choose the production branch as parent and "Branch data and schema from a past point in time", with a time before the damage.
+2. Check the data of the new branch in the SQL Editor. It is a copy of real data: keep the automatic deletion on.
+3. If the time is right, open the production branch, then Backup & Restore, then "Restore from history", and choose the same time. **This overwrites the live data.** Neon keeps the state before it as a branch with `_old_` in its name. The connection address stays the same.
+4. Check `/api/health` and sign in. If the damage came from a deployment, roll that back too, or it happens again.
+
+## Daily content
+
+Scheduled tasks in the cloud write new content through `/api/mcp`. Their setup is in [docs/tasks/README.md](tasks/README.md). After a change of the address the connector must be added again.
+
 ## Importing content
 
 ```bash
