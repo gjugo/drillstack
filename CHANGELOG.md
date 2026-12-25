@@ -2,6 +2,11 @@
 
 One dated entry of 2–3 lines per implementation, newest first.
 
+## 2026-12-25: First security alerts
+
+`drizzle-kit` brought an old `esbuild` with a known problem; an override in `package.json` replaces it. It can go once `drizzle-kit` no longer needs `@esbuild-kit`.
+The CI workflow says that it only reads the repository.
+
 ## 2026-12-25: Settings for a public repository
 
 `SECURITY.md` says how to report a security problem privately.
