@@ -2,9 +2,9 @@
 
 One dated entry of 2–3 lines per implementation, newest first.
 
-## 2026-12-25: How to restore the database
+## 2026-12-25: How to restore the database and roll back a deployment
 
-`docs/deployment.md` has the steps for a restore in Neon. They were not rehearsed, by the owner's decision.
+`docs/deployment.md` has the steps for a restore in Neon and a rollback in Vercel. They were not rehearsed, by the owner's decision.
 
 ## 2026-12-25: Step 6b, the daily tasks write to Drillstack
 
