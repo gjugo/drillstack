@@ -6,12 +6,14 @@ import { FinishButton } from "@/components/learning/finish-button";
 import { GuestLimit } from "@/components/learning/guest-limit";
 import { DraftNote } from "@/components/learning/draft-note";
 import { NextPart } from "@/components/learning/next-part";
+import { UndoButton } from "@/components/learning/undo-button";
 import { BandTitle, SectionPage } from "@/components/page";
 import { SoonRow } from "@/components/soon-row";
 import { Links, Prose, TextLink } from "@/components/text";
 import type { LessonBody } from "@/content/lesson";
 import { cachedLesson } from "@/lib/cached";
 import { withDraft } from "@/lib/drafts";
+import { localDay } from "@/domain/day";
 import { requireUser } from "@/lib/session";
 import { getTracks } from "@/services/choices";
 import { getDoneOn, getLesson, getLessons, type LessonKind } from "@/services/learning";
@@ -34,7 +36,7 @@ export async function LessonFrame<B extends LessonBody>({ kind, params, lead, pa
   const found = await withDraft(user, await cachedLesson(kind, id), () => getLesson(kind, id, "draft"));
   if (!found) notFound();
   const { item: lesson, isDraft } = found;
-  const [tracks, doneOn, { quiet }, own] = await Promise.all([
+  const [tracks, doneOn, { quiet, timezone }, own] = await Promise.all([
     getTracks(kind),
     getDoneOn(user.id, kind, id),
     getSettings(user.id),
@@ -62,6 +64,7 @@ export async function LessonFrame<B extends LessonBody>({ kind, params, lead, pa
         {...parts(body)}
         finish={!isDraft && <FinishButton kind={kind} id={id} isDone={Boolean(doneOn)} quiet={quiet} next={doneOn && <NextPart userId={user.id} />} />}
       >
+        {!user.isAnonymous && doneOn === localDay(timezone) && <UndoButton kind={kind} id={id} />}
         {body.similar.length > 0 && (
           <Fold title={similar}>
             <Links items={body.similar} />

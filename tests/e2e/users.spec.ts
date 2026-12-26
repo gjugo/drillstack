@@ -6,7 +6,7 @@ import { eq } from "drizzle-orm";
 import { answer, invitation, question, questionReport, session, tutorial, user as users, userSettings } from "@/db/schema";
 import { countUse } from "@/services/limits";
 
-import { clickUntil, expect, linkFor, startAsGuest, test } from "./fixtures";
+import { clickUntil, expect, markAsRead, linkFor, startAsGuest, test } from "./fixtures";
 
 test("a new user chooses areas and level, then reads the first tutorial", async ({ newcomer: { page } }) => {
   await page.goto("/home");
@@ -36,7 +36,7 @@ test("two users side by side see only their own progress", async ({ signedInPage
   await expect(bob).toHaveURL(/java-01$/);
 
   await ann.goto("/tutorials/java-01");
-  await clickUntil(ann, "Mark as read", () => expect(ann.getByText("Its questions are part of your daily review.")).toBeVisible({ timeout: 2000 }));
+  await markAsRead(ann, () => expect(ann.getByText("Its questions are part of your daily review.")).toBeVisible({ timeout: 2000 }));
   await ann.goto("/review");
   await clickUntil(ann, "Start today’s review", () => expect(ann.locator("[data-question]")).toBeVisible({ timeout: 2000 }));
   await ann.getByRole("button", { name: "Right" }).click();
@@ -46,10 +46,10 @@ test("two users side by side see only their own progress", async ({ signedInPage
   await expect(ann.getByText(/^0 points/)).toHaveCount(0);
 
   await bob.goto("/home");
-  await expect(bob.getByText("0 of 5 done")).toBeVisible();
+  await expect(bob.getByText("0 of 4 done")).toBeVisible();
   await expect(bob.getByText(/^0 points/)).toBeVisible();
   await bob.goto("/tutorials/java-01");
-  await expect(bob.getByRole("button", { name: "Mark as read" })).toBeVisible();
+  await expect(bob.getByRole("button", { name: /Mark as read|Continue/ })).toBeVisible();
 });
 
 test("a user downloads the data, then deletes the account", async ({ newcomer: { page, id, email }, db }) => {

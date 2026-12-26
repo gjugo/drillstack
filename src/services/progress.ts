@@ -4,7 +4,7 @@ import type { SectionId } from "@/config/sections";
 import { getDb, type Database } from "@/db/client";
 import { contentDone, dailyProgress, question, reviewCard, track } from "@/db/schema";
 import type { Day } from "@/domain/day";
-import { newRewards, sectionsDone, type DoneMap, type NewReward } from "@/domain/rewards";
+import type { DoneMap, NewReward } from "@/domain/rewards";
 import { streak } from "@/domain/streak";
 
 import { getToday } from "./users";
@@ -26,9 +26,14 @@ export async function getTotals(db: Database, userId: string, today: Day) {
 }
 
 function doneMap(days: DayRow[], finished: { kind: SectionId; doneOn: Day }[]): DoneMap {
-  const done = new Map<Day, Set<SectionId>>();
-  const add = (day: Day, section: SectionId) => done.set(day, (done.get(day) ?? new Set()).add(section));
-  for (const { day, reviewDone, mixDone } of days) {
+  const done = new Map<Day, { parts: Set<SectionId>; isFull: boolean }>();
+  function add(day: Day, section: SectionId) {
+    const entry = done.get(day) ?? { parts: new Set(), isFull: false };
+    entry.parts.add(section);
+    done.set(day, entry);
+  }
+  for (const { day, reviewDone, mixDone, isFull } of days) {
+    done.set(day, { parts: new Set(), isFull });
     if (reviewDone) add(day, "review");
     if (mixDone) add(day, "mix");
   }
@@ -42,7 +47,7 @@ const getFinished = (db: Database, userId: string) =>
     .from(contentDone)
     .where(eq(contentDone.userId, userId));
 
-/** The finished sections of every day. */
+/** The finished sections of every day, and which days were full. */
 export async function getDone(db: Database, userId: string) {
   const [days, finished] = [await getDays(db, userId), await getFinished(db, userId)];
   return doneMap(days, finished);
@@ -75,10 +80,12 @@ export const getAccuracy = (userId: string, db: Database = getDb()) =>
     .orderBy(track.position);
 
 /** A section that has just been finished, and what that wins. */
-export type Celebration = { section: SectionId; doneToday: number; rewards: NewReward[] };
+export type Celebration = { section: SectionId; doneToday: number; /** Parts that had something to do. */ available: number; /** Before this section already, so its badge was won then. */ wasFull: boolean; rewards: NewReward[] };
 
-export function celebrate(before: DoneMap, after: DoneMap, day: Day): Celebration | null {
-  const section = [...(after.get(day) ?? [])].find((s) => !before.get(day)?.has(s));
-  if (!section) return null;
-  return { section, doneToday: sectionsDone(after, day), rewards: newRewards(after, day) };
+export type FinishedPart = { section: SectionId; day: Day };
+
+/** The section that was finished between two looks at the same day. */
+export function newPart(before: DoneMap, after: DoneMap, day: Day): FinishedPart | null {
+  const section = [...(after.get(day)?.parts ?? [])].find((s) => !before.get(day)?.parts.has(s));
+  return section ? { section, day } : null;
 }

@@ -167,3 +167,7 @@ export function pickOpen({ questions, cards, exclude, random }: Omit<Pick, "toda
   if (unseen) return unseen.id;
   return open.sort((a, b) => compare(cards.get(a.id)!.lastOn, cards.get(b.id)!.lastOn)).at(0)?.id;
 }
+
+/** Whether a tutorial teaches what a question asks: its own questions, or general ones about its topic. */
+export const covers = (tutorial: { id: string; topicId: string }, question: { tutorialId: string | null; topicId: string }) =>
+  question.tutorialId ? question.tutorialId === tutorial.id : question.topicId === tutorial.topicId;

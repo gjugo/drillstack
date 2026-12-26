@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 
 import { contentDone, session, topicChoice, tutorial, user as users } from "@/db/schema";
 
-import { clickUntil, expect, startAsGuest, test } from "./fixtures";
+import { clickUntil, expect, markAsRead, startAsGuest, test } from "./fixtures";
 
 test("a visitor starts without an account and gets one of everything", async ({ page, db }) => {
   await page.goto("/");
@@ -13,7 +13,10 @@ test("a visitor starts without an account and gets one of everything", async ({ 
   await clickUntil(page, "Java", () => expect(start).toBeEnabled({ timeout: 1000 }));
   await start.click();
   await expect(page).toHaveURL(/\/tutorials\/java-01$/);
-  await clickUntil(page, "Mark as read", () => expect(page.getByText("Its questions are part of your daily review.")).toBeVisible({ timeout: 2000 }));
+  await markAsRead(page, () => expect(page.getByText("Its questions are part of your daily review.")).toBeVisible({ timeout: 2000 }));
+
+  // Otherwise a guest could finish, undo and open another one.
+  await expect(page.getByRole("button", { name: "Mark as not read" })).toHaveCount(0);
 
   // The second part exists, but not for a guest who has read today's.
   expect(await db.$count(tutorial, eq(tutorial.id, "java-01-p2"))).toBe(1);
@@ -109,9 +112,9 @@ test("a star cannot take away the tutorial that a guest is still reading", async
 
   await page.goto("/tutorials/java-01-p2");
   const star = page.getByRole("button", { name: /^Priority/ });
-  await expect(page.getByRole("button", { name: "Mark as read" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Mark as read|Continue/ })).toBeVisible();
   await expect(star).toHaveCount(0);
-  await clickUntil(page, "Mark as read", () => expect(star).toBeVisible({ timeout: 2000 }));
+  await markAsRead(page, () => expect(star).toBeVisible({ timeout: 2000 }));
   const saved = page.waitForResponse((r) => r.request().method() === "POST"); // the star shows before it is saved
   await star.click();
   await expect(star).toHaveAttribute("aria-pressed", "false");

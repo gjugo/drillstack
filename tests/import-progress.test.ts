@@ -76,8 +76,8 @@ describe("an example profile", () => {
       { userId, questionId: "java-020", box: 4, dueOn: null, rightCount: 1, wrongCount: 0, lastOn: "2026-12-20" },
     ]);
     expect(await db.select().from(dailyProgress).orderBy(dailyProgress.day)).toEqual([
-      { userId, day: "2026-12-20", answered: 11, correct: 6, points: 90, reviewDone: true, mixDone: false },
-      { userId, day: "2026-12-21", answered: 4, correct: 4, points: 60, reviewDone: false, mixDone: true },
+      { userId, day: "2026-12-20", answered: 11, correct: 6, points: 90, reviewDone: true, mixDone: false, isFull: false },
+      { userId, day: "2026-12-21", answered: 4, correct: 4, points: 60, reviewDone: false, mixDone: true, isFull: false },
     ]);
     expect(await db.select().from(contentDone).orderBy(contentDone.kind)).toMatchObject([
       { userId, kind: "code", contentId: "java-01", doneOn: "2026-12-21" },

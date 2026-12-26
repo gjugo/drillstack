@@ -12,9 +12,10 @@ import { getAuth } from "@/services/auth";
 import { chooseTrack, setTopicState, startAccount } from "@/services/choices";
 import { UserError } from "@/services/errors";
 import { joinBoard, leaveBoard } from "@/services/leaderboard";
-import { finishContent, getTutorials } from "@/services/learning";
-import { extendQuiz, revealSolution, startQuiz, submitAnswer } from "@/services/quiz";
+import { getTutorials, reopenContent } from "@/services/learning";
+import { extendQuiz, revealSolution, startQuiz } from "@/services/quiz";
 import { reportQuestion } from "@/services/reports";
+import { answerQuestion, finishItem } from "@/services/today";
 import { saveSettings } from "@/services/users";
 
 const quizKind = z.enum(quizKinds);
@@ -47,11 +48,19 @@ const answerInput = questionRef.extend({ given: givenAnswer });
 
 /** Does not refresh the page: the user reads the explanation first. */
 export async function answerAction(input: z.input<typeof answerInput>) {
-  return runAction(answerInput, input, ({ id: userId }, answer) => submitAnswer(userId, answer));
+  return runAction(answerInput, input, ({ id: userId }, answer) => answerQuestion(userId, answer));
 }
 
+const contentRef = z.object({ kind: contentKind, id });
+
 export async function finishAction(input: { kind: string; id: string }) {
-  const result = await runAction(z.object({ kind: contentKind, id }), input, ({ id: userId }, { kind, id }) => finishContent(userId, kind, id));
+  const result = await runAction(contentRef, input, ({ id: userId }, { kind, id }) => finishItem(userId, kind, id));
+  refresh();
+  return result;
+}
+
+export async function reopenAction(input: { kind: string; id: string }) {
+  const result = await runAction(contentRef, input, ({ id: userId }, { kind, id }) => reopenContent(userId, kind, id));
   refresh();
   return result;
 }

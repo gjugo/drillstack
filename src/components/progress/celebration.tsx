@@ -58,7 +58,7 @@ function describe(reward: NewReward) {
   const days = "fullDays" in reward ? `${reward.fullDays} full days` : "";
   switch (reward.kind) {
     case "badge":
-      return { art: <BadgeArt weekday={reward.weekday} className="size-28" />, title: `${badgeName(reward.weekday)} badge!`, text: "A full day: every section done." };
+      return { art: <BadgeArt weekday={reward.weekday} className="size-28" />, title: `${badgeName(reward.weekday)} badge!`, text: "A full day: everything there was to do." };
     case "medal":
       return { art: <MedalArt tier={reward.tier} className="size-28" />, title: `${reward.tier} medal!`, text: `${days} this week.` };
     case "trophy":
@@ -89,15 +89,15 @@ export function useCelebration(quiet: boolean) {
 
   function celebrate(celebration: Celebration | null, from: Element | null) {
     if (!celebration) return;
-    const { section, doneToday, rewards } = celebration;
+    const { section, doneToday, available, wasFull, rewards } = celebration;
     if (rewards.length) {
       setPhrase(quiet ? "" : pickPhrase("fullDay"));
       setRewards(rewards);
       return;
     }
-    const left = sections.length - doneToday;
+    const left = available - doneToday;
     toast.success(`${sections.find((s) => s.id === section)!.finished}!`, {
-      description: `${doneToday} of ${sections.length} for today${left === 1 ? ". Just one more for the badge!" : ""}${quiet ? "" : ` – ${pickPhrase(section)}`}`,
+      description: `${doneToday} of ${available} for today${left === 1 && !wasFull ? ". Just one more for the badge!" : ""}${quiet ? "" : ` – ${pickPhrase(section)}`}`,
     });
     if (!quiet) throwStars(from, 36, 280);
   }
@@ -121,5 +121,5 @@ export function useCelebration(quiet: boolean) {
       )}
     </Dialog>
   );
-  return { celebrate, dialog };
+  return { celebrate, dialog, isCelebrating: Boolean(reward) };
 }

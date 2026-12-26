@@ -2,8 +2,10 @@ import { sections, type SectionId } from "@/config/sections";
 
 import { monthOf, weekday, weekOf, type Day, type Month } from "./day";
 
-/** The finished sections of every day. */
-export type DoneMap = ReadonlyMap<Day, ReadonlySet<SectionId>>;
+/** `isFull`: everything there was to do that day is done, although some parts had nothing. */
+export type DayDone = { parts: ReadonlySet<SectionId>; isFull?: boolean };
+/** What was finished on every day. */
+export type DoneMap = ReadonlyMap<Day, DayDone>;
 
 export type Tier = "bronze" | "silver" | "gold";
 type Prize = "medal" | "trophy";
@@ -18,8 +20,11 @@ const tiers = ["bronze", "silver", "gold"] as const;
 /** One badge per weekday, from Monday. */
 export const badges = ["Rocket", "Lightning", "Summit", "Gem", "Flame", "Sunrise", "Crown"] as const;
 
-export const sectionsDone = (done: DoneMap, day: Day) => done.get(day)?.size ?? 0;
-export const isFullDay = (done: DoneMap, day: Day) => sectionsDone(done, day) === sections.length;
+export const sectionsDone = (done: DoneMap, day: Day) => done.get(day)?.parts.size ?? 0;
+export const isFullDay = (done: DoneMap, day: Day) => done.get(day)?.isFull || sectionsDone(done, day) === sections.length;
+
+/** Whether a day with this many finished parts is full only because the others had nothing to do. */
+export const isFullWithout = (doneParts: number, available: number) => doneParts >= available && doneParts < sections.length;
 
 /** What was won with this many full days, and what comes next. */
 export function standing(prize: Prize, fullDays: number) {
@@ -32,7 +37,7 @@ function count<K>(keys: K[]) {
   return counts;
 }
 
-/** Everything won so far. It follows from the finished sections, so nothing is stored. */
+/** Everything won so far. It follows from the full days, so no reward is stored. */
 export function rewards(done: DoneMap) {
   const full = [...done.keys()].filter((day) => isFullDay(done, day)).sort();
   const won = <K extends string>(prize: Prize, counts: Map<K, number>) =>

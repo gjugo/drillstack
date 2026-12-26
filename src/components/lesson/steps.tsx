@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
 
 import { ActionBar, Heading } from "@/components/page";
@@ -18,9 +19,18 @@ type Props = {
   children?: React.ReactNode;
 };
 
+/** The number of the step in the address, so that a reload or a tab that the phone has closed comes back to it. */
+const param = "step";
+
+function stepIn(params: URLSearchParams, count: number) {
+  const step = Number(params.get(param));
+  return Number.isInteger(step) && step >= 1 && step <= count ? step - 1 : 0;
+}
+
 /** A lesson in small steps. The arrow keys work too. */
 export function Steps({ steps, views, finish, children }: Props) {
-  const [index, setIndex] = useState(0);
+  const params = useSearchParams();
+  const [index, setIndex] = useState(() => stepIn(params, steps.length));
   const [view, setView] = useState<number>();
   const top = useRef<HTMLDivElement>(null);
   const isLast = index === steps.length - 1;
@@ -29,6 +39,9 @@ export function Steps({ steps, views, finish, children }: Props) {
     if (next < 0 || next >= steps.length) return;
     setIndex(next);
     setView(nextView);
+    const url = new URL(location.href);
+    url.searchParams.set(param, String(next + 1));
+    history.replaceState(null, "", url); // one entry for the lesson, so "Back" leaves it
     top.current?.scrollIntoView({ block: "start" });
   }
 

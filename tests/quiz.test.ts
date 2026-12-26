@@ -94,6 +94,18 @@ describe("before the answer", () => {
     expect(JSON.stringify(q)).not.toContain("Secret");
   });
 
+  test("a finished set shows what was missed, with the answer and the reason", async () => {
+    await startReview();
+    const { question: q } = await firstChoice();
+    await answerCurrent({ right: false });
+    await finishAll();
+    const quiz = await getQuiz(ann, "daily", db);
+    if (quiz.status !== "finished") throw new Error(quiz.status);
+    expect(quiz.comingBack).toBe(1);
+    expect(quiz.misses).toMatchObject([{ id: q.id, prompt: q.prompt, solution: { answer: "Right" } }]);
+    expect(quiz.misses[0].solution.why).toBeTruthy();
+  });
+
   test("a quiz question cannot be revealed", async () => {
     await startReview();
     const { sessionId, question: q } = await firstChoice();
@@ -173,7 +185,7 @@ describe("scoring", () => {
   test("the last answer finishes the review and pays the bonus once", async () => {
     await startReview();
     const result = await finishAll();
-    expect(result).toMatchObject({ bonus: 20, celebration: { section: "review", doneToday: 2 } });
+    expect(result).toMatchObject({ bonus: 20, finished: { section: "review" } });
     const [day] = await db.select().from(dailyProgress);
     const answers = await db.select().from(answer);
     expect(day).toMatchObject({ reviewDone: true, mixDone: false, answered: 10 });
@@ -182,7 +194,7 @@ describe("scoring", () => {
     await extendQuiz(ann, "daily", db);
     await extendQuiz(ann, "daily", db); // a second click adds nothing
     expect((await current()).total).toBe(15);
-    expect(await finishAll()).toMatchObject({ bonus: 0, celebration: null });
+    expect(await finishAll()).toMatchObject({ bonus: 0, finished: null });
   });
 
   test("mixed practice is not a review, unless nothing has been read yet", async () => {
@@ -194,7 +206,7 @@ describe("scoring", () => {
     await db.delete(dailyProgress);
     await finishContent(ann, "tutorial", "java-01", db);
     await startQuiz(ann, "mix", db);
-    expect(await finishAll("mix")).toMatchObject({ bonus: 0, celebration: { section: "mix" } });
+    expect(await finishAll("mix")).toMatchObject({ bonus: 0, finished: { section: "mix" } });
     expect(await db.select().from(dailyProgress)).toMatchObject([{ reviewDone: false, mixDone: true }]);
   });
 
@@ -202,7 +214,7 @@ describe("scoring", () => {
     await finishContent(ann, "tutorial", "java-01", db);
     await db.update(question).set({ status: "retired" }).where(and(eq(question.topicId, "java-01"), eq(question.type, "choice")));
     await db.update(question).set({ topicId: "java-01", tutorialId: null }).where(eq(question.id, "design-o01"));
-    expect(await getQuiz(ann, "daily", db)).toMatchObject({ status: "ready", available: 0, hasRead: false });
+    expect(await getQuiz(ann, "daily", db)).toMatchObject({ status: "ready", available: 0, hasRead: true, canReview: false });
     await startQuiz(ann, "mix", db);
     expect(await finishAll("mix")).toMatchObject({ bonus: 20 });
     expect(await db.select().from(dailyProgress)).toMatchObject([{ reviewDone: true, mixDone: true }]);
@@ -293,10 +305,10 @@ describe("a question of the set goes back to draft for good", () => {
   test("the others finish the review and pay the bonus", async () => {
     await startReview();
     await toDraft((await current()).question.id);
-    expect(await finishAll()).toMatchObject({ bonus: 20, celebration: { section: "review" } });
+    expect(await finishAll()).toMatchObject({ bonus: 20, finished: { section: "review" } });
     expect(await db.select().from(dailyProgress)).toMatchObject([{ reviewDone: true, answered: 9 }]);
     // Nobody was asked it, so it is neither part of the result nor missed.
-    expect(await getQuiz(ann, "daily", db)).toMatchObject({ status: "finished", right: 9, total: 9, missed: 0, streak: 1 });
+    expect(await getQuiz(ann, "daily", db)).toMatchObject({ status: "finished", right: 9, total: 9, comingBack: 0, misses: [], streak: 1 });
   });
 
   test("the review is finished once, also if it was the last open question", async () => {
