@@ -11,7 +11,7 @@ A merge to `main` goes to production, a pull request gets a preview with a datab
 | `BETTER_AUTH_SECRET` | its own value: `openssl rand -base64 32` | another value |
 | `ADMIN_EMAIL` | the address of the Resend account | the same |
 | `RESEND_API_KEY` | the key | the key |
-| `EMAIL_FROM` | not set until there is a domain | not set |
+| `EMAIL_FROM` | `Name <address>` at a domain verified in Resend | not set, the app uses `onboarding@resend.dev`, which reaches only the Resend account itself |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | from the Google Cloud console | not set: Google knows only the production address |
 | `GUESTS` | `open` | not set |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | from Cloudflare | not set |
@@ -20,6 +20,13 @@ A merge to `main` goes to production, a pull request gets a preview with a datab
 Never put these values into the repository or a chat. A change needs a new deployment.
 
 In the Google Cloud console the redirect address is `https://<address>/api/auth/callback/google`.
+
+## Changing the address
+
+1. Add the new domain in Vercel and in Resend, set the DNS records, and add the host name to the Turnstile widget.
+2. Change `BETTER_AUTH_URL` and `EMAIL_FROM` for production and deploy again. Everybody signs in once more; progress stays, except that of guests, who cannot sign in again.
+3. Remove the connector in Claude and add it at the new `/api/mcp`, with the same tool permissions. Then point the scheduled tasks to the new connector: until then their runs fail.
+4. Change the repository variable `SITE_URL`, and the redirect address in the Google Cloud console.
 
 ## Guests
 

@@ -575,12 +575,12 @@ Step 6a comes before phase 5; work through the other steps in order after it.
 |---|---|
 | Hosting | The personal Vercel account on the Hobby plan, not the second account used for another website. The CLI keeps a separate login for it: `vercel --global-config ~/.vercel-drillstack`. Check `vercel whoami` before every change |
 | Deployments | The project is connected to the GitHub repository: a merge to `main` goes to production, a pull request gets a preview. Do not import the repository into Vercel before the 6a code is merged |
-| Address | The free address `drillstack-app.vercel.app` until the move to `drillstack.eonideas.hr` in step 6d. Both already show the site, but sign-in and Claude's connection still belong to the free address |
-| E-mail | Resend, sending from `onboarding@resend.dev` until the move in step 6d; `drillstack.eonideas.hr` is verified there. The current sender delivers **only to the address of the Resend account itself**, so `ADMIN_EMAIL` in production must be that address, and nobody else can sign in by e-mail |
+| Address | `https://drillstack.eonideas.hr` since 26 December 2026. The free address `drillstack-app.vercel.app` still shows the site, but sign-in and Claude's connection work only at the new one |
+| E-mail | Resend, sending from `drillstack.eonideas.hr` (`EMAIL_FROM`) since 26 December 2026. Previews have no `EMAIL_FROM` and use `onboarding@resend.dev`, which delivers **only to the address of the Resend account itself** |
 | E-mail limits | Free plan: 100 e-mails a day, 3,000 a month, 3 domains |
 | API key | Stored only in Vercel as a secret, never in the repository or in a chat |
 
-A `.vercel.app` address cannot be used to send e-mail, because Resend asks for a domain that we own. Registration therefore stays closed until the move in step 6d is done.
+Registration stays closed until the open points of step 6d are done.
 
 **6a. Go live for you alone**
 
@@ -588,7 +588,7 @@ A `.vercel.app` address cannot be used to send e-mail, because Resend asks for a
 - [x] Vercel project and Neon database, both in Frankfurt, with a separate database branch for previews.
 - [x] Production secrets in Vercel, different from the local ones. Migrations run as part of the deployment.
 - [x] Sign-in links through Resend. The sender is a setting, so that the change to our own domain needs no code. Locally the links are still printed in the terminal.
-- [ ] Google sign-in with the production address. **To do later** (postponed on 25 December 2026; the code is ready, and sign-in by e-mail works without it). Create an OAuth client in the Google Cloud console with the redirect address `https://drillstack.eonideas.hr/api/auth/callback/google`, after the move to the domain in step 6d, store `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in Vercel for production only, deploy again, and try it. Needed before registration opens.
+- [ ] Google sign-in with the production address. **To do later** (postponed on 25 December 2026; the code is ready, and sign-in by e-mail works without it). Create an OAuth client in the Google Cloud console with the redirect address `https://drillstack.eonideas.hr/api/auth/callback/google`, store `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in Vercel for production only, deploy again, and try it. Needed before registration opens.
 - [x] Tell Better Auth which header holds the real client address (`advanced.ipAddress`), and check that a forged `x-forwarded-for` does not get around the sign-in limits (ADR 0008).
 - [x] Security headers, error tracking, and an alert when the site is down.
 - [x] Import the content into production with an explicit `--target production` switch that asks for confirmation.
@@ -597,7 +597,7 @@ A `.vercel.app` address cannot be used to send e-mail, because Resend asks for a
 
 - [x] Add `https://<address>/api/mcp` as a custom connector in Claude and sign in as admin.
 - [x] Give the four content tasks their new prompts: four new cloud tasks, described in `docs/tasks/README.md`.
-- [ ] Run old and new side by side for a few days. The first automatic runs are on 26 December 2026.
+- [ ] Run old and new side by side for a few days. The first automatic runs of all four tasks on 26 December 2026 saved everything on the first try.
 - [ ] Do a last export and import of content and your progress, stop the old tasks, and point the reminder to Drillstack.
 
 **6c. Prove that production is safe**
@@ -610,11 +610,12 @@ A `.vercel.app` address cannot be used to send e-mail, because Resend asks for a
 
 - [x] Domain: `drillstack.eonideas.hr`, a subdomain that the owner already has (decided on 26 December 2026). App stores and trademarks were not checked.
 - [x] Prepare the domain: DNS records, Vercel with a valid certificate, and the sender verified in Resend.
-- [ ] Move to the domain, after the first automatic runs of the new tasks, because the move cuts their connection: change `BETTER_AUTH_URL` and the sender (`EMAIL_FROM`) in Vercel, deploy again, connect Claude again at the new `/api/mcp`, and point the four tasks to the new connection. Everybody signs in once more; progress stays.
+- [x] Move to the domain: `BETTER_AUTH_URL` and the sender (`EMAIL_FROM`) changed in Vercel, Claude connected again at the new `/api/mcp`, and the four tasks and the uptime check point to the new address (26 December 2026).
+- [ ] Send visitors of the free address on to the new one, because they cannot sign in there.
 - [ ] Privacy page and terms. Users in the EU mean GDPR applies; have the texts checked. The privacy page is there, but nobody has checked it yet; the terms are missing.
 - [x] Protection against bots at registration: Cloudflare Turnstile, for guests and for sign-in links. It works once its keys are set.
 - [x] Visitors can use the app without registration (changed on 25 December 2026, instead of fixed samples). They get a funny name that they cannot change and one of everything a day; they see the leaderboard but are not on it. Registering keeps their progress and lifts the limits. ADR 0012.
-- [ ] Switch guests on in production, after the move to the domain, because a guest cannot take their progress to a new address: Cloudflare keys, `PRIVACY_CONTACT` and `GUESTS=open` in Vercel. The Cloudflare widget exists; check that it allows the new address.
+- [x] Switch guests on in production: Cloudflare keys, `PRIVACY_CONTACT` and `GUESTS=open` in Vercel. On since 26 December 2026.
 - [ ] Switch new content to `draft` with release in the admin page.
 - [ ] Move from Vercel Hobby to Pro if there is anything commercial about it; Hobby is for personal, non-commercial use only.
 - [ ] Invite three people first, then open registration. Still missing: a way to let them in while registration is closed.
@@ -637,7 +638,7 @@ See section 6. Start only after step 6b.
 |---|---|
 | OAuth between Claude and the MCP server is harder than expected | Settled: tested locally in phase 3, and the connection from the Claude app works since step 6b without a change |
 | Deployment comes after phase 4, so cloud problems show up late | Use the same Postgres version, driver and migrations locally; run `next build` and `next start` in CI; keep no files on the server's disk |
-| Only the owner can get sign-in links before there is a domain | Accepted for 6a to 6c. The domain is verified; the new sender is switched on with the move (6d), before anyone is invited |
+| Only the owner can get sign-in links before there is a domain | Settled: the app sends from its own domain since 26 December 2026 |
 | The database cannot be reached from many function instances at once | Use Neon's pooled address for the app and the direct one for migrations |
 | Disabled buttons annoy users | One quiet row per screen, clear "Soon" label; hide them through `config/features.ts` if they disturb |
 | Generated questions contain errors | Validation, links to official docs, report link, `retire_content` |
