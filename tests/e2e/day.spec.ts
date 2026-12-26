@@ -387,6 +387,7 @@ test("the keyboard keeps its place from one question to the result", async ({ si
   await page.getByRole("button", { name: "Finish" }).press("Enter");
   await expect(title).toHaveText("1 of 3 right");
   await expect(title).toBeFocused();
+  await expect(title).toBeInViewport();
 
   // What was missed is there to read again.
   await page.getByText("What does bulk-java-1 ask?").click();

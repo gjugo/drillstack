@@ -60,10 +60,7 @@ export function QuizPlayer(props: Props) {
   // The next question starts at the top, wherever the last one was left.
   const lastId = useRef(q.id);
   useEffect(() => {
-    if (lastId.current !== q.id) {
-      window.scrollTo(0, 0);
-      focusTitle();
-    }
+    if (lastId.current !== q.id) focusTitle();
     lastId.current = q.id;
   }, [q.id]);
 
