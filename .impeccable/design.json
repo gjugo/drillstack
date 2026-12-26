@@ -1,0 +1,431 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-26T15:57:09.000Z",
+  "title": "Design System: Drillstack",
+  "extensions": {
+    "colorMeta": {
+      "band-review": {
+        "role": "primary",
+        "displayName": "Royal Blue",
+        "canonical": "#2346c8",
+        "tonalRamp": [
+          "oklch(0.15 0.205 266.2)",
+          "oklch(0.27 0.205 266.2)",
+          "oklch(0.38 0.205 266.2)",
+          "oklch(0.5 0.205 266.2)",
+          "oklch(0.61 0.205 266.2)",
+          "oklch(0.73 0.205 266.2)",
+          "oklch(0.84 0.205 266.2)",
+          "oklch(0.95 0.205 266.2)"
+        ]
+      },
+      "band-tutorial": {
+        "role": "secondary",
+        "displayName": "Deep Teal",
+        "canonical": "#0a6c7c",
+        "tonalRamp": [
+          "oklch(0.15 0.083 212.9)",
+          "oklch(0.27 0.083 212.9)",
+          "oklch(0.38 0.083 212.9)",
+          "oklch(0.5 0.083 212.9)",
+          "oklch(0.61 0.083 212.9)",
+          "oklch(0.73 0.083 212.9)",
+          "oklch(0.84 0.083 212.9)",
+          "oklch(0.95 0.083 212.9)"
+        ]
+      },
+      "band-mix": {
+        "role": "secondary",
+        "displayName": "Purple",
+        "canonical": "#7434a6",
+        "tonalRamp": [
+          "oklch(0.15 0.177 306.5)",
+          "oklch(0.27 0.177 306.5)",
+          "oklch(0.38 0.177 306.5)",
+          "oklch(0.5 0.177 306.5)",
+          "oklch(0.61 0.177 306.5)",
+          "oklch(0.73 0.177 306.5)",
+          "oklch(0.84 0.177 306.5)",
+          "oklch(0.95 0.177 306.5)"
+        ]
+      },
+      "band-code": {
+        "role": "secondary",
+        "displayName": "Burnt Orange",
+        "canonical": "#ad4508",
+        "tonalRamp": [
+          "oklch(0.15 0.15 43.6)",
+          "oklch(0.27 0.15 43.6)",
+          "oklch(0.38 0.15 43.6)",
+          "oklch(0.5 0.15 43.6)",
+          "oklch(0.61 0.15 43.6)",
+          "oklch(0.73 0.15 43.6)",
+          "oklch(0.84 0.15 43.6)",
+          "oklch(0.95 0.15 43.6)"
+        ]
+      },
+      "band-design": {
+        "role": "primary",
+        "displayName": "Magenta",
+        "canonical": "#a3215c",
+        "tonalRamp": [
+          "oklch(0.15 0.171 358.8)",
+          "oklch(0.27 0.171 358.8)",
+          "oklch(0.38 0.171 358.8)",
+          "oklch(0.5 0.171 358.8)",
+          "oklch(0.61 0.171 358.8)",
+          "oklch(0.73 0.171 358.8)",
+          "oklch(0.84 0.171 358.8)",
+          "oklch(0.95 0.171 358.8)"
+        ]
+      },
+      "gold": {
+        "role": "tertiary",
+        "displayName": "Golden Yellow",
+        "canonical": "#f0b92e",
+        "tonalRamp": [
+          "oklch(0.15 0.155 85)",
+          "oklch(0.27 0.155 85)",
+          "oklch(0.38 0.155 85)",
+          "oklch(0.5 0.155 85)",
+          "oklch(0.61 0.155 85)",
+          "oklch(0.73 0.155 85)",
+          "oklch(0.84 0.155 85)",
+          "oklch(0.95 0.155 85)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Warm Ink",
+        "canonical": "#1b1a16",
+        "tonalRamp": [
+          "oklch(0.15 0.008 95.4)",
+          "oklch(0.27 0.008 95.4)",
+          "oklch(0.38 0.008 95.4)",
+          "oklch(0.5 0.008 95.4)",
+          "oklch(0.61 0.008 95.4)",
+          "oklch(0.73 0.008 95.4)",
+          "oklch(0.84 0.008 95.4)",
+          "oklch(0.95 0.008 95.4)"
+        ]
+      },
+      "white": {
+        "role": "neutral",
+        "displayName": "White",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.27 0 0)",
+          "oklch(0.38 0 0)",
+          "oklch(0.5 0 0)",
+          "oklch(0.61 0 0)",
+          "oklch(0.73 0 0)",
+          "oklch(0.84 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Grid line",
+        "canonical": "rgb(35 70 200 / 0.17)",
+        "tonalRamp": [
+          "oklch(0.15 0.205 266.2)",
+          "oklch(0.27 0.205 266.2)",
+          "oklch(0.38 0.205 266.2)",
+          "oklch(0.5 0.205 266.2)",
+          "oklch(0.61 0.205 266.2)",
+          "oklch(0.73 0.205 266.2)",
+          "oklch(0.84 0.205 266.2)",
+          "oklch(0.95 0.205 266.2)"
+        ]
+      },
+      "line-band": {
+        "role": "neutral",
+        "displayName": "Grid line on a colour",
+        "canonical": "rgb(255 255 255 / 0.14)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.27 0 0)",
+          "oklch(0.38 0 0)",
+          "oklch(0.5 0 0)",
+          "oklch(0.61 0 0)",
+          "oklch(0.73 0 0)",
+          "oklch(0.84 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "background": {
+        "role": "neutral",
+        "displayName": "Background",
+        "canonical": "oklch(1 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.27 0 0)",
+          "oklch(0.38 0 0)",
+          "oklch(0.5 0 0)",
+          "oklch(0.61 0 0)",
+          "oklch(0.73 0 0)",
+          "oklch(0.84 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "foreground": {
+        "role": "neutral",
+        "displayName": "Foreground",
+        "canonical": "oklch(0.145 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.27 0 0)",
+          "oklch(0.38 0 0)",
+          "oklch(0.5 0 0)",
+          "oklch(0.61 0 0)",
+          "oklch(0.73 0 0)",
+          "oklch(0.84 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "card": {
+        "role": "neutral",
+        "displayName": "Card",
+        "canonical": "oklch(1 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.27 0 0)",
+          "oklch(0.38 0 0)",
+          "oklch(0.5 0 0)",
+          "oklch(0.61 0 0)",
+          "oklch(0.73 0 0)",
+          "oklch(0.84 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "muted-foreground": {
+        "role": "neutral",
+        "displayName": "Muted text",
+        "canonical": "oklch(0.5 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.27 0 0)",
+          "oklch(0.38 0 0)",
+          "oklch(0.5 0 0)",
+          "oklch(0.61 0 0)",
+          "oklch(0.73 0 0)",
+          "oklch(0.84 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "success": {
+        "role": "state",
+        "displayName": "Success",
+        "canonical": "#17704a",
+        "tonalRamp": [
+          "oklch(0.15 0.101 159)",
+          "oklch(0.27 0.101 159)",
+          "oklch(0.38 0.101 159)",
+          "oklch(0.5 0.101 159)",
+          "oklch(0.61 0.101 159)",
+          "oklch(0.73 0.101 159)",
+          "oklch(0.84 0.101 159)",
+          "oklch(0.95 0.101 159)"
+        ]
+      },
+      "destructive": {
+        "role": "state",
+        "displayName": "Destructive",
+        "canonical": "oklch(0.577 0.245 27.325)",
+        "tonalRamp": [
+          "oklch(0.15 0.245 27.325)",
+          "oklch(0.27 0.245 27.325)",
+          "oklch(0.38 0.245 27.325)",
+          "oklch(0.5 0.245 27.325)",
+          "oklch(0.61 0.245 27.325)",
+          "oklch(0.73 0.245 27.325)",
+          "oklch(0.84 0.245 27.325)",
+          "oklch(0.95 0.245 27.325)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The page headline; 1.1 cells from 768px."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section headings."
+      },
+      "part-title": {
+        "displayName": "Part title",
+        "purpose": "The name of a part next to its letter; 0.8 cells, at least 1.75rem, from 768px."
+      },
+      "field-label": {
+        "displayName": "Field label",
+        "purpose": "The name of a part on its coloured field; 0.42 cells from 768px."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "The sample question and the calendar heading; 1.25rem on phones."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text; 1.125rem on phones."
+      },
+      "body-small": {
+        "displayName": "Small body",
+        "purpose": "Text around the sample question."
+      },
+      "button-label": {
+        "displayName": "Button label",
+        "purpose": "Large buttons; 0.38 cells, at least 1rem, from 1024px."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "slide",
+        "value": "0.9s cubic-bezier(0.16, 1, 0.3, 1) backwards",
+        "purpose": "The five coloured cells slide along the grid into the word once, 90ms apart. Off with reduced motion."
+      },
+      {
+        "name": "calendar-day",
+        "value": "colors 300ms cubic-bezier(0.4, 0, 0.2, 1)",
+        "purpose": "The days of the calendar change after an answer."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Band Button",
+      "kind": "button",
+      "refersTo": "button-band",
+      "description": "The main action on the paper, in magenta.",
+      "html": "<div class=\"ds-area-band\"><a href=\"#\" class=\"ds-btn-band\">Try it without an account</a></div>",
+      "css": ".ds-area-band { display: inline-block; padding: 24px; background: var(--background); } .ds-btn-band { display: inline-flex; box-sizing: border-box; height: 56px; align-items: center; justify-content: center; padding: 0 32px; border: 1px solid transparent; border-radius: 0; background: var(--band-design); background-clip: border-box; color: white; font-family: var(--font-figtree, Figtree), sans-serif; font-size: 1.125rem; font-weight: 800; white-space: nowrap; text-decoration: none; outline-offset: 4px; transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1); } .ds-btn-band:hover { background: color-mix(in oklab, var(--band-design) 85%, black); } .ds-btn-band:focus-visible { outline: 2px solid var(--foreground); } .ds-btn-band:active { transform: translateY(1px); }"
+    },
+    {
+      "name": "Paper Button",
+      "kind": "button",
+      "refersTo": "button-paper",
+      "description": "The action on a coloured section.",
+      "html": "<div class=\"ds-area-paper\"><a href=\"#\" class=\"ds-btn-paper\">Start as a guest</a></div>",
+      "css": ".ds-area-paper { display: inline-block; padding: 24px; background: var(--band-design); } .ds-btn-paper { display: inline-flex; box-sizing: border-box; height: 56px; align-items: center; justify-content: center; padding: 0 32px; border: 1px solid transparent; border-radius: 0; background: white; background-clip: border-box; color: var(--ink); font-family: var(--font-figtree, Figtree), sans-serif; font-size: 1.125rem; font-weight: 800; white-space: nowrap; text-decoration: none; outline-offset: 4px; transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1); } .ds-btn-paper:hover { background: rgb(255 255 255 / 0.85); } .ds-btn-paper:focus-visible { outline: 2px solid white; } .ds-btn-paper:active { transform: translateY(1px); }"
+    },
+    {
+      "name": "Landing Navigation",
+      "kind": "nav",
+      "description": "Name and two links on the paper with vertical grid lines.",
+      "html": "<header class=\"ds-nav\"><span class=\"ds-nav-name\">Drillstack</span><nav class=\"ds-nav-links\"><a href=\"#\">How it works</a><a href=\"#\">Sign in</a></nav></header>",
+      "css": ".ds-nav { --cell: 32px; display: flex; height: calc(var(--cell) * 2); align-items: center; justify-content: space-between; gap: 24px; padding: 0 var(--cell); background: linear-gradient(to right, var(--line) 1px, transparent 1px) 0 0 / var(--cell) 100% var(--background); color: var(--foreground); font-family: var(--font-figtree, Figtree), sans-serif; } .ds-nav-name { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.03em; } .ds-nav-links { display: flex; gap: 24px; } .ds-nav-links a { display: inline-flex; min-height: 44px; align-items: center; color: inherit; font-weight: 700; text-decoration: none; text-underline-offset: 4px; outline-offset: 4px; } .ds-nav-links a:hover { text-decoration: underline; } .ds-nav-links a:focus-visible { outline: 2px solid var(--foreground); }"
+    },
+    {
+      "name": "Answer Option",
+      "kind": "custom",
+      "refersTo": "answer-option",
+      "description": "A quiz answer on the landing page: open, right, wrong and the rest.",
+      "html": "<div class=\"ds-answers\"><button type=\"button\" class=\"ds-answer\"><span class=\"ds-answer-mark\" aria-hidden=\"true\">1</span><span>Open answer</span></button><button type=\"button\" class=\"ds-answer ds-answer-right\"><span class=\"ds-answer-mark\" aria-hidden=\"true\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"var(--success)\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20 6 9 17l-5-5\"/></svg></span><span>Right answer</span></button><button type=\"button\" class=\"ds-answer ds-answer-wrong\"><span class=\"ds-answer-mark\" aria-hidden=\"true\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"var(--destructive)\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/></svg></span><span>Wrong answer</span></button><button type=\"button\" class=\"ds-answer ds-answer-rest\"><span class=\"ds-answer-mark\" aria-hidden=\"true\">4</span><span>One of the rest</span></button></div>",
+      "css": ".ds-answers { --card: oklch(1 0 0); --foreground: oklch(0.145 0 0); --muted: oklch(0.97 0 0); --muted-foreground: oklch(0.5 0 0); --border: oklch(0.922 0 0); --success: #17704a; --destructive: oklch(0.577 0.245 27.325); display: flex; flex-direction: column; gap: 6px; padding: 24px; background: var(--band-review); } .ds-answer { display: flex; min-height: 48px; align-items: flex-start; gap: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 0; background: var(--card); color: var(--foreground); font-family: var(--font-figtree, Figtree), sans-serif; font-size: 1.125rem; line-height: 1.375; text-align: left; outline: none; transition: color 150ms, background-color 150ms, border-color 150ms; } .ds-answer:not(.ds-answer-right, .ds-answer-wrong, .ds-answer-rest):hover { border-color: white; background: color-mix(in oklab, var(--muted) 50%, var(--card)); } .ds-answer:focus-visible { box-shadow: 0 0 0 3px rgb(255 255 255 / 0.5); } .ds-answer-right { border-color: var(--success); background: color-mix(in oklab, var(--success) 10%, var(--card)); } .ds-answer-wrong { border-color: var(--destructive); background: color-mix(in oklab, var(--destructive) 10%, var(--card)); } .ds-answer-rest { color: var(--muted-foreground); } .ds-answer-mark { display: grid; box-sizing: border-box; width: 24px; height: 24px; flex-shrink: 0; place-items: center; border: 1px solid var(--border); border-radius: 4px; color: var(--muted-foreground); font-size: 0.875rem; }"
+    },
+    {
+      "name": "Calendar",
+      "kind": "custom",
+      "refersTo": "calendar-day",
+      "description": "14 weeks of days. Yellow is today, white cells are the days a question returns after a right answer.",
+      "html": "<div class=\"ds-cal\"><div class=\"ds-cal-days\" aria-hidden=\"true\"><span class=\"ds-cal-today\" style=\"grid-area: 1 / 1\"></span><span style=\"grid-area: 1 / 2\">7</span><span style=\"grid-area: 1 / 5\">21</span><span style=\"grid-area: 5 / 13\">60</span></div><ol><li>7 days later</li><li>21 days later</li><li>60 days later</li></ol></div>",
+      "css": ".ds-cal { --cell: 28px; display: inline-block; padding: 24px; background: var(--band-review); color: white; font-family: var(--font-figtree, Figtree), sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; } .ds-cal-days { display: grid; width: max-content; grid-template: repeat(7, var(--cell)) / repeat(14, var(--cell)); border-right: 1px solid rgb(255 255 255 / 0.4); border-bottom: 1px solid rgb(255 255 255 / 0.4); background: linear-gradient(to right, rgb(255 255 255 / 0.4) 1px, transparent 1px) 0 0 / var(--cell) var(--cell), linear-gradient(rgb(255 255 255 / 0.4) 1px, transparent 1px) 0 0 / var(--cell) var(--cell); } .ds-cal-days span { display: grid; place-items: center; background: white; color: var(--band-review); font-size: 0.875rem; font-weight: 800; } .ds-cal-days .ds-cal-today { background: var(--gold); color: var(--ink); } .ds-cal ol { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 16px 0 0; padding: 0; list-style: none; }"
+    },
+    {
+      "name": "Section Fields",
+      "kind": "custom",
+      "refersTo": "section-field",
+      "description": "The five parts of a day in their fixed order.",
+      "html": "<ul class=\"ds-fields\"><li style=\"background: var(--band-review)\">Daily review</li><li style=\"background: var(--band-tutorial)\">Tutorials</li><li style=\"background: var(--band-mix)\">Mixed practice</li><li style=\"background: var(--band-code)\">Practical coding</li><li style=\"background: var(--band-design)\">System design</li></ul>",
+      "css": ".ds-fields { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; color: white; font-family: var(--font-figtree, Figtree), sans-serif; font-size: 1.25rem; font-weight: 800; letter-spacing: -0.02em; } .ds-fields li { display: flex; height: 48px; align-items: center; padding: 0 16px; }"
+    },
+    {
+      "name": "Grid Letter",
+      "kind": "custom",
+      "description": "The letter D of the daily review, 3 x 4 cells on the grid.",
+      "html": "<div class=\"ds-letter\"><svg aria-hidden=\"true\" viewBox=\"0 0 3 4\"><path fill=\"var(--band-review)\" fill-rule=\"evenodd\" d=\"M0 0H2L3 1V3L2 4H0ZM1 1V3H1.75L2 2.75V1.25L1.75 1Z\"/><path class=\"ds-letter-lines\" vector-effect=\"non-scaling-stroke\" d=\"M0 0V4M1 0V4M2 0V4M0 0H3M0 1H3M0 2H3M0 3H3\"/></svg></div>",
+      "css": ".ds-letter { --cell: 32px; display: inline-block; padding: var(--cell); background: linear-gradient(to right, var(--line) 1px, transparent 1px) 0 0 / var(--cell) var(--cell), linear-gradient(var(--line) 1px, transparent 1px) 0 0 / var(--cell) var(--cell), var(--background); } .ds-letter svg { display: block; width: calc(var(--cell) * 3); height: calc(var(--cell) * 4); } .ds-letter-lines { fill: none; stroke: color-mix(in oklab, var(--background) 45%, transparent); stroke-width: 1px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Grid Specimen",
+    "overview": "The page is one sheet of construction paper with thin lines. The word DRILL is built from its cells, the calendar uses the same cells, and each part of the day gets one letter of the word. The look follows gridded type posters: flat colour, square edges and heavy type on white paper.\n\n**Where this applies.** This look exists only on the landing page (`/`) so far. The signed-in app has not been converted: it still uses Geist and the older, neutral shadcn/ui look with borders and rounded cards. Until it is converted, do not read this file as a description of the app screens. The app and the landing page share the section colours, the tokens in `src/app/globals.css` and the components in `src/components`.",
+    "keyCharacteristics": [
+      "One visible grid, 22 cells wide, or 11 on a phone. Large elements are measured in its cells.",
+      "Letters built from cells, with corners cut off at an angle.",
+      "Five flat section colours on white paper, or on near-black in dark mode.",
+      "Magenta for the main action, yellow for \"today\".",
+      "Square edges and no shadows. Photographs show printed paper with the same kind of grid."
+    ],
+    "rules": [
+      {
+        "name": "The Fixed Band Rule",
+        "body": "The five `--band-*` colours are the light section colours and stay the same in dark mode. Use `bg-band` for a large area with white text, and `fill-band` for a letter. The `--section` colours turn pale in dark mode and need `--section-foreground`, so they do not replace a band.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Extra Jobs Rule",
+        "body": "A section colour stands for its part of the day. Only two have another job on this page: blue is the colour of the word and of \"How it works\", and magenta is the colour of the action. Set `data-section` on the container and let `bg-band` pick the colour.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ink on Gold Rule",
+        "body": "Text on gold is ink (9.7:1). White on gold is only 1.8:1 and cannot be read.",
+        "section": "colors"
+      },
+      {
+        "name": "The Heavy and Tight Rule",
+        "body": "Display, headline, track names and part titles are weight 800, with letter spacing of -0.035em or -0.04em and a line height of 1 or a little less. Body text keeps normal spacing.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Numbers Rule",
+        "body": "Numbers in the calendar and the list of waits have equal width.",
+        "section": "typography"
+      },
+      {
+        "name": "The Same Grid Rule",
+        "body": "Give the size and position of large elements in `--cell` and `--margin`, in whole or half cells. The drawn lines then meet the edges of the objects. The exception is the row of five fields, which shares the width in equal parts.",
+        "section": "layout"
+      },
+      {
+        "name": "The Columns for Text Rule",
+        "body": "Use the full grid (`sheet`) under letters, fields and the day list. Use only its vertical lines (`sheet-columns`) under headings, longer text and on coloured sections, so no horizontal line runs through a paragraph.",
+        "section": "layout"
+      },
+      {
+        "name": "The Flat Sheet Rule",
+        "body": "Fields, letters, answer rows, the calendar and buttons lie flat on the paper, without shadow or gradient. The keyboard focus ring is the one exception to \"no box shadow\".",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** measure large elements in `--cell` and `--margin`.",
+      "**Do** use `bg-band` with white text for large coloured areas, in light and dark mode.",
+      "**Do** keep the order of the sections: review, tutorials, mixed practice, coding, system design.",
+      "**Do** use the Band button on the paper and the Paper button on a coloured section.",
+      "**Do** use the existing letter of a part when you show that part: D, R, I, L, L.",
+      "**Do** give keyboard focus a colour that can be seen on its ground.",
+      "**Do** keep a `.json` file with the prompt next to each generated image."
+    ],
+    "donts": [
+      "**Don't** put white text on gold.",
+      "**Don't** use a section colour for another part of the day.",
+      "**Don't** round the corners of fields, buttons or letters, and don't give them shadows.",
+      "**Don't** set DRILL in a font; use the drawn letters.",
+      "**Don't** treat the signed-in app as converted; it keeps Geist and its neutral look until its own piece of work."
+    ]
+  }
+}

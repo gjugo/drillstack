@@ -1,6 +1,5 @@
 "use client";
 
-import { Check, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -25,6 +24,7 @@ import { usePageKeys } from "@/lib/use-page-keys";
 import { cn } from "@/lib/utils";
 import type { AnswerResult, GivenAnswer, Quiz } from "@/services/quiz";
 
+import { AnswerOption } from "./answer-option";
 import { ReportButton } from "./report-button";
 import { Explanation } from "./solution";
 
@@ -120,30 +120,15 @@ function Options({ options, answered, isPending, onChoose }: { options: string[]
     <div ref={buttons} role="group" aria-label="Answers" className="flex flex-col gap-2">
       {options.map((option, i) => {
         const isRight = answered?.result.solution.answer === option;
-        const isWrong = answered && !isRight && i === chosen;
-        const Icon = isRight ? Check : X;
         return (
-          <button
+          <AnswerOption
             key={option}
-            type="button"
+            number={i + 1}
+            text={option}
+            state={!answered ? "open" : isRight ? "right" : i === chosen ? "wrong" : "rest"}
             disabled={Boolean(answered) || isPending}
             onClick={() => onChoose(i)}
-            className={cn(
-              "flex min-h-12 items-start gap-3 rounded-lg border bg-card px-3 py-3 text-left leading-snug transition-colors outline-none focus-visible:ring-3 focus-visible:ring-section/50",
-              !answered && "hover:border-section hover:bg-muted/50",
-              isRight && "border-success bg-success/10",
-              isWrong && "border-destructive bg-destructive/10",
-              answered && !isRight && !isWrong && "text-muted-foreground",
-            )}
-          >
-            <span className="grid size-6 shrink-0 place-items-center rounded border text-sm text-muted-foreground" aria-hidden>
-              {isRight || isWrong ? <Icon className={cn("size-4", isRight ? "text-success" : "text-destructive")} /> : i + 1}
-            </span>
-            <span className="min-w-0 break-words whitespace-pre-line" data-read>
-              {option}
-            </span>
-            {(isRight || isWrong) && <span className="sr-only">{isRight ? "(right answer)" : "(your answer)"}</span>}
-          </button>
+          />
         );
       })}
     </div>
