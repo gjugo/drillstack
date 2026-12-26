@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { CodeBlock } from "@/components/code-block";
-import { Page, PageTitle } from "@/components/page";
+import { Heading, Page, PageTitle } from "@/components/page";
 import { Explanation } from "@/components/quiz/solution";
 import { Prose, TextLink } from "@/components/text";
 import { Badge } from "@/components/ui/badge";
@@ -38,7 +38,7 @@ export default async function AdminPage() {
         {reports.map(({ question, texts }) => (
           <Item key={question.id}>
             {texts.map((text, i) => (
-              <blockquote key={i} className="border-l-2 pl-3 break-words whitespace-pre-line">
+              <blockquote key={i} className="border p-3 break-words whitespace-pre-line">
                 {text}
               </blockquote>
             ))}
@@ -75,7 +75,7 @@ type SectionProps = { title: string; empty?: string; isEmpty?: boolean; children
 
 const Section = ({ title, empty, isEmpty, children }: SectionProps) => (
   <section className="flex flex-col gap-3">
-    <h2 className="text-lg font-semibold">{title}</h2>
+    <Heading>{title}</Heading>
     {isEmpty ? <p className="text-muted-foreground">{empty}</p> : children}
   </section>
 );
@@ -102,7 +102,7 @@ function DraftGroup({ type, name, items }: { type: ContentType; name: string; it
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-semibold">{plural(items.length, name)}</h3>
+        <h3 className="text-lg font-extrabold">{plural(items.length, name)}</h3>
         {items.length > 1 && <ReleaseButton type={type} ids={items.map((item) => item.id)} />}
       </div>
       {items.map(({ id, view }) => (
@@ -123,16 +123,16 @@ function Question({ id, tag, level, prompt, body }: { id: string; tag: string; l
   return (
     <details>
       <summary className="min-h-11 cursor-pointer">
-        <span className="font-medium whitespace-pre-line">{prompt}</span>
+        <span className="font-bold whitespace-pre-line">{prompt}</span>
         <span className="block text-sm break-all text-muted-foreground">
           {id} · {tag} · level {level}
         </span>
       </summary>
       <div className="flex flex-col gap-3 pt-2">
         {body.code && <CodeBlock code={body.code} />}
-        <Prose className="rounded-lg border border-success bg-success/10 p-3">{body.answer}</Prose>
+        <Prose className="border border-success bg-success/10 p-3">{body.answer}</Prose>
         {("wrong" in body ? body.wrong : body.rubric).map((text) => (
-          <Prose key={text} className="rounded-lg border p-3">
+          <Prose key={text} className="border p-3">
             {text}
           </Prose>
         ))}
@@ -151,7 +151,7 @@ function RecentChanges({ rows, timezone }: ChangesProps) {
     <Section title={`Changes of the last ${days} days`} empty="Nothing came in." isEmpty={!rows.length}>
       {[...perDay].map(([day, items]) => (
         <section key={day} className="flex flex-col gap-2">
-          <h3 className="font-semibold">{formatDay(day, { dateStyle: "full" })}</h3>
+          <h3 className="text-lg font-extrabold">{formatDay(day, { dateStyle: "full" })}</h3>
           <Card>
             <CardContent>
               <ul className="flex flex-col divide-y">
@@ -159,7 +159,7 @@ function RecentChanges({ rows, timezone }: ChangesProps) {
                   <li key={row.id} className="flex flex-col gap-1 py-2 first:pt-0 last:pb-0">
                     <span className="flex flex-wrap items-center gap-2">
                       <Badge variant={row.result === "rejected" ? "destructive" : "secondary"}>{row.result}</Badge>
-                      <span className="font-medium break-all">{row.contentId}</span>
+                      <span className="font-bold break-all">{row.contentId}</span>
                       <span className="text-sm text-muted-foreground">
                         {row.tool}, {timeOf.format(row.createdAt)}
                       </span>

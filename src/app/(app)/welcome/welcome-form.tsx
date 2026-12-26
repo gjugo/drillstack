@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { TrackToggles } from "@/components/learning/track-chips";
 import { LevelToggle } from "@/components/level-toggle";
+import { ActionBar } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { levelNames } from "@/config/labels";
@@ -45,7 +46,7 @@ export function WelcomeForm({ tracks }: { tracks: { id: string; title: string }[
       <Card>
         <CardHeader>
           <CardTitle>
-            <h2>What level is your interview?</h2>
+            <h2>Which level fits you?</h2>
           </CardTitle>
           <CardDescription>{levelNames[level].hint}</CardDescription>
         </CardHeader>
@@ -53,9 +54,11 @@ export function WelcomeForm({ tracks }: { tracks: { id: string; title: string }[
           <LevelToggle value={level} onChange={setLevel} />
         </CardContent>
       </Card>
-      <Button variant="section" size="lg" className="self-start" disabled={!chosen.length || isPending} onClick={start}>
-        Start with my first tutorial
-      </Button>
+      <ActionBar>
+        <Button variant="section" size="lg" className="flex-1" disabled={!chosen.length || isPending} onClick={start}>
+          Start with my first tutorial
+        </Button>
+      </ActionBar>
     </>
   );
 }

@@ -8,23 +8,23 @@ export const Prose = ({ className, ...props }: React.ComponentProps<"p">) => (
 );
 
 export const Label = ({ className, ...props }: React.ComponentProps<"h3">) => (
-  <h3 className={cn("text-sm font-semibold text-section", className)} {...props} />
+  <h3 className={cn("pb-1 text-xl leading-snug font-extrabold tracking-[-0.02em]", className)} {...props} />
 );
 
 export function Terms({ items }: { items: { term: string; text: string }[] }) {
   return (
-    <dl className="flex flex-col gap-3">
+    <dl className="divide-y border-y">
       {items.map(({ term, text }, i) => (
-        <div key={i} className="border-l-2 border-section/40 pl-3">
-          <dt className="font-medium break-words">{term}</dt>
-          <dd className="leading-relaxed whitespace-pre-line text-muted-foreground">{text}</dd>
+        <div key={i} className="py-3">
+          <dt className="font-bold break-words">{term}</dt>
+          <dd className="leading-relaxed whitespace-pre-line">{text}</dd>
         </div>
       ))}
     </dl>
   );
 }
 
-const link = "inline-flex min-h-11 items-center break-words underline underline-offset-4";
+const link = "inline-flex min-h-11 items-center font-medium break-words underline underline-offset-4   ";
 
 /** A link to another screen. The quiet one takes the colour of the section on hover only. */
 export const TextLink = ({ quiet, className, ...props }: React.ComponentProps<typeof Link> & { quiet?: boolean }) => (

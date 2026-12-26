@@ -77,17 +77,17 @@ function Step({ body, step }: { body: DesignBody; step: DesignBody["steps"][numb
 
 function Services({ items }: { items: DesignBody["services"][string][] }) {
   return (
-    <ul className="flex flex-col gap-3">
+    <ul className="divide-y border-y">
       {items.map(({ name, what, why, instead }) => (
-        <li key={name} className="flex flex-col gap-1 rounded-lg border p-3">
-          <h4 className="font-semibold">{name}</h4>
+        <li key={name} className="flex flex-col gap-1 py-4">
+          <h4 className="text-lg font-extrabold tracking-[-0.02em]">{name}</h4>
           <p>{what}</p>
           <p>
-            <span className="font-medium">Why here: </span>
+            <span className="font-bold">Why here: </span>
             {why}
           </p>
           <p className="text-muted-foreground">
-            <span className="font-medium">Choose something else when: </span>
+            <span className="font-bold">Choose something else when: </span>
             {instead}
           </p>
         </li>

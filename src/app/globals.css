@@ -15,6 +15,7 @@
   --color-code: var(--code);
   --color-design: var(--design);
   --color-band: var(--band);
+  --color-band-hover: color-mix(in oklab, var(--band) 85%, black);
   --color-ink: var(--ink);
   --color-success: var(--success);
   --color-gold: var(--gold);
@@ -25,8 +26,10 @@
   --color-bronze-deep: var(--bronze-deep);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
-  --font-display: var(--font-figtree);
+  /* whole cells: p-cell, h-cell-2; inside grid-of-cells only */
+  --spacing-margin: var(--margin);
+  --spacing-cell: var(--cell);
+  --spacing-cell-2: calc(var(--cell) * 2);
   --animate-slide: slide 0.9s cubic-bezier(0.16, 1, 0.3, 1) backwards;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -90,15 +93,18 @@
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
+  --border: oklch(0.85 0 0);
+  --input: oklch(0.6 0 0);
   --ring: oklch(0.708 0 0);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
+  /* the outline of what has the keyboard focus */
+  --focus: var(--foreground);
+  /* everything is square; a radius is the exception */
+  --radius: 0rem;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
@@ -116,7 +122,7 @@
   --band-design: #a3215c;
   /* text on gold */
   --ink: #1b1a16;
-  /* the construction grid of the start page */
+  /* the construction grid */
   --line: rgb(35 70 200 / 0.17);
   --line-band: rgb(255 255 255 / 0.14);
 
@@ -141,10 +147,12 @@
   --bronze-deep: #a8642c;
   --section: var(--primary);
   --section-foreground: var(--primary-foreground);
+  --band: var(--band-review);
 }
 
 .dark {
   --line: rgb(142 167 255 / 0.16);
+  --focus: var(--foreground);
 
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
@@ -161,8 +169,8 @@
   --accent: oklch(0.269 0 0);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
+  --border: oklch(1 0 0 / 22%);
+  --input: oklch(1 0 0 / 45%);
   --ring: oklch(0.556 0 0);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
@@ -191,7 +199,7 @@
   --design-foreground: #3a0a20;
 }
 
-/* The construction grid of the start page, 11 cells wide on a phone and 22 on larger screens; the rest becomes --margin.
+/* The construction grid, 11 cells wide on a phone and 22 on larger screens; the rest becomes --margin.
    A cell is a whole number of pixels, so that the lines stay sharp. It needs a parent with @container. */
 @utility grid-of-cells {
   --cell: round(down, 100cqw / 12, 1px);
@@ -213,12 +221,24 @@
   background-position: var(--margin) 0;
 }
 
+/* A large area in the colour of the section, with white text. */
+@utility on-band {
+  --line: var(--line-band);
+  --focus: white;
+  background-color: var(--band);
+  color: white;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground selection:bg-gold selection:text-ink;
   }
   html {
     @apply font-sans;

@@ -1,6 +1,6 @@
 ---
 name: Drillstack
-description: One construction grid with letters built from its cells, in five flat section colours. Landing page only so far.
+description: One construction grid with letters built from its cells, in five flat section colours.
 colors:
   band-review: "#2346c8"
   band-tutorial: "#0a6c7c"
@@ -63,7 +63,6 @@ typography:
     fontWeight: 800
 rounded:
   none: "0px"
-  mark: "4px"
 spacing:
   field-gap: "4px"
   row-gap: "6px"
@@ -115,9 +114,9 @@ components:
 
 **Creative North Star: "The Grid Specimen"**
 
-The page is one sheet of construction paper with thin lines. The word DRILL is built from its cells, the calendar uses the same cells, and each part of the day gets one letter of the word. The look follows gridded type posters: flat colour, square edges and heavy type on white paper.
+The start page is one sheet of construction paper with thin lines. The word DRILL is built from its cells, the calendar uses the same cells, and each part of the day gets one letter of the word. The look follows gridded type posters: flat colour, square edges and heavy type on white paper.
 
-**Where this applies.** This look exists only on the landing page (`/`) so far. The signed-in app has not been converted: it still uses Geist and the older, neutral shadcn/ui look with borders and rounded cards. Until it is converted, do not read this file as a description of the app screens. The app and the landing page share the section colours, the tokens in `src/app/globals.css` and the components in `src/components`.
+**Where this applies.** The landing page and the app. The landing page persuades: large letters, photographs, big type. The app is for doing one thing at a time on a phone: the same colours, letters and square edges, but fixed type sizes, plain paper under text, and the main action at the lower edge. "The app" below has its rules; the other chapters describe the landing page and what both share.
 
 **Key Characteristics:**
 - One visible grid, 22 cells wide, or 11 on a phone. Large elements are measured in its cells.
@@ -163,8 +162,8 @@ Two state colours come from the app: **Success** (`success`) for the right answe
 
 ## Typography
 
-**Display and Body Font:** Figtree (with sans-serif), loaded on the landing page only and used through `font-display`.
-**App Font:** Geist and Geist Mono, unchanged in the signed-in app.
+**Font:** Figtree (with sans-serif), for the landing page and the app.
+**Code:** Geist Mono.
 
 **Character:** One family does everything. Headings are extra bold (800) and tight; the rest is regular to bold. The letters of DRILL are drawings, not a font.
 
@@ -217,7 +216,7 @@ The interface is flat and has no shadows. Colour and the grid separate the parts
 
 ## Shapes
 
-All surfaces have square corners. The only rounded detail is the small number box in an answer row (4px).
+All surfaces have square corners. There is no rounded detail; `--radius` is 0.
 
 The letters are the shape of this page. They are made of straight strokes, and outer corners are cut off at an angle instead of being rounded. There are two sizes: the word DRILL is 22 cells wide and 7 high with strokes of 1.5 cells, and the single letters are 4 cells high with strokes of 1 cell. The grid lines continue over the letters in the background colour at 45%.
 
@@ -228,10 +227,10 @@ Thin lines (1px) belong to the grid, the calendar and the answer rows. Strong li
 ### Buttons
 Large, flat and square, with one main action per section.
 - **Shape:** square, 56px high, 32px of space at the sides. From 1024px it lies on the grid: 6 cells wide and 1.5 cells high, but at least 56px. This is size `cell` in `src/components/ui/button.tsx`.
-- **Band:** the colour of the section with white text. The main action in the first screen, where `data-section="design"` makes it magenta.
+- **Section:** the colour of the section with white text. The main action in the first screen, where `data-section="design"` makes it magenta.
 - **Paper:** white with ink text, for the action on a coloured section.
-- **Hover:** Band is mixed with 15% black; Paper goes to 85% white.
-- **Focus / Active:** a 2px outline with a 4px gap, in the foreground colour for Band and in white for Paper. A pressed button moves down by 1px.
+- **Hover:** Section is mixed with 15% black; Paper goes to 85% white.
+- **Focus / Active:** a 2px outline with a gap of 2px or 4px, in the foreground colour for Section and in white for Paper. A pressed button moves down by 1px.
 
 ### Navigation
 - **Style:** two cells high, on the paper with vertical lines, with no line of its own below. The name is weight 800 at the left; the links are bold at the right.
@@ -240,7 +239,7 @@ Large, flat and square, with one main action per section.
 - **Footer links:** always underlined.
 
 ### Grid letters
-`Drill` and `Letter` in `src/app/(public)/_landing/letters.tsx` draw the letters as SVG, one unit for each cell. On phones the word uses half cells, so it still fills the width.
+`Drill` and `Letter` in `src/components/letters.tsx` draw the letters as SVG, one unit for each cell. On phones the word uses half cells, so it still fills the width.
 
 In the word, five single cells have other colours: teal, purple, orange, magenta and yellow. When the page loads, they slide along the grid to their places, once (0.9s, `cubic-bezier(0.16, 1, 0.3, 1)`, 90ms apart). With reduced motion they are simply there. The letters are decoration and hidden from screen readers; the names next to them are real text.
 
@@ -248,11 +247,10 @@ In the word, five single cells have other colours: teal, purple, orange, magenta
 Five flat fields in the section colours with the names in white, 4px apart. From 768px they stand in one row, 2 cells high. On phones they are stacked, each 1.5 cells high. They are a list, not links.
 
 ### Answer option
-The quiz answer of the app, made square for the landing page.
-- **Style:** card colour, a thin border, 12px of padding, with a small outlined number box at the left. Rows are 6px apart.
-- **Hover / Focus:** on hover a white border and a slightly darker, solid background; a 3px white ring at 50% on focus.
+One answer of a quiz question, the same on the landing page and in the app.
+- **Style:** card colour, a 2px border (none on a band), 12px of padding, with a small outlined number box at the left.
+- **Hover / Focus:** on hover a border in the section colour and a slightly darker, solid background; a 2px outline on focus, white on a band.
 - **Right / Wrong:** a border and a 10% tint of success or destructive, and a check or a cross in place of the number. Text for screen readers says which is which. The other answers get muted text.
-- **In the app:** the same component keeps its 10px corners (`variant="default"`; the landing page uses `band`).
 
 ### Calendar
 14 weeks as a grid of days, each day one cell, with white lines at 40%. Today is a yellow cell. The days on which the question returns are white cells with the number of days waited in blue. The weeks run from left to right from 768px and from top to bottom on phones.
@@ -265,13 +263,30 @@ Very large names between strong lines, each row 2 cells high. Two columns from 7
 ### Photographs
 Printed paper with a grid, in the section colours and with soft daylight, in the format 3:2. They run to the edge of the page beside a text column, and stand above or below it on phones. They are not changed in dark mode.
 
+## The app
+
+Phone first. Every screen answers one question: what do I do now?
+
+- **Type:** fixed sizes in rem. Page title 2.25rem (3rem from 768px), title on a band 1.875rem (3rem from 1024px), a question 1.5rem, part of a page 1.25rem, text 1rem, notes 0.875rem. Titles are 800 and tight, buttons and names 700.
+- **Navigation:** Today, Library, Progress, Settings. On phones a bar at the bottom with icons and names, 60px high; from 768px in the header. The current one is a block in the foreground colour. On screens with a task (a question, a tutorial, a lesson) the bar makes room for the action, and "← Today" leads back.
+- **Today:** the word DRILL, where each letter stands for a part of the day and fills with its colour as that part gets done. Below it the five parts as coloured fields. Only the next one is large and has a button. A part that is done, or has nothing to do, is paper with a border in its colour.
+- **Section page** (`SectionPage`): a band in the colour of the part with the title in white. On phones above the content, from 1024px 8 cells wide at the left, with the letter of the part. Text and lists stand on plain paper.
+- **Action bar** (`ActionBar`): the main action, at the lower edge of the screen however long the page is, below a strong line. After an answer it also says whether the answer was right.
+- **After a part:** the button leads to the next part of the day, in the colour of that part.
+- **Library:** today's item on the band, all areas below as rows between strong lines. A row opens in place; its switch says whether the area takes turns. What is not written yet is only counted.
+- **Folds** (`Fold`): settings and extra reading that are needed now and then take one line until they are opened.
+- **Progress as cells:** steps, days and weeks are square cells in the section colours. A full day is gold. There are no rings.
+- **Parts of a page:** `Card` has no box, only a strong line above.
+- **Controls:** 44px high or more, 2px borders. A chosen toggle or switch is filled with the band colour.
+- **Public pages** (`Gate`): sign-in, the start as a guest and the consent page show the word DRILL above one task, with a magenta action.
+
 ## Do's and Don'ts
 
 ### Do:
 - **Do** measure large elements in `--cell` and `--margin`.
 - **Do** use `bg-band` with white text for large coloured areas, in light and dark mode.
 - **Do** keep the order of the sections: review, tutorials, mixed practice, coding, system design.
-- **Do** use the Band button on the paper and the Paper button on a coloured section.
+- **Do** use the Section button on the paper and the Paper button on a coloured section.
 - **Do** use the existing letter of a part when you show that part: D, R, I, L, L.
 - **Do** give keyboard focus a colour that can be seen on its ground.
 - **Do** keep a `.json` file with the prompt next to each generated image.
@@ -281,4 +296,5 @@ Printed paper with a grid, in the section colours and with soft daylight, in the
 - **Don't** use a section colour for another part of the day.
 - **Don't** round the corners of fields, buttons or letters, and don't give them shadows.
 - **Don't** set DRILL in a font; use the drawn letters.
-- **Don't** treat the signed-in app as converted; it keeps Geist and its neutral look until its own piece of work.
+- **Don't** put boxes around parts of a page; a strong line above is enough.
+- **Don't** offer two main actions on one screen of the app.

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { Gate } from "@/components/gate";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { site } from "@/config/site";
 import { requireUser } from "@/lib/session";
 import { readConsentRequest } from "@/services/auth";
@@ -13,11 +13,9 @@ export const metadata: Metadata = { title: "Allow access" };
 
 export default function ConsentPage({ searchParams }: PageProps<"/consent">) {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center p-4">
-      <Suspense>
-        <Consent searchParams={searchParams} />
-      </Suspense>
-    </main>
+    <Suspense>
+      <Consent searchParams={searchParams} />
+    </Suspense>
   );
 }
 
@@ -29,6 +27,7 @@ async function Consent({ searchParams }: Pick<PageProps<"/consent">, "searchPara
   const request = user.role === "admin" ? await readConsentRequest(query) : null;
   if (!request)
     return (
+      <Gate title="No access">
       <Alert variant="destructive">
         <AlertDescription>
           {user.role === "admin"
@@ -36,22 +35,14 @@ async function Consent({ searchParams }: Pick<PageProps<"/consent">, "searchPara
             : "Only an admin can allow this."}
         </AlertDescription>
       </Alert>
+      </Gate>
     );
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <h1>
-            Allow {request.clientName} to use {site.name}?
-          </h1>
-        </CardTitle>
-        <CardDescription>
-          It can read, add, replace and hide tutorials, questions, coding examples and system designs. It can’t see
-          your progress.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+    <Gate
+      title={`Allow ${request.clientName} to use ${site.name}?`}
+      about="It can read, add, replace and hide tutorials, questions, coding examples and system designs. It can’t see your progress."
+    >
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
           <dt className="text-muted-foreground">Program from</dt>
           <dd className="break-all">{request.clientHost}</dd>
           <dt className="text-muted-foreground">Sends you back to</dt>
@@ -60,7 +51,6 @@ async function Consent({ searchParams }: Pick<PageProps<"/consent">, "searchPara
           <dd className="break-all">{user.email}</dd>
         </dl>
         <ConsentButtons query={request.query} />
-      </CardContent>
-    </Card>
+    </Gate>
   );
 }
