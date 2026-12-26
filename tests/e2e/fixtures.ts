@@ -4,7 +4,9 @@ import { test as base, expect, type BrowserContext, type Page } from "@playwrigh
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 
+import { defaultTimezone } from "@/config/settings";
 import * as schema from "@/db/schema";
+import { localDay } from "@/domain/day";
 import { createAuth } from "@/services/auth";
 
 import { authSecret, baseURL, databaseUrl } from "./env";
@@ -79,6 +81,14 @@ export const test = base.extend<{ user: User; signedInPage: Page; newcomer: User
 });
 
 export { expect };
+
+/** Today's mixed practice with these questions, in this order. */
+export async function startMix(db: Db, userId: string, questionIds: string[]) {
+  const day = localDay(defaultTimezone);
+  const [{ id: sessionId }] = await db.insert(schema.quizSession).values({ userId, kind: "mix", day, mode: "quiz", required: questionIds.length }).returning();
+  await db.insert(schema.sessionItem).values(questionIds.map((questionId, position) => ({ sessionId, questionId, position })));
+  return sessionId;
+}
 
 /** Clicks until the page has reacted: before hydration a click does nothing. */
 export async function clickUntil(page: Page, name: string | RegExp, result: () => Promise<void>) {

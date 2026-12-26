@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -66,6 +66,19 @@ function describe(reward: NewReward) {
   }
 }
 
+/** The picture of a reward. It comes with stars, unless the user wants it quiet. */
+function Prize({ quiet, children }: { quiet: boolean; children: React.ReactNode }) {
+  const art = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!quiet) throwStars(art.current, 60, 360);
+  }, [quiet]);
+  return (
+    <div ref={art} className="animate-in duration-350 ease-out fade-in-0 zoom-in-90">
+      {children}
+    </div>
+  );
+}
+
 /**
  * Cheers when a section is finished, and shows the rewards of a full day one
  * after the other. Render `dialog` and call `celebrate` with the server's answer.
@@ -73,7 +86,6 @@ function describe(reward: NewReward) {
 export function useCelebration(quiet: boolean) {
   const [rewards, setRewards] = useState<NewReward[]>([]);
   const [phrase, setPhrase] = useState("");
-  const art = useRef<HTMLDivElement>(null);
 
   function celebrate(celebration: Celebration | null, from: Element | null) {
     if (!celebration) return;
@@ -81,7 +93,6 @@ export function useCelebration(quiet: boolean) {
     if (rewards.length) {
       setPhrase(quiet ? "" : pickPhrase("fullDay"));
       setRewards(rewards);
-      if (!quiet) requestAnimationFrame(() => throwStars(art.current, 60, 360));
       return;
     }
     const left = sections.length - doneToday;
@@ -98,7 +109,9 @@ export function useCelebration(quiet: boolean) {
     <Dialog open={Boolean(reward)} onOpenChange={(isOpen) => !isOpen && next()}>
       {shown && (
         <DialogContent className="justify-items-center text-center" showCloseButton={false}>
-          <div ref={art}>{shown.art}</div>
+          <Prize key={rewards.length} quiet={quiet}>
+            {shown.art}
+          </Prize>
           <DialogTitle className="pr-0 text-3xl first-letter:uppercase">{shown.title}</DialogTitle>
           <DialogDescription>
             {shown.text} {reward.kind === "badge" && phrase}

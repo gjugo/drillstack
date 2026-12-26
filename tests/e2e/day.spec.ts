@@ -1,11 +1,9 @@
 import { and, eq, isNotNull } from "drizzle-orm";
 import type { Page } from "@playwright/test";
 
-import { answer as answers, question, quizSession, sessionItem, trackChoice } from "@/db/schema";
-import { defaultTimezone } from "@/config/settings";
-import { localDay } from "@/domain/day";
+import { answer as answers, question, sessionItem, trackChoice } from "@/db/schema";
 
-import { clickUntil, expect, test } from "./fixtures";
+import { clickUntil, expect, startMix, test } from "./fixtures";
 
 const card = (page: Page) => page.locator("[data-question]");
 
@@ -207,9 +205,7 @@ test("nothing that is sent for an unanswered question gives the answer away", as
 });
 
 test("a question counts as shown when it is opened, not when its page is loaded ahead", async ({ signedInPage: page, user, db }) => {
-  const day = localDay(defaultTimezone);
-  const [{ id: sessionId }] = await db.insert(quizSession).values({ userId: user.id, kind: "mix", day, mode: "quiz", required: 1 }).returning();
-  await db.insert(sessionItem).values({ sessionId, questionId: "bulk-java-1", position: 0 });
+  const sessionId = await startMix(db, user.id, ["bulk-java-1"]);
   const shown = () => db.$count(sessionItem, and(eq(sessionItem.sessionId, sessionId), isNotNull(sessionItem.shownAt)));
 
   const isAhead = (url: string, headers: Record<string, string>) => new URL(url).pathname === "/mix" && headers["next-router-prefetch"] !== undefined;
@@ -283,9 +279,7 @@ test("reading aloud ends when the page is left", async ({ signedInPage: page }) 
 test("another area can be chosen when the chosen one has no questions left", async ({ signedInPage: page, user, db }) => {
   await db.insert(trackChoice).values({ userId: user.id, area: "quiz", track: "java" });
   const ids = (await db.select({ id: question.id }).from(question).where(eq(question.trackId, "java"))).map((q) => q.id);
-  const day = localDay(defaultTimezone);
-  const [{ id: sessionId }] = await db.insert(quizSession).values({ userId: user.id, kind: "mix", day, mode: "quiz", required: ids.length }).returning();
-  await db.insert(sessionItem).values(ids.map((questionId, position) => ({ sessionId, questionId, position })));
+  const sessionId = await startMix(db, user.id, ids);
   await db.insert(answers).values(ids.map((questionId) => ({ userId: user.id, sessionId, questionId, isCorrect: true, points: 5, ranked: false })));
   await page.goto("/mix");
   await expect(page.getByText("There is nothing more to repeat for now.")).toBeVisible();

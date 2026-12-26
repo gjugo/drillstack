@@ -54,7 +54,7 @@ export function Drill() {
           y={y}
           width={1}
           height={1}
-          className={cn("animate-slide motion-reduce:animate-none", section ? "fill-band" : "fill-gold")}
+          className={cn("animate-slide", section ? "fill-band" : "fill-gold")}
           style={{ "--from": from, animationDelay: `${i * 90}ms` } as React.CSSProperties}
         />
       ))}

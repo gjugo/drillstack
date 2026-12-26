@@ -46,7 +46,6 @@ export function QuizPlayer(props: Props) {
   const [sent, setSent] = useState<GivenAnswer>();
   const [hasMovedOn, setHasMovedOn] = useState(false);
   const combo = useRef(0);
-  const card = useRef<HTMLElement>(null);
 
   const isAnswered = answered && (!hasMovedOn || answered.shown.question.id === props.question.id);
   const shown = isAnswered ? answered.shown : props;
@@ -60,7 +59,8 @@ export function QuizPlayer(props: Props) {
     lastId.current = q.id;
   }, [q.id]);
 
-  function submit(given: GivenAnswer) {
+  /** `from` is what was tapped; the stars come from there. */
+  function submit(given: GivenAnswer, from: Element) {
     setSent(given);
     run(
       () => answerAction({ sessionId: props.sessionId, questionId: q.id, given }),
@@ -69,11 +69,13 @@ export function QuizPlayer(props: Props) {
         setAnswered({ shown: props, result, given, phrase: props.quiet ? "" : pickPhrase(kind) });
         setHasMovedOn(false);
         combo.current = result.isCorrect ? combo.current + 1 : 0;
-        celebrate(result.celebration, card.current);
+        celebrate(result.celebration, from);
         if (props.quiet || result.celebration || !result.isCorrect) return;
         const cheer = combos[combo.current];
         if (cheer) toast(cheer, { description: "Keep going" });
-        throwStars(card.current, cheer ? 30 : 14, cheer ? 220 : 130);
+        // An ordinary right answer has its colour and its points; stars at every one would mean nothing.
+        if (cheer) throwStars(from, 30, 220);
+        else if (kind !== "right") throwStars(from, 14, 130);
       },
     );
   }
@@ -86,7 +88,6 @@ export function QuizPlayer(props: Props) {
   return (
     <>
       <SectionPage
-        ref={card}
         key={q.id}
         section={props.section}
         data-read-area
@@ -108,7 +109,7 @@ export function QuizPlayer(props: Props) {
       >
         {q.code && <CodeBlock code={q.code} />}
         {q.options ? (
-          <Options options={q.options} answered={isAnswered ? answered : undefined} given={given} onChoose={(option) => submit({ option })} />
+          <Options options={q.options} answered={isAnswered ? answered : undefined} given={given} onChoose={(option, from) => submit({ option }, from)} />
         ) : (
           <SelfJudged {...shown} answered={isAnswered ? answered : undefined} isJudged={Boolean(given)} onJudge={submit} />
         )}
@@ -124,7 +125,7 @@ export function QuizPlayer(props: Props) {
 }
 
 /** `given` is there as soon as it is sent, `answered` once the server has checked it. */
-function Options({ options, answered, given, onChoose }: { options: string[]; answered?: Answered; given?: GivenAnswer; onChoose: (index: number) => void }) {
+function Options({ options, answered, given, onChoose }: { options: string[]; answered?: Answered; given?: GivenAnswer; onChoose: (index: number, from: Element) => void }) {
   const chosen = given && "option" in given ? given.option : undefined;
   const buttons = useRef<HTMLDivElement>(null);
   usePageKeys((key) => {
@@ -141,7 +142,7 @@ function Options({ options, answered, given, onChoose }: { options: string[]; an
             text={option}
             state={answered ? checked : i === chosen ? "chosen" : "open"}
             disabled={given !== undefined}
-            onClick={() => onChoose(i)}
+            onClick={(e) => onChoose(i, e.currentTarget)}
           />
         );
       })}
@@ -150,7 +151,7 @@ function Options({ options, answered, given, onChoose }: { options: string[]; an
 }
 
 /** Flashcards and open prompts: look at the answer, then judge yourself. */
-function SelfJudged({ question: q, sessionId, answered, isJudged, onJudge }: Props & { answered?: Answered; isJudged: boolean; onJudge: (given: GivenAnswer) => void }) {
+function SelfJudged({ question: q, sessionId, answered, isJudged, onJudge }: Props & { answered?: Answered; isJudged: boolean; onJudge: (given: GivenAnswer, from: Element) => void }) {
   const { run, isPending } = useAction();
   const [revealed, setRevealed] = useState(q.solution);
   const [notes, setNotes] = useState("");
@@ -198,15 +199,15 @@ function SelfJudged({ question: q, sessionId, answered, isJudged, onJudge }: Pro
       {!answered && (
         <ActionBar>
           {isOpen ? (
-            <Button variant="section" size="lg" className="flex-1" disabled={isJudged} onClick={() => onJudge({ ticked })}>
+            <Button variant="section" size="lg" className="flex-1" disabled={isJudged} onClick={(e) => onJudge({ ticked }, e.currentTarget)}>
               Score my answer
             </Button>
           ) : (
             <>
-              <Button variant="outline" size="lg" className="flex-1" disabled={isJudged} onClick={() => onJudge({ knewIt: false })}>
+              <Button variant="outline" size="lg" className="flex-1" disabled={isJudged} onClick={(e) => onJudge({ knewIt: false }, e.currentTarget)}>
                 Missed it
               </Button>
-              <Button variant="section" size="lg" className="flex-1" disabled={isJudged} onClick={() => onJudge({ knewIt: true })}>
+              <Button variant="section" size="lg" className="flex-1" disabled={isJudged} onClick={(e) => onJudge({ knewIt: true }, e.currentTarget)}>
                 Knew it
               </Button>
             </>
@@ -231,19 +232,21 @@ function After({ onNext, isMoving, ...answered }: Answered & { onNext: () => voi
   const later: FeatureId[] = [...(isDesign ? (["simplify"] as const) : []), "walkthrough", "ask"];
   return (
     <>
-      {(phrase || result.bonus > 0 || result.returnsOn) && (
-        <p data-no-read>
-          {[
-            phrase,
-            result.bonus > 0 && `+${result.bonus} points for the finished review.`,
-            result.returnsOn && `Comes back on ${formatDay(result.returnsOn, { weekday: "long", day: "numeric", month: "long" })}.`,
-          ]
-            .filter(Boolean)
-            .join(" ")}
-        </p>
-      )}
-      <Explanation solution={result.solution} />
-      <SoonRow features={later} />
+      <div className="flex animate-appear flex-col gap-6">
+        {(phrase || result.bonus > 0 || result.returnsOn) && (
+          <p data-no-read>
+            {[
+              phrase,
+              result.bonus > 0 && `+${result.bonus} points for the finished review.`,
+              result.returnsOn && `Comes back on ${formatDay(result.returnsOn, { weekday: "long", day: "numeric", month: "long" })}.`,
+            ]
+              .filter(Boolean)
+              .join(" ")}
+          </p>
+        )}
+        <Explanation solution={result.solution} />
+        <SoonRow features={later} />
+      </div>
       <ActionBar>
         <p role="status" className={cn("min-w-0 flex-1 text-lg leading-tight font-extrabold", result.isCorrect ? "text-success" : "text-destructive")}>
           {verdict(answered)}

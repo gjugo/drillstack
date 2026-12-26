@@ -256,7 +256,7 @@ One answer of a quiz question, the same on the landing page and in the app.
 ### Calendar
 14 weeks as a grid of days, each day one cell, with white lines at 40%. Today is a yellow cell. The days on which the question returns are white cells with the number of days waited in blue. The weeks run from left to right from 768px and from top to bottom on phones.
 
-The days come from the scheduling rules of the app, not from fixed numbers. When the answer changes, the colours of the cells change over 300ms. The calendar is hidden from screen readers; the list of waits next to it says the same in text.
+The days come from the scheduling rules of the app, not from fixed numbers. After each answer the days light up in order, 70ms apart, so that a right answer also shows something. The calendar is hidden from screen readers; the list of waits next to it says the same in text.
 
 ### Track list
 Very large names between strong lines, each row 2 cells high. Two columns from 768px, read from top to bottom.
@@ -281,6 +281,8 @@ Phone first. Every screen answers one question: what do I do now?
 - **Controls:** 44px high or more, 2px borders. A chosen toggle or switch is filled with the band colour.
 - **Press:** what is tapped shows it at once, because a phone has no hover. Buttons shrink; fields, answers, toggles and tabs get darker and keep their size, so they stay on the grid. The colours are `bg-press` and, on a field in colour, `bg-band-press`.
 - **Motion:** one curve, `--ease-out`, for everything except the flight of the stars. Name the properties of a transition, never `transition-all`. Lesson steps, navigation and tabs change without animation. With reduced motion nothing moves; animations started by code ask `prefersLessMotion`.
+- **What appears:** text that an action brings (an explanation, an open fold or area) fades in within 150ms and does not move; that is `animate-appear`. The main action is there at once. Only "Read" (200ms) and a reward (350ms) also grow a little.
+- **Stars:** they fly from what was tapped, and only for a hard question, a comeback, several right answers in a row, a finished part or a reward.
 - **Public pages** (`Gate`): sign-in, the start as a guest and the consent page show the word DRILL above one task, with a magenta action.
 
 ## Do's and Don'ts

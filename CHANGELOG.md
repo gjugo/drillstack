@@ -7,6 +7,11 @@ One dated entry of 2–3 lines per implementation, newest first.
 The chosen answer is marked while the server checks it, and buttons, fields and tabs show that they are pressed, also on a phone.
 On Today a letter of DRILL rises when its part has progressed. Transitions share one curve; `DESIGN.md` has the rules.
 
+## 2026-12-26: Motion that explains or confirms
+
+On the start page the days of the calendar light up in order after an answer. An area of the Library shows that it is being opened, and explanations, folds and "Read" fade in.
+Stars now come from the answer itself, for hard questions, comebacks, series and finished parts only; every reward gets its own.
+
 ## 2026-12-26: Terms, as a first draft
 
 `/terms` says what guests and people with an account can expect and what is not allowed. The start as a guest, the sign-in page, the settings and the start page link to it.
