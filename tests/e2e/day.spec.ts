@@ -353,6 +353,8 @@ test("after a wrong answer a small screen shows the reason and the right answer"
   await page.setViewportSize(smallPhone);
   await startMix(db, user.id, ["bulk-java-1", "bulk-java-2"]);
   await page.goto("/mix");
+  // As tall as a real question with code. The made-up one is so short that everything fits without scrolling.
+  await page.addStyleTag({ content: "main h1 { padding-bottom: 14rem }" });
   await clickUntil(page, "Wrong 1", () => expect(page.getByRole("button", { name: "Next question" })).toBeVisible({ timeout: 2000 }));
   const bar = page.getByRole("button", { name: "Next question" });
   const reason = page.getByText("Secret reason bulk-java-1.");
