@@ -2,6 +2,10 @@
 
 One dated entry of 2–3 lines per implementation, newest first.
 
+## 2026-12-26: Screenshots in the README
+
+The README shows the landing page and Today. The pictures are in `docs/images` and were taken with made-up content.
+
 ## 2026-12-26: The app answers every tap
 
 The chosen answer is marked while the server checks it, and buttons, fields and tabs show that they are pressed, also on a phone.

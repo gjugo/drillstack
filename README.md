@@ -2,9 +2,13 @@
 
 **Learn it. Drill it. Own it.**
 
+![The landing page: the word DRILL in large blue letters above the five parts of a day](docs/images/landing.png)
+
 A web app for practising technical interviews: quiz questions, tutorials, coding examples and system designs across ten tracks such as Java, Spring, React, security and system design. Your answers earn points, and daily reviews build a streak.
 
 **Status:** a full day of practice works: daily review, tutorials, mixed practice, coding examples, system designs and rewards. Several users can work side by side, each with their own progress. Claude can add new content through an MCP server. Buttons marked "Soon" have no function yet. It runs on your own computer and can be [deployed to Vercel](docs/deployment.md). The full plan is in [docs/planning/drillstack-build-plan.md](docs/planning/drillstack-build-plan.md).
+
+![The Today page: two of five parts are done, and mixed practice is next](docs/images/today.png)
 
 ## Tech stack
 
