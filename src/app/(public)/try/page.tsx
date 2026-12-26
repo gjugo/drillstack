@@ -23,9 +23,14 @@ export default function TryPage() {
       <Suspense>
         <Start />
       </Suspense>
-      <p className="border-t pt-3">
-        We need a cookie to recognise you. <TextLink href="/privacy">What we store about you</TextLink>
-      </p>
+      <div className="border-t pt-3">
+        <p>
+          We need a cookie to recognise you. <TextLink href="/privacy">What we store about you</TextLink>
+        </p>
+        <p>
+          When you start, you accept the <TextLink href="/terms">terms</TextLink>.
+        </p>
+      </div>
     </Gate>
   );
 }

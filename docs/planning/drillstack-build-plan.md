@@ -318,7 +318,7 @@ The scheduled tasks connect to `https://<domain>/api/mcp` as a custom connector 
 - Return clear messages such as `question 4: wrong options must be different`, so Claude can correct the item and try again.
 - Saving the same id with the same content returns `unchanged`. Existing content changes only with `replace: true`.
 - Write one `content_import` row per item. An admin page lists the last 14 days.
-- Items go `live` at once while you are the only user. Before opening registration, switch new items to `draft` with a one-click release in the admin page.
+- Items go `live` at once, also with other users. With `NEW_CONTENT=draft` they wait for a one-click release in the admin page.
 
 **Access**
 
@@ -613,13 +613,13 @@ Registration stays closed until the open points of step 6d are done.
 - [x] Prepare the domain: DNS records, Vercel with a valid certificate, and the sender verified in Resend.
 - [x] Move to the domain: `BETTER_AUTH_URL` and the sender (`EMAIL_FROM`) changed in Vercel, Claude connected again at the new `/api/mcp`, and the four tasks and the uptime check point to the new address (26 December 2026).
 - [x] Send visitors of the free address on to the new one, because they cannot sign in there. Part of step 6f.
-- [ ] Privacy page and terms. Users in the EU mean GDPR applies; have the texts checked. The privacy page is there, but nobody has checked it yet; the terms are missing.
+- [ ] Privacy page and terms. Users in the EU mean GDPR applies; have the texts checked. The privacy page is there, and so is a first draft of the terms (26 December 2026), but nobody qualified has checked either yet.
 - [x] Protection against bots at registration: Cloudflare Turnstile, for guests and for sign-in links. It works once its keys are set.
 - [x] Visitors can use the app without registration (changed on 25 December 2026, instead of fixed samples). They get a funny name that they cannot change and one of everything a day; they see the leaderboard but are not on it. Registering keeps their progress and lifts the limits. ADR 0012.
 - [x] Switch guests on in production: Cloudflare keys, `PRIVACY_CONTACT` and `GUESTS=open` in Vercel. On since 26 December 2026.
 - [x] Overview of users for the admin, see step 6e.
 - [x] Landing page: the start page explains the app and lets visitors begin as guests (26 December 2026).
-- [ ] Switch new content to `draft` with release in the admin page.
+- [x] New content goes live without approval (decided on 26 December 2026). Approval stays an option: `NEW_CONTENT=draft` in Vercel and a new deployment, then the admin releases new and corrected items at `/admin`.
 - [ ] Move from Vercel Hobby to Pro if there is anything commercial about it; Hobby is for personal, non-commercial use only.
 - [ ] Invite three people first, then open registration. The way to let them in while registration is closed is step 6f.
 
@@ -697,7 +697,6 @@ The admin enters an e-mail address under `/admin/users`. Its owner can then regi
 *Before the first invitation goes out*
 
 - The terms exist, and somebody qualified has checked them and the privacy page.
-- `NEW_CONTENT=draft` is set in Vercel, and the admin releases new content every morning. Without the release nothing new appears.
 
 **Done when:** an invited person can register in production, nobody else can, and the free address leads to the new one.
 

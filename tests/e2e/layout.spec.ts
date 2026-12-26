@@ -35,7 +35,7 @@ for (const width of [390, 900])
       await expect(page.locator("main h1")).toBeVisible();
       await check(page, path);
     };
-    for (const path of ["/", "/privacy", "/sign-in", "/try"]) await look(path);
+    for (const path of ["/", "/privacy", "/terms", "/sign-in", "/try"]) await look(path);
     await startAsGuest(page);
     await clickUntil(page, "Java", () => expect(page.getByRole("button", { name: "Start with my first tutorial" })).toBeEnabled({ timeout: 1000 }));
     await page.getByRole("button", { name: "Start with my first tutorial" }).click();

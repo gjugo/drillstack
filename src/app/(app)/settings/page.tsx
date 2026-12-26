@@ -79,7 +79,10 @@ export default async function SettingsPage() {
           Download my data
         </a>
         <DeleteAccount confirmation={deletionPhrase(user)} />
-        <TextLink href="/privacy">Privacy</TextLink>
+        <div className="flex gap-6">
+          <TextLink href="/privacy">Privacy</TextLink>
+          <TextLink href="/terms">Terms</TextLink>
+        </div>
       </Panel>
     </Page>
   );

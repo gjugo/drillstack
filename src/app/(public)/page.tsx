@@ -107,6 +107,7 @@ export default function LandingPage() {
           <p className="font-bold">{site.tagline}</p>
           <nav className="flex gap-6">
             <TextLink href="/privacy">Privacy</TextLink>
+            <TextLink href="/terms">Terms</TextLink>
             <TextLink href="/styleguide">Style guide</TextLink>
           </nav>
         </footer>

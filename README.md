@@ -26,7 +26,7 @@ pnpm install
 pnpm db:up      # starts Postgres, runs the migrations, creates .env.local
 ```
 
-Set `ADMIN_EMAIL` in `.env.local` to your e-mail address. That account becomes the admin. Nobody else can register unless you change `REGISTRATION`, see below. Then:
+Set `ADMIN_EMAIL` in `.env.local` to your e-mail address. That account becomes the admin. Nobody else can register unless you invite them or change `REGISTRATION`, see [Settings](#settings). Then:
 
 ```bash
 pnpm db:seed    # optional: imports the content, see below
@@ -43,17 +43,27 @@ To sign in, enter your address on the sign-in page and open the link printed in 
 
 ## Settings
 
-These are in `.env.local`. Restart the app after a change.
+Locally these are in `.env.local`; restart the app after a change. In production they are in Vercel, and a change needs a new deployment: see [docs/deployment.md](docs/deployment.md).
 
-| Setting | Values |
+**Switches** change how the app behaves:
+
+| Setting | Default | Other value |
+|---|---|---|
+| `REGISTRATION` | `closed`: only the admin, existing accounts and people invited at `/admin/users` can sign in | `open`: anyone can create an account |
+| `GUESTS` | `closed`: the app needs an account | `open`: visitors can use it without one, with one of everything a day. A public address then also needs the Turnstile keys and `PRIVACY_CONTACT` |
+| `NEW_CONTENT` | `live`: what Claude saves is visible at once, without approval | `draft`: new and corrected items wait at `/admin` until the admin releases them |
+
+**Keys and texts** switch something on when they are set. All are empty by default:
+
+| Setting | What it does |
 |---|---|
-| `REGISTRATION` | `closed` (default): only the admin and existing accounts can sign in. `open`: anyone can create an account |
-| `GUESTS` | `closed` (default). `open`: visitors can use the app without an account, with one of everything a day |
-| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Both together let Cloudflare check that a person starts as a guest or asks for a link. Empty by default |
-| `PRIVACY_CONTACT` | Who is responsible for the data, as shown on the privacy page. Empty by default |
-| `NEW_CONTENT` | `live` (default): what Claude saves is visible at once. `draft`: it waits at `/admin` until the admin releases it |
-| `RESEND_API_KEY`, `EMAIL_FROM` | Sends sign-in links by e-mail instead of printing them. Empty by default |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Both together add "Continue with Google". Empty by default |
+| `RESEND_API_KEY` | Sends sign-in links by e-mail instead of printing them in the terminal, and tells the admin about new accounts. Needed at a public address |
+| `EMAIL_FROM` | The sender of these e-mails. Without it Resend's test sender is used, which reaches only the owner of the Resend account |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Both together add "Continue with Google" |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Both together let Cloudflare check that a person starts as a guest or asks for a link |
+| `PRIVACY_CONTACT` | Who runs the app, as shown on the privacy page and in the terms |
+
+**Always needed:** `ADMIN_EMAIL` (this account becomes the admin), `BETTER_AUTH_URL` (the address of the app), `BETTER_AUTH_SECRET` and `DATABASE_URL`. `pnpm db:up` fills in all but the first.
 
 ## New content from Claude
 

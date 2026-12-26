@@ -41,9 +41,10 @@ async function Registration() {
       <p>{isOpen ? "New here? The same link creates your account." : "New accounts need an invitation for now. If you have one, the same link creates your account."}</p>
       {user?.isAnonymous && <p>Open the link in this browser, {user.name}, or your progress as a guest stays behind.</p>}
       {!user && GUESTS === "open" && <TextLink href="/try">Try it without an account</TextLink>}
-      <TextLink href="/privacy" >
-        Privacy
-      </TextLink>
+      <p>
+        When you create an account, you accept the <TextLink href="/terms">terms</TextLink>.
+      </p>
+      <TextLink href="/privacy">Privacy</TextLink>
     </div>
   );
 }
