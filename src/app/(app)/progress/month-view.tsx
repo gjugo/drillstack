@@ -37,15 +37,15 @@ export function MonthView({ back, ...progress }: PeriodProps) {
               <span aria-hidden className="leading-none font-bold tabular-nums">
                 {Number(day.slice(8))}
               </span>
-              {!isFull && day <= today && <DayCells done={done.get(day)} className="h-2 flex-1" />}
+              {!isFull && day <= today && <DayCells done={done.get(day)?.parts} className="h-2 flex-1" />}
               <span className="sr-only">
-                {formatDay(day, { day: "numeric", month: "long" })}: {day > today ? "still to come" : `${sectionsDone(done, day)} of ${sections.length} done`}
+                {formatDay(day, { day: "numeric", month: "long" })}: {day > today ? "still to come" : isFull ? "a full day" : `${sectionsDone(done, day)} of ${sections.length} done`}
               </span>
             </div>
           );
         })}
       </div>
-      <p className="text-muted-foreground">Each day shows the sections finished in their colours; a gold day has all of them.</p>
+      <p className="text-muted-foreground">Each day shows the sections finished in their colours; on a gold day everything there was to do is done.</p>
       <Goal prize="trophy" period={days} done={done} today={today} />
       <Summary word="month" period={days} before={daysOfMonth(addMonths(month, -1))} {...progress} />
     </div>

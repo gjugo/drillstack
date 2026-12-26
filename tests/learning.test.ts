@@ -1,11 +1,12 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { beforeEach, expect, test } from "vitest";
 
 import type { Database } from "@/db/client";
-import { contentDone, dailyProgress, lesson } from "@/db/schema";
+import { contentDone, dailyProgress, lesson, question, tutorial } from "@/db/schema";
 import { chooseTrack, getChosenTracks, setTopicState } from "@/services/choices";
-import { finishContent, getLesson, getLessons, getTutorial, getTutorials } from "@/services/learning";
+import { finishContent, getLesson, getLessons, getTutorial, getTutorials, reopenContent } from "@/services/learning";
 import { getProgress } from "@/services/progress";
+import { finishItem } from "@/services/today";
 import { getSettings, saveSettings } from "@/services/users";
 
 import { createFilledDb, today } from "./db";
@@ -18,8 +19,8 @@ beforeEach(async () => {
 
 test("tutorials: next, read today, and extra parts only for a priority topic", async () => {
   expect((await getTutorials("ann", db)).next?.id).toBe("java-01");
-  const celebration = await finishContent("ann", "tutorial", "java-01", db);
-  expect(celebration).toEqual({ section: "tutorial", doneToday: 1, rewards: [] });
+  const celebration = await finishItem("ann", "tutorial", "java-01", db);
+  expect(celebration).toEqual({ section: "tutorial", doneToday: 1, available: 5, rewards: [] });
   expect(await getTutorials("ann", db)).toMatchObject({ doneToday: [{ id: "java-01" }], next: null });
   await setTopicState("ann", ["java-01"], "priority", db);
   expect((await getTutorials("ann", db)).next?.id).toBe("java-01-p2");
@@ -82,8 +83,54 @@ test("the last of five sections wins the badge", async () => {
   await db.insert(dailyProgress).values({ userId: "ann", day: today, reviewDone: true, mixDone: true });
   await finishContent("ann", "tutorial", "java-01", db);
   await finishContent("ann", "code", "java-01", db);
-  const celebration = await finishContent("ann", "design", "aws-01", db);
+  const celebration = await finishItem("ann", "design", "aws-01", db);
   expect(celebration).toMatchObject({ section: "design", doneToday: 5, rewards: [{ kind: "badge" }] });
-  expect((await getProgress("ann", db)).done.get(today)?.size).toBe(5);
+  expect((await getProgress("ann", db)).done.get(today)?.parts.size).toBe(5);
   expect((await getProgress("bob", db)).done.size).toBe(0);
+});
+
+test("nothing left to do makes a full day, even when a part had nothing to offer", async () => {
+  await db.update(lesson).set({ status: "retired" }).where(and(eq(lesson.kind, "code"), eq(lesson.id, "java-01")));
+  await db.insert(dailyProgress).values({ userId: "ann", day: today, reviewDone: true, mixDone: true });
+  expect(await finishItem("ann", "tutorial", "java-01", db)).toMatchObject({ doneToday: 3, available: 4, rewards: [] });
+  expect(await finishItem("ann", "design", "aws-01", db)).toMatchObject({ doneToday: 4, available: 4, rewards: [{ kind: "badge" }] });
+  expect((await getProgress("ann", db)).done.get(today)).toMatchObject({ isFull: true });
+  // What is written later does not take the day away again.
+  await db.update(lesson).set({ status: "live" }).where(and(eq(lesson.kind, "code"), eq(lesson.id, "java-01")));
+  expect((await getProgress("ann", db)).done.get(today)).toMatchObject({ isFull: true });
+});
+
+test("what was finished today can be undone, and the day is not full any more", async () => {
+  await db.update(lesson).set({ status: "retired" }).where(and(eq(lesson.kind, "code"), eq(lesson.id, "java-01")));
+  await db.insert(dailyProgress).values({ userId: "ann", day: today, reviewDone: true, mixDone: true });
+  await finishItem("ann", "tutorial", "java-01", db);
+  await finishItem("ann", "design", "aws-01", db);
+  await reopenContent("ann", "design", "aws-01", db);
+  const day = (await getProgress("ann", db)).done.get(today)!;
+  expect([...day.parts]).toEqual(["review", "mix", "tutorial"]);
+  expect(day.isFull).toBe(false);
+  expect((await getLessons("ann", "design", db)).next?.id).toBe("aws-01");
+});
+
+test("only the own items of today can be undone", async () => {
+  await db.insert(contentDone).values({ userId: "ann", kind: "code", contentId: "java-01", doneOn: "2026-01-01" });
+  await finishContent("bob", "tutorial", "java-01", db);
+  await expect(reopenContent("ann", "code", "java-01", db)).rejects.toThrow("today");
+  await expect(reopenContent("ann", "tutorial", "java-01", db)).rejects.toThrow("today");
+  expect(await db.$count(contentDone)).toBe(2);
+});
+
+test("a newcomer begins with a tutorial that has questions, even if another one is earlier in the order", async () => {
+  const next = async () => (await getTutorials("ann", db)).next?.id;
+  const [general] = await db.select().from(question).where(eq(question.id, "java-018"));
+  const [records] = await db.select().from(tutorial).where(eq(tutorial.id, "java-01"));
+  await db.update(question).set({ status: "retired" }).where(eq(question.topicId, "java-01"));
+  await db.insert(tutorial).values({ ...records, id: "java-02", topicId: "java-02" });
+  expect(await next()).toBe("java-01"); // none has questions: the usual order
+  await db.insert(question).values({ ...general, id: "new", promptHash: "new", topicId: "java-02", tutorialId: "java-02" });
+  expect(await next()).toBe("java-02");
+  await finishContent("ann", "tutorial", "java-02", db);
+  expect(await next()).toBe("java-01");
+  const topics = (await getTutorials("ann", db)).tracks[0].topics;
+  expect(topics.slice(0, 2).map((t) => t.parts[0].hasQuestions)).toEqual([false, true]);
 });

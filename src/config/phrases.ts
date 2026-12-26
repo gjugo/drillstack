@@ -34,7 +34,7 @@ export const phrases = {
     "Same question, new you.",
   ],
   wrong: [
-    "Not today. It’ll be back tomorrow. 😉",
+    "Not today. 😉",
     "That’s a feature, not a bug.",
     "404: answer not found. Yet.",
     "Good thing this isn’t production.",

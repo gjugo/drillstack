@@ -99,6 +99,12 @@ export async function clickUntil(page: Page, name: string | RegExp, result: () =
   }).toPass({ timeout: 15_000 });
 }
 
+/** Reads to the end of a tutorial, where its button marks it as read, and clicks that. */
+export async function markAsRead(page: Page, result: () => Promise<void>) {
+  await page.getByRole("link", { name: "All tutorials" }).scrollIntoViewIfNeeded(); // below the end of the text
+  await clickUntil(page, "Mark as read", result);
+}
+
 /** From the page where visitors become guests to the first steps. */
 export const startAsGuest = (page: Page) =>
   clickUntil(page, "Start as a guest", () => expect(page).toHaveURL(/\/welcome$/, { timeout: 3000 }));

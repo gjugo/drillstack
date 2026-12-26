@@ -1,10 +1,13 @@
 import { sections, type SectionId } from "@/config/sections";
 import { getDb, type Database } from "@/db/client";
-import { nextPart, type PartState } from "@/domain/next-part";
+import { dailyProgress } from "@/db/schema";
+import { countParts, nextPart, type PartState } from "@/domain/next-part";
+import { newRewards, sectionsDone } from "@/domain/rewards";
 
-import { getLessons, getTutorials } from "./learning";
-import { getProgress } from "./progress";
-import { getQuizShares, hasSet } from "./quiz";
+import { finishContent, getLessons, getTutorials, type ContentKind } from "./learning";
+import { getDone, getProgress, type Celebration, type FinishedPart } from "./progress";
+import { getQuizShares, hasSet, submitAnswer, type GivenAnswer } from "./quiz";
+import { asUser } from "./users";
 
 type Part = PartState & {
   /** The tutorial or lesson that waits. */
@@ -15,7 +18,7 @@ type Part = PartState & {
 
 async function getState(userId: string, db: Database) {
   const [progress, shares] = await Promise.all([getProgress(userId, db), getQuizShares(userId, db)]);
-  const finished = progress.done.get(progress.today);
+  const finished = progress.done.get(progress.today)?.parts;
 
   async function load(id: SectionId): Promise<Part> {
     if (id === "review" || id === "mix") {
@@ -34,7 +37,7 @@ async function getState(userId: string, db: Database) {
 export async function getTodaysParts(userId: string, db: Database = getDb()) {
   const { progress, load } = await getState(userId, db);
   const parts = Object.fromEntries(await Promise.all(sections.map(async ({ id }) => [id, await load(id)] as const))) as Record<SectionId, Part>;
-  return { progress, parts, next: nextPart(parts) };
+  return { progress, parts, available: countParts(parts), next: nextPart(parts) };
 }
 
 /** Only what is next, without a look at the parts after it. The same order as `nextPart`. */
@@ -48,3 +51,40 @@ export async function getNextPart(userId: string, db: Database = getDb()) {
   }
   return null;
 }
+
+/**
+ * What a finished part means for the day. If nothing else is left to do, the day
+ * is full, even when a part had nothing to offer. That is noted at this moment:
+ * nobody can tell later what there was to do.
+ */
+async function celebrate(userId: string, { section, day }: FinishedPart, db: Database): Promise<Celebration> {
+  const { progress, available: open } = await getTodaysParts(userId, db);
+  // A set of yesterday may be finished after midnight. What yesterday had to offer is not known any more.
+  const available = day === progress.today ? open : sections.length;
+  let done = progress.done;
+  const doneToday = sectionsDone(done, day);
+  if (doneToday >= available && doneToday < sections.length) {
+    await asUser(db, userId, (tx) =>
+      tx
+        .insert(dailyProgress)
+        .values({ userId, day, isFull: true })
+        .onConflictDoUpdate({ target: [dailyProgress.userId, dailyProgress.day], set: { isFull: true } }),
+    );
+    done = await getDone(db, userId);
+  }
+  return { section, doneToday, available, rewards: newRewards(done, day) };
+}
+
+/** Marks a tutorial as read or a lesson as done. */
+export async function finishItem(userId: string, kind: ContentKind, id: string, db: Database = getDb()) {
+  const finished = await finishContent(userId, kind, id, db);
+  return finished && celebrate(userId, finished, db);
+}
+
+/** Scores an answer, and says what it means for the day if it was the last one of its set. */
+export async function answerQuestion(userId: string, answer: { sessionId: string; questionId: string; given: GivenAnswer }, db: Database = getDb()) {
+  const { finished, ...result } = await submitAnswer(userId, answer, db);
+  return { ...result, celebration: finished && (await celebrate(userId, finished, db)) };
+}
+
+export type AnswerResult = Awaited<ReturnType<typeof answerQuestion>>;

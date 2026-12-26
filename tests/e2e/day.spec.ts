@@ -1,18 +1,18 @@
 import { and, eq, isNotNull } from "drizzle-orm";
 import type { Page } from "@playwright/test";
 
-import { answer as answers, question, sessionItem, trackChoice } from "@/db/schema";
+import { answer as answers, contentDone, question, sessionItem, trackChoice, tutorial } from "@/db/schema";
 
-import { clickUntil, expect, startMix, test } from "./fixtures";
+import { clickUntil, expect, markAsRead as readToEnd, startMix, test } from "./fixtures";
 
 const card = (page: Page) => page.locator("[data-question]");
 
 const markAsRead = (page: Page) =>
-  clickUntil(page, "Mark as read", () => expect(page.getByRole("status")).toHaveText("Read", { timeout: 2000 }));
+  readToEnd(page, () => expect(page.getByRole("status")).toHaveText("Read", { timeout: 2000 }));
 
 async function readTutorial(page: Page) {
   await page.goto("/tutorials/java-01");
-  await clickUntil(page, "Mark as read", () => expect(page.getByText("Its questions are part of your daily review.")).toBeVisible({ timeout: 2000 }));
+  await readToEnd(page, () => expect(page.getByText("Its questions are part of your daily review.")).toBeVisible({ timeout: 2000 }));
 }
 
 async function startReview(page: Page) {
@@ -28,7 +28,7 @@ async function answer(page: Page) {
   const model = page.getByRole("button", { name: "Show model answer" });
   await expect(right.or(model)).toBeVisible();
   if (await model.isVisible()) {
-    await clickUntil(page, "Show model answer", () => expect(score).toBeVisible({ timeout: 2000 }));
+    await clickUntil(page, "Show model answer", () => expect(page.getByRole("checkbox").first()).toBeVisible({ timeout: 2000 }));
     for (const point of await page.getByRole("checkbox").all()) await point.click();
     await score.click();
   } else await clickUntil(page, "Right", () => expect(page.getByRole("button", { name: /Next question|Finish/ })).toBeVisible({ timeout: 2000 }));
@@ -326,4 +326,106 @@ test("an unknown tutorial or lesson is not found", async ({ signedInPage: page }
     await page.goto(path);
     await expect(page.getByRole("heading", { name: "Not found" })).toBeVisible();
   }
+});
+
+/** A phone with little height, so that nothing fits on the screen as a whole. */
+const smallPhone = { width: 390, height: 560 };
+
+test("a tutorial is marked as read at its end, and that can be undone", async ({ signedInPage: page, user, db }) => {
+  await page.setViewportSize(smallPhone);
+  await page.goto("/tutorials/java-01");
+  const done = () => db.$count(contentDone, eq(contentDone.userId, user.id));
+  const read = page.getByRole("button", { name: "Mark as read" });
+  const readOn = page.getByRole("button", { name: "Continue" });
+  await expect(readOn).toBeVisible();
+  await expect(read).toHaveCount(0);
+  await expect(async () => {
+    if (await readOn.isVisible()) await readOn.click({ timeout: 500 });
+    await expect(read).toBeVisible({ timeout: 700 });
+  }).toPass();
+  expect(await done()).toBe(0);
+
+  await read.click();
+  await expect(page.getByRole("status")).toBeFocused();
+  expect(await done()).toBe(1);
+  await page.getByRole("button", { name: "Mark as not read" }).click();
+  await expect(read).toBeVisible();
+  expect(await done()).toBe(0);
+});
+
+test("after a wrong answer a small screen shows the reason and the right answer", async ({ signedInPage: page, user, db }) => {
+  await page.setViewportSize(smallPhone);
+  await startMix(db, user.id, ["bulk-java-1", "bulk-java-2"]);
+  await page.goto("/mix");
+  await clickUntil(page, "Wrong 1", () => expect(page.getByRole("button", { name: "Next question" })).toBeVisible({ timeout: 2000 }));
+  const bar = page.getByRole("button", { name: "Next question" });
+  const reason = page.getByText("Secret reason bulk-java-1.");
+  await expect(async () => {
+    const [text, edge] = [(await reason.boundingBox())!, (await bar.boundingBox())!];
+    expect(text.y + text.height).toBeLessThan(edge.y - 12);
+  }).toPass({ timeout: 3000 });
+  await expect(page.getByRole("button", { name: "Right" })).toBeInViewport({ ratio: 1 });
+});
+
+test("the keyboard keeps its place from one question to the result", async ({ signedInPage: page, user, db }) => {
+  await startMix(db, user.id, ["bulk-java-1", "bulk-java-2", "design-o01"]);
+  await page.goto("/mix");
+  const title = page.getByRole("heading", { level: 1 });
+  await clickUntil(page, "Wrong 1", () => expect(page.getByRole("button", { name: "Next question" })).toBeFocused({ timeout: 2000 }));
+  await page.keyboard.press("Enter");
+  await expect(title).toHaveText("What does bulk-java-2 ask?");
+  await expect(title).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("group", { name: "Answers" }).getByRole("button").first()).toBeFocused();
+  await page.getByRole("button", { name: "Right" }).press("Enter");
+  await page.getByRole("button", { name: "Next question" }).press("Enter");
+
+  await page.getByRole("button", { name: "Show model answer" }).press("Enter");
+  await expect(page.locator(":focus")).toHaveText("Model answer");
+  await page.getByRole("checkbox").first().press("Space");
+  await page.getByRole("button", { name: "Score my answer: 1 of 2" }).press("Enter");
+  await page.getByRole("button", { name: "Finish" }).press("Enter");
+  await expect(title).toHaveText("1 of 3 right");
+  await expect(title).toBeFocused();
+
+  // What was missed is there to read again.
+  await page.getByText("What does bulk-java-1 ask?").click();
+  await expect(page.getByText("Secret reason bulk-java-1.")).toBeVisible();
+  await expect(page.getByText("What does bulk-java-2 ask?")).toHaveCount(0);
+});
+
+test("an open prompt is not scored before its checklist has been seen", async ({ signedInPage: page, user, db }) => {
+  await page.setViewportSize({ width: 390, height: 420 });
+  await startMix(db, user.id, ["design-o01"]);
+  await page.goto("/mix");
+  const none = page.getByRole("button", { name: "I covered none of them" });
+  await clickUntil(page, "Show model answer", () => expect(page.getByText("Model answer", { exact: true })).toBeVisible({ timeout: 2000 }));
+  await expect(none).toHaveCount(0);
+  const readOn = page.getByRole("button", { name: "Continue" });
+  await expect(async () => {
+    if (await readOn.isVisible()) await readOn.click({ timeout: 500 });
+    await expect(none).toBeVisible({ timeout: 700 });
+  }).toPass();
+  expect(await db.$count(answers, eq(answers.userId, user.id))).toBe(0);
+  await none.click();
+  await expect(page.getByRole("button", { name: "Finish" })).toBeVisible();
+});
+
+test("a lesson opens again at the same step", async ({ signedInPage: page }) => {
+  await page.goto("/design/aws-01");
+  await clickUntil(page, "Next", () => expect(page.getByText("Step 2 of")).toBeVisible({ timeout: 1000 }));
+  await expect(page).toHaveURL(/\?step=2$/);
+  await page.reload();
+  await expect(page.getByText("Step 2 of")).toBeVisible();
+  await page.goto("/design/aws-01?step=99");
+  await expect(page.getByText("Step 1 of")).toBeVisible();
+});
+
+test("the review says when a tutorial that was read has no questions", async ({ signedInPage: page, user, db }) => {
+  // Retired, so that no other test comes across it; it still counts as read.
+  const [records] = await db.select().from(tutorial).where(eq(tutorial.id, "java-01"));
+  await db.insert(tutorial).values({ ...records, id: "java-03", topicId: "java-03", status: "retired" }).onConflictDoNothing();
+  await db.insert(contentDone).values({ userId: user.id, kind: "tutorial", contentId: "java-03", doneOn: "2026-01-01" });
+  await page.goto("/review");
+  await expect(page.getByText("What you have read has no questions yet.")).toBeVisible();
 });

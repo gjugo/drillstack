@@ -1,14 +1,14 @@
-import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 
 import { maxTutorialParts } from "@/content/common";
 import { getDb, type Database } from "@/db/client";
-import { contentDone, lesson, topic, tutorial } from "@/db/schema";
+import { contentDone, dailyProgress, lesson, question, topic, tutorial } from "@/db/schema";
 import { allowance } from "@/domain/allowance";
 import { nextContent, type ContentPlan } from "@/domain/next-content";
 
 import { getChosenTracks, getTopicStates } from "./choices";
 import { UserError } from "./errors";
-import { celebrate, getDone } from "./progress";
+import { getDone, newPart } from "./progress";
 import { asUser, getToday, isGuest } from "./users";
 
 export type LessonKind = (typeof lesson.$inferSelect)["kind"];
@@ -102,12 +102,24 @@ export async function getLessonPlan(userId: string, kind: LessonKind, db: Databa
 
 export type TopicItem = Awaited<ReturnType<typeof getTutorials>>["tracks"][number]["topics"][number];
 
+/** Tutorials whose questions can join the daily review. */
+async function getReviewable(db: Database) {
+  const rows = await db
+    .selectDistinct({ id: tutorial.id })
+    .from(tutorial)
+    // The same rule as in the quiz: its own questions, or general ones about its topic.
+    .innerJoin(question, sql`${question.tutorialId} = ${tutorial.id} or (${question.tutorialId} is null and ${question.topicId} = ${tutorial.topicId})`)
+    .where(and(eq(tutorial.status, "live"), eq(question.status, "live"), eq(question.type, "choice")));
+  return new Set(rows.map((r) => r.id));
+}
+
 /** All topics with the user's choices, what was read today and what comes next. */
 export async function getTutorials(userId: string, db: Database = getDb()) {
-  const [today, isGuestUser, { plan, tracks, states, history, topics }, tutorials] = await Promise.all([
+  const [today, isGuestUser, { plan, tracks, states, history, topics }, reviewable, tutorials] = await Promise.all([
     getToday(userId, db),
     isGuest(userId, db),
     getTutorialPlan(userId, db),
+    getReviewable(db),
     db
       .select({ id: tutorial.id, topicId: tutorial.topicId, part: tutorial.part, title: tutorial.title, minutes: tutorial.minutes })
       .from(tutorial)
@@ -116,11 +128,14 @@ export async function getTutorials(userId: string, db: Database = getDb()) {
   ]);
   const doneOn = new Map(history.map((h) => [h.id, h.doneOn]));
   const written = new Map(tutorials.map((t) => [t.id, t]));
+  // The first one has to lead to a review: "learn first, then be asked about it" is what a newcomer comes for.
+  const isFirst = !history.some((h) => reviewable.has(h.id));
+  const first = isFirst ? nextContent({ ...plan, isAvailable: (id) => written.has(id) && reviewable.has(id) }) : undefined;
   const { next, isUsedUp, isOpen } = allowance({
     isGuest: isGuestUser,
     history,
     today,
-    next: nextContent({ ...plan, isAvailable: (id) => written.has(id) }),
+    next: first ?? nextContent({ ...plan, isAvailable: (id) => written.has(id) }),
   });
   const trackOf = new Map(topics.map((t) => [t.id, tracks.find((x) => x.id === t.trackId)?.title ?? t.trackId]));
   const card = (id: string | undefined) => {
@@ -142,7 +157,7 @@ export async function getTutorials(userId: string, db: Database = getDb()) {
         state: states.get(id) ?? null,
         parts: tutorials
           .filter((x) => x.topicId === id)
-          .map((x) => ({ id: x.id, part: x.part, title: x.title, doneOn: doneOn.get(x.id) ?? null, isOpen: isOpen(x.id) })),
+          .map((x) => ({ id: x.id, part: x.part, title: x.title, doneOn: doneOn.get(x.id) ?? null, isOpen: isOpen(x.id), hasQuestions: reviewable.has(x.id) })),
       })),
     })),
   };
@@ -187,7 +202,7 @@ export async function getDoneOn(userId: string, kind: ContentKind, id: string, d
   return row?.doneOn ?? null;
 }
 
-/** Marks a tutorial as read or a lesson as done. A second time changes nothing. */
+/** Marks a tutorial as read or a lesson as done, and returns the part of the day this finished. A second time changes nothing. */
 export const finishContent = (userId: string, kind: ContentKind, id: string, db: Database = getDb()) =>
   asUser(db, userId, async (tx) => {
     const exists = kind === "tutorial" ? await getTutorial(id, "live", tx) : await getLesson(kind, id, "live", tx);
@@ -200,5 +215,18 @@ export const finishContent = (userId: string, kind: ContentKind, id: string, db:
     }
     const before = await getDone(tx, userId);
     await tx.insert(contentDone).values({ userId, kind, contentId: id, doneOn: today }).onConflictDoNothing();
-    return celebrate(before, await getDone(tx, userId), today);
+    return newPart(before, await getDone(tx, userId), today);
+  });
+
+/** Takes back what was finished today, for example by a stray tap. Earlier days stay as they are. */
+export const reopenContent = (userId: string, kind: ContentKind, id: string, db: Database = getDb()) =>
+  asUser(db, userId, async (tx) => {
+    const today = await getToday(userId, tx);
+    const removed = await tx
+      .delete(contentDone)
+      .where(and(eq(contentDone.userId, userId), eq(contentDone.kind, kind), eq(contentDone.contentId, id), eq(contentDone.doneOn, today)))
+      .returning();
+    if (!removed.length) throw new UserError("Only what you finished today can be undone.");
+    // There is something to do again.
+    await tx.update(dailyProgress).set({ isFull: false }).where(and(eq(dailyProgress.userId, userId), eq(dailyProgress.day, today)));
   });

@@ -196,6 +196,8 @@ export const dailyProgress = pgTable(
     points: integer("points").notNull().default(0),
     reviewDone: boolean("review_done").notNull().default(false),
     mixDone: boolean("mix_done").notNull().default(false),
+    // Everything there was to do is done, although not every part had something. Five finished parts need no mark.
+    isFull: boolean("is_full").notNull().default(false),
   },
   (t) => [primaryKey({ columns: [t.userId, t.day] })],
 );

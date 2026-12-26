@@ -8,7 +8,7 @@ import { newRewards, rewards, standing } from "./rewards";
 const all = new Set<SectionId>(sections.map((s) => s.id));
 /** This many full days in a row. */
 const full = (from: Day, count: number) =>
-  new Map(Array.from({ length: count }, (_, i) => [addDays(from, i), all] as const));
+  new Map(Array.from({ length: count }, (_, i) => [addDays(from, i), { parts: all }] as const));
 
 test("weeks start on Monday and months have their own length", () => {
   expect(weekOf("2026-12-27")).toEqual(weekOf("2026-12-21"));
@@ -27,9 +27,16 @@ test("tiers of medals and trophies", () => {
 });
 
 test("a day without all five sections wins nothing", () => {
-  const four = new Map([["2026-12-21", new Set<SectionId>(["review", "mix", "code", "design"])]]);
+  const four = new Map([["2026-12-21", { parts: new Set<SectionId>(["review", "mix", "code", "design"]) }]]);
   expect(newRewards(four, "2026-12-21")).toEqual([]);
   expect(rewards(four)).toEqual({ medals: [], trophies: [], badges: [0, 0, 0, 0, 0, 0, 0] });
+});
+
+test("a day on which everything there was to do is done counts like one with all five", () => {
+  const day = "2026-12-21";
+  const three = new Map([[day, { parts: new Set<SectionId>(["review", "mix", "tutorial"]), isFull: true }]]);
+  expect(newRewards(three, day)).toEqual([{ kind: "badge", weekday: 0 }]);
+  expect(rewards(three).badges).toEqual([1, 0, 0, 0, 0, 0, 0]);
 });
 
 test("a medal is new only on the day it is reached", () => {

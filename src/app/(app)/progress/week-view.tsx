@@ -36,7 +36,7 @@ export function WeekView({ back, ...progress }: PeriodProps) {
                 {title}
               </th>
               {week.map((day) => {
-                const isDone = done.get(day)?.has(id);
+                const isDone = done.get(day)?.parts.has(id);
                 return (
                   <td key={day} className="p-0.5">
                     <span className={cn("block aspect-square", isDone ? "bg-band" : "border-2", day > today && "border-dashed")}>

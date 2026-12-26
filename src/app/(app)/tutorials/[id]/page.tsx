@@ -8,6 +8,7 @@ import { DraftNote } from "@/components/learning/draft-note";
 import { FinishButton } from "@/components/learning/finish-button";
 import { NextPart } from "@/components/learning/next-part";
 import { PriorityToggle } from "@/components/learning/topic-controls";
+import { UndoButton } from "@/components/learning/undo-button";
 import { ReadAloud } from "@/components/read-aloud";
 import { ActionBar, BandTitle, SectionPage } from "@/components/page";
 import { SoonRow } from "@/components/soon-row";
@@ -15,9 +16,10 @@ import { Label, Links, Prose, Terms, TextLink } from "@/components/text";
 import { topicLevelNames } from "@/config/labels";
 import { cachedTutorial } from "@/lib/cached";
 import { withDraft } from "@/lib/drafts";
+import { endOfText } from "@/lib/end-of-text";
 import { requireUser } from "@/lib/session";
 import { getTutorial, getTutorials } from "@/services/learning";
-import { getSettings } from "@/services/users";
+import { getSettings, getToday } from "@/services/users";
 
 export const metadata: Metadata = { title: "Tutorial" };
 
@@ -27,7 +29,7 @@ export default async function TutorialPage({ params }: PageProps<"/tutorials/[id
   const found = await withDraft(user, await cachedTutorial(id), () => getTutorial(id, "draft"));
   if (!found) notFound();
   const { item: tutorial, isDraft } = found;
-  const [{ tracks, next }, { quiet }] = await Promise.all([getTutorials(user.id), getSettings(user.id)]);
+  const [{ tracks, next }, { quiet }, today] = await Promise.all([getTutorials(user.id), getSettings(user.id), getToday(user.id)]);
   const track = tracks.find((t) => t.id === tutorial.trackId)!;
   const topic = track.topics.find((t) => t.id === tutorial.topicId)!;
   const part = topic.parts.find((p) => p.id === id);
@@ -71,13 +73,16 @@ export default async function TutorialPage({ params }: PageProps<"/tutorials/[id
         <When title="Use it when" items={body.useWhen} icon={<Check aria-hidden className="mt-0.5 size-5 shrink-0 stroke-3 text-success" />} />
         <When title="Skip it when" items={body.avoidWhen} icon={<X aria-hidden className="mt-0.5 size-5 shrink-0 stroke-3 text-destructive" />} />
       </div>
-      <Prose className="bg-band p-4 text-lg font-bold text-white">Remember: {body.remember}</Prose>
+      <div id={endOfText}>
+        <Prose className="bg-band p-4 text-lg font-bold text-white">Remember: {body.remember}</Prose>
+      </div>
       <section>
         <Label>Official docs</Label>
         <Links items={body.docs} />
       </section>
       <div className="flex flex-col items-start gap-4 border-t pt-4" data-no-read>
-        {isDone && <p>Its questions are part of your daily review.</p>}
+        {isDone && <p>{part?.hasQuestions ? "Its questions are part of your daily review." : "It has no questions yet. They join your daily review as soon as they are written."}</p>}
+        {part?.doneOn === today && <UndoButton kind="tutorial" id={id} />}
         {/* The star changes which tutorial is the guest's one for today, and would take away the one they are reading. */}
         {(!user.isAnonymous || isDone) && <PriorityToggle topicId={topic.id} title={topic.title} state={topic.state} />}
         {isDone && next && <TextLink href={`/tutorials/${next.id}`}>Read another: {next.title}</TextLink>}

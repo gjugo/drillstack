@@ -4,7 +4,7 @@ import { defaultTimezone } from "@/config/settings";
 import { contentDone, dailyProgress } from "@/db/schema";
 import { localDay, weekOf } from "@/domain/day";
 
-import { clickUntil, expect, startMix, test } from "./fixtures";
+import { clickUntil, expect, markAsRead, startMix, test } from "./fixtures";
 
 type Star = { x: number; y: number };
 
@@ -63,7 +63,7 @@ test("each reward of a day comes with its own stars", async ({ signedInPage: pag
   );
   await page.goto("/tutorials/java-01");
   const dialog = page.getByRole("dialog");
-  await clickUntil(page, "Mark as read", () => expect(dialog.getByRole("heading", { name: /badge!$/ })).toBeVisible({ timeout: 2000 }));
+  await markAsRead(page, () => expect(dialog.getByRole("heading", { name: /badge!$/ })).toBeVisible({ timeout: 2000 }));
   await expect.poll(async () => (await stars()).length).toBe(60);
   await dialog.getByRole("button", { name: "And there is more…" }).click();
   await expect(dialog.getByRole("heading", { name: /medal!$/ })).toBeVisible();

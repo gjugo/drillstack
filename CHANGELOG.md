@@ -2,6 +2,11 @@
 
 One dated entry of 2–3 lines per implementation, newest first.
 
+## 2026-12-26: The answer teaches, and nothing is finished by accident
+
+After an answer the reason comes first and into view; the result lists what was missed. "Mark as read" waits for the end of the text and can be undone, a self-score of nothing has to be meant, and the keyboard keeps its place.
+A first tutorial has questions, a full day is everything there was to do (ADR 0014, new column `daily_progress.is_full`), and a lesson reopens at its step.
+
 ## 2026-12-26: Screenshots in the README
 
 The README shows the landing page and Today. The pictures are in `docs/images` and were taken with made-up content.

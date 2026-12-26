@@ -9,6 +9,7 @@ import { BandTitle, Heading, SectionPage } from "@/components/page";
 import { Figures } from "@/components/progress/figures";
 import { QuizOptions } from "@/components/quiz/options-panel";
 import { QuizPlayer } from "@/components/quiz/player";
+import { Misses } from "@/components/quiz/misses";
 import { StartButton } from "@/components/quiz/start-button";
 import { levelNames, modeNames } from "@/config/labels";
 import { plural } from "@/lib/plural";
@@ -49,15 +50,22 @@ export async function QuizScreen({ kind }: { kind: QuizKind }) {
 
 type Props<S extends Quiz["status"]> = { kind: QuizKind; quiz: Extract<Quiz, { status: S }>; tracks: Tracks | null };
 
-function Ready({ kind, quiz: { available, hasRead, settings }, tracks }: Props<"ready">) {
+function Ready({ kind, quiz: { available, hasRead, canReview, settings }, tracks }: Props<"ready">) {
   const { section, title, about, start } = texts[kind];
-  if (kind === "daily" && !hasRead)
+  if (kind === "daily" && !canReview)
     return (
       <SectionPage
         section={section}
         hasLetter
         band={
-          <Intro title={title} text="Your daily quiz repeats what your tutorials taught you. Read one and mark it as read to get your first questions.">
+          <Intro
+            title={title}
+            text={
+              hasRead
+                ? "What you have read has no questions yet. They join your review as soon as they are written. Another tutorial may have some already."
+                : "Your daily quiz repeats what your tutorials taught you. Read one and mark it as read to get your first questions."
+            }
+          >
             <LinkButton href="/tutorials" variant="paper" size="lg">
               Go to the tutorials
             </LinkButton>
@@ -116,11 +124,11 @@ const AreaFold = ({ tracks, isOpen }: { tracks: Tracks; isOpen?: boolean }) => (
   </Fold>
 );
 
-function Finished({ kind, quiz: { right, total, pointsToday, streak, missed, more, isLimited, settings }, tracks, next }: Props<"finished"> & { next: React.ReactNode }) {
+function Finished({ kind, quiz: { right, total, pointsToday, streak, comingBack, misses, more, isLimited, settings }, tracks, next }: Props<"finished"> & { next: React.ReactNode }) {
   const figures = [
     { value: pointsToday, label: "points today" },
     { value: streak, label: "day streak" },
-    { value: missed, label: "coming back tomorrow" },
+    { value: comingBack, label: "coming back tomorrow" },
   ];
   return (
     <SectionPage
@@ -145,6 +153,7 @@ function Finished({ kind, quiz: { right, total, pointsToday, streak, missed, mor
           </StartButton>
         )}
       </div>
+      <Misses items={misses} />
       {more > 0 ? (
         <Choices settings={settings} tracks={tracks} />
       ) : (

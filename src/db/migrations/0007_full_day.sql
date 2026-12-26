@@ -1,0 +1,1 @@
+ALTER TABLE "daily_progress" ADD COLUMN "is_full" boolean DEFAULT false NOT NULL;

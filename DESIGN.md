@@ -272,11 +272,13 @@ Phone first. Every screen answers one question: what do I do now?
 - **Navigation:** Today, Library, Progress, Settings. On phones a bar at the bottom with icons and names, 60px high; from 768px in the header. The current one is a block in the foreground colour. On screens with a task (a question, a tutorial, a lesson) the bar makes room for the action, and "← Today" leads back.
 - **Today:** the word DRILL, where each letter stands for a part of the day and fills with its colour as that part gets done. When there is more than on the last look, the colour rises (600ms). Below it the five parts as coloured fields. Only the next one is large and has a button. A part that is done, or has nothing to do, is paper with a border in its colour.
 - **Section page** (`SectionPage`): a band in the colour of the part with the title in white. On phones above the content, from 1024px 8 cells wide at the left, with the letter of the part. Text and lists stand on plain paper.
-- **Action bar** (`ActionBar`): the main action, at the lower edge of the screen however long the page is, below a strong line. After an answer it also says whether the answer was right.
+- **Action bar** (`ActionBar`): the main action, at the lower edge of the screen however long the page is, below a strong line. After an answer it also says whether the answer was right. An action that needs something to be read first is a quiet "Continue", which scrolls on, until the end has been in view (`useReadToEnd`).
+- **After an answer:** the reason first, then the joke and the date in muted text. On a phone the reason scrolls up to the middle, with the right answer still in view. The result lists what was missed.
+- **Focus:** where the content is replaced without a new page, the focus goes to the new title (`focusTitle`), the shown answer or the way on, never to the top.
 - **After a part:** the button leads to the next part of the day, in the colour of that part.
 - **Library:** today's item on the band, all areas below as rows between strong lines. A row opens in place; its switch says whether the area takes turns. What is not written yet is only counted.
 - **Folds** (`Fold`): settings and extra reading that are needed now and then take one line until they are opened.
-- **Progress as cells:** steps, days and weeks are square cells in the section colours. A full day is gold. There are no rings.
+- **Progress as cells:** steps, days and weeks are square cells in the section colours. A full day, on which everything there was to do is done, is gold. There are no rings.
 - **Parts of a page:** `Card` has no box, only a strong line above.
 - **Controls:** 44px high or more, 2px borders. A chosen toggle or switch is filled with the band colour.
 - **Press:** what is tapped shows it at once, because a phone has no hover. Buttons shrink; fields, answers, toggles and tabs get darker and keep their size, so they stay on the grid. The colours are `bg-press` and, on a field in colour, `bg-band-press`.

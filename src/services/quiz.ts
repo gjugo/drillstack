@@ -31,7 +31,7 @@ import { choicePoints, reviewBonus, scoreOpen, type QuestionLevel } from "@/doma
 import { getChosenTracks, getTopicStates } from "./choices";
 import { UserError } from "./errors";
 import { refuseGuest } from "./guests";
-import { celebrate, getDone, getTotals, type Celebration } from "./progress";
+import { getDone, getTotals, newPart, type FinishedPart } from "./progress";
 import { asUser, getSettings, getToday, isGuest, type Settings } from "./users";
 
 export type QuizKind = (typeof quizSession.$inferSelect)["kind"];
@@ -69,7 +69,7 @@ export type Solution = {
   tutorial: { id: string; title: string } | null;
 };
 
-export type AnswerResult = {
+export type ScoredAnswer = {
   isCorrect: boolean;
   points: number;
   bonus: number;
@@ -78,7 +78,8 @@ export type AnswerResult = {
   returnsOn: Day | null;
   solution: Solution;
   isLast: boolean;
-  celebration: Celebration | null;
+  /** The part of the day that this answer has finished. */
+  finished: FinishedPart | null;
 };
 
 /** The user's own judgement, or the option they chose. */
@@ -123,7 +124,7 @@ async function getPool(db: Database, userId: string) {
   }));
   const covered = questions.filter((q) => q.isCovered);
   // A review needs multiple choice: some topics have open prompts only.
-  return { questions, covered, canReview: covered.some((q) => q.type === "choice"), cards };
+  return { questions, covered, canReview: covered.some((q) => q.type === "choice"), hasRead: read.length > 0, cards };
 }
 
 type Pool = Awaited<ReturnType<typeof getPool>>;
@@ -285,6 +286,16 @@ async function getOptions(db: Database, sessionId: string, item: { position: num
   return fresh;
 }
 
+/** Missed questions with their answers, in this order. Only for questions that have been answered. */
+async function getMisses(db: Database, userId: string, ids: string[]) {
+  if (!ids.length) return [];
+  const rows = await db.select().from(question).where(inArray(question.id, ids));
+  const inOrder = ids.flatMap((id) => rows.find((q) => q.id === id) ?? []);
+  return Promise.all(
+    inOrder.map(async (q) => ({ id: q.id, prompt: q.prompt, code: q.body.code, solution: await getSolution(db, userId, q) })),
+  );
+}
+
 /** Where the user stands today: before, during or after the set. */
 export async function getQuiz(userId: string, kind: QuizKind, db: Database = getDb()) {
   const settings = await getSettings(userId, db);
@@ -293,7 +304,7 @@ export async function getQuiz(userId: string, kind: QuizKind, db: Database = get
   if (!session) {
     const pool = await getPool(db, userId);
     const ids = await pickSet(db, userId, kind, pool, today, settings);
-    return { status: "ready" as const, settings, available: ids.length, hasRead: pool.canReview };
+    return { status: "ready" as const, settings, available: ids.length, hasRead: pool.hasRead, canReview: pool.canReview };
   }
 
   const items = await getItems(db, session.id);
@@ -335,6 +346,7 @@ export async function getQuiz(userId: string, kind: QuizKind, db: Database = get
   // No answer closes the set if its last open question went back to draft.
   if (!session.completedAt) await closeSet(db, userId, kind, today);
   const answered = items.filter((i) => i.isCorrect !== null);
+  const missed = answered.filter((i) => !i.isCorrect);
   const { streak, pointsToday } = await getTotals(db, userId, today);
   const isLimited = await isGuest(userId, db);
   return {
@@ -342,7 +354,9 @@ export async function getQuiz(userId: string, kind: QuizKind, db: Database = get
     settings,
     right: answered.filter((i) => i.isCorrect).length,
     total: answered.length,
-    missed: answered.filter((i) => !i.isCorrect && i.type === "choice").length,
+    /** An open prompt has a rhythm of its own and is not back the next day. */
+    comingBack: missed.filter((i) => i.type === "choice").length,
+    misses: await getMisses(db, userId, missed.filter((i) => !i.isDraft).map((i) => i.questionId)),
     pointsToday,
     streak: streak.current,
     /** Guests get one set a day, whatever is left. */
@@ -438,7 +452,7 @@ export const submitAnswer = (
   userId: string,
   { sessionId, questionId, given }: { sessionId: string; questionId: string; given: GivenAnswer },
   db: Database = getDb(),
-): Promise<AnswerResult> =>
+): Promise<ScoredAnswer> =>
   asUser(db, userId, async (tx) => {
     const today = await getToday(userId, tx);
     const { session, item, question: q } = await getOwnItem(tx, userId, sessionId, questionId, today);
@@ -454,7 +468,7 @@ export const submitAnswer = (
     if (first) {
       const { isCorrect, points } = first;
       const returnsOn = card?.dueOn ?? null;
-      return { isCorrect, points, bonus: 0, isComeback: false, returnsOn, solution, isLast: await isLastOpen(), celebration: null };
+      return { isCorrect, points, bonus: 0, isComeback: false, returnsOn, solution, isLast: await isLastOpen(), finished: null };
     }
 
     const { isCorrect, points } = judge(q, { mode: session.mode, item }, given);
@@ -479,7 +493,7 @@ export const submitAnswer = (
       returnsOn: next.dueOn,
       solution,
       isLast: await isLastOpen(),
-      celebration: before && celebrate(before, await getDone(tx, userId), session.day),
+      finished: before && newPart(before, await getDone(tx, userId), session.day),
     };
   });
 

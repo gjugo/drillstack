@@ -36,7 +36,7 @@ export function RewardShelf({ done }: { done: DoneMap }) {
           ))}
         </Shelf>
         <p className="text-muted-foreground">
-          A full day has every section. Medals: bronze for {medal.bronze} full days in a week, silver for {medal.silver}, gold for{" "}
+          On a full day everything there is to do that day is done. Medals: bronze for {medal.bronze} full days in a week, silver for {medal.silver}, gold for{" "}
           {medal.gold}. Trophies: bronze for {trophy.bronze} full days in a month, silver for {trophy.silver}, gold for {trophy.gold}.
         </p>
     </div>

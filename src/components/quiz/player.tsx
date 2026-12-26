@@ -1,7 +1,8 @@
 "use client";
 
+import { ArrowDown } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { answerAction, revealAction } from "@/app/(app)/actions";
@@ -19,10 +20,14 @@ import type { FeatureId } from "@/config/features";
 import type { SectionId } from "@/config/sections";
 import { combos } from "@/config/phrases";
 import { formatDay } from "@/domain/day";
+import { focusTitle } from "@/lib/focus-title";
+import { prefersLessMotion } from "@/lib/motion";
 import { useAction } from "@/lib/use-action";
 import { usePageKeys } from "@/lib/use-page-keys";
+import { useReadToEnd } from "@/lib/use-read-to-end";
 import { cn } from "@/lib/utils";
-import type { AnswerResult, GivenAnswer, Quiz } from "@/services/quiz";
+import type { GivenAnswer, Quiz } from "@/services/quiz";
+import type { AnswerResult } from "@/services/today";
 
 import { AnswerOption } from "./answer-option";
 import { ReportButton } from "./report-button";
@@ -55,9 +60,21 @@ export function QuizPlayer(props: Props) {
   // The next question starts at the top, wherever the last one was left.
   const lastId = useRef(q.id);
   useEffect(() => {
-    if (lastId.current !== q.id) window.scrollTo(0, 0);
+    if (lastId.current !== q.id) {
+      window.scrollTo(0, 0);
+      focusTitle();
+    }
     lastId.current = q.id;
   }, [q.id]);
+
+  // After the last one the result takes the place of the player, and the button with the focus is gone.
+  const isFinishing = useRef(false);
+  useEffect(
+    () => () => {
+      if (isFinishing.current) focusTitle();
+    },
+    [],
+  );
 
   /** `from` is what was tapped; the stars come from there. */
   function submit(given: GivenAnswer, from: Element) {
@@ -82,11 +99,16 @@ export function QuizPlayer(props: Props) {
 
   function next() {
     setHasMovedOn(true);
+    isFinishing.current = Boolean(answered?.result.isLast);
     router.refresh();
   }
 
   return (
     <>
+      {/* It is there before its text, or screen readers would miss the first one. */}
+      <p role="status" className="sr-only">
+        {isAnswered && verdict(answered)}
+      </p>
       <SectionPage
         key={q.id}
         section={props.section}
@@ -157,6 +179,13 @@ function SelfJudged({ question: q, sessionId, answered, isJudged, onJudge }: Pro
   const [notes, setNotes] = useState("");
   const [ticked, setTicked] = useState<number[]>([]);
   const isOpen = q.type === "open";
+  const endOfChecklist = useId();
+
+  const solution = useRef<HTMLDivElement>(null);
+  const [wasRevealed] = useState(Boolean(revealed));
+  useEffect(() => {
+    if (revealed && !wasRevealed) solution.current?.focus({ preventScroll: true });
+  }, [revealed, wasRevealed]);
 
   if (!revealed)
     return (
@@ -178,7 +207,9 @@ function SelfJudged({ question: q, sessionId, answered, isJudged, onJudge }: Pro
   return (
     <>
       {notes && <Prose className="border-2 border-input p-4 text-muted-foreground">{notes}</Prose>}
-      <Prose className="border-2 border-section p-4 text-lg">{revealed.answer}</Prose>
+      <div ref={solution} tabIndex={-1} className="outline-none">
+        <Prose className="border-2 border-section p-4 text-lg">{revealed.answer}</Prose>
+      </div>
       {revealed.rubric && (
         <fieldset className="flex flex-col" disabled={isJudged}>
           <legend className="pb-1 font-bold">
@@ -194,14 +225,13 @@ function SelfJudged({ question: q, sessionId, answered, isJudged, onJudge }: Pro
               <span data-read>{point}</span>
             </label>
           ))}
+          <span id={endOfChecklist} />
         </fieldset>
       )}
       {!answered && (
         <ActionBar>
           {isOpen ? (
-            <Button variant="section" size="lg" className="flex-1" disabled={isJudged} onClick={(e) => onJudge({ ticked }, e.currentTarget)}>
-              Score my answer
-            </Button>
+            <ScoreButton end={endOfChecklist} ticked={ticked.length} total={revealed.rubric?.length ?? 0} disabled={isJudged} onScore={(from) => onJudge({ ticked }, from)} />
           ) : (
             <>
               <Button variant="outline" size="lg" className="flex-1" disabled={isJudged} onClick={(e) => onJudge({ knewIt: false }, e.currentTarget)}>
@@ -218,23 +248,52 @@ function SelfJudged({ question: q, sessionId, answered, isJudged, onJudge }: Pro
   );
 }
 
+/** Leads to the checklist first. A score of nothing is possible, but it has to be meant. */
+function ScoreButton({ end, ticked, total, disabled, onScore }: { end: string; ticked: number; total: number; disabled: boolean; onScore: (from: Element) => void }) {
+  const { hasSeenEnd, readOn } = useReadToEnd(end);
+  const canScore = hasSeenEnd || ticked > 0;
+  return (
+    <Button variant={ticked ? "section" : "outline"} size="lg" className="flex-1" disabled={disabled} onClick={(e) => (canScore ? onScore(e.currentTarget) : readOn())}>
+      {ticked ? `Score my answer: ${ticked} of ${total}` : canScore ? "I covered none of them" : "Continue"}
+      {!canScore && <ArrowDown aria-hidden />}
+    </Button>
+  );
+}
+
 function verdict({ shown, result }: Answered) {
   if (shown.question.type === "open") return result.isCorrect ? "Solid answer" : "Worth another pass";
   return result.isCorrect ? "Correct" : "Not quite";
+}
+
+/**
+ * On a phone the reason would start below the screen. It comes up to the middle,
+ * but the right answer stays in view above it.
+ */
+function showExplanation(explanation: Element) {
+  const right = document.querySelector("[data-state=right]");
+  const wanted = explanation.getBoundingClientRect().top - innerHeight / 2;
+  const allowed = right ? right.getBoundingClientRect().top - 16 : wanted;
+  const top = Math.min(wanted, allowed);
+  if (top > 0) window.scrollBy({ top, behavior: prefersLessMotion() ? "instant" : "smooth" });
 }
 
 function After({ onNext, isMoving, ...answered }: Answered & { onNext: () => void; isMoving: boolean }) {
   const { shown, result, phrase } = answered;
   const { question: q } = shown;
   const next = useRef<HTMLButtonElement>(null);
-  useEffect(() => next.current?.focus({ preventScroll: true }), []);
+  const explanation = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    next.current?.focus({ preventScroll: true });
+    if (explanation.current) showExplanation(explanation.current);
+  }, []);
   const isDesign = q.type === "open" || q.trackId === designTrack;
   const later: FeatureId[] = [...(isDesign ? (["simplify"] as const) : []), "walkthrough", "ask"];
   return (
     <>
-      <div className="flex animate-appear flex-col gap-6">
+      <div ref={explanation} className="flex animate-appear flex-col gap-4">
+        <Explanation solution={result.solution} />
         {(phrase || result.bonus > 0 || result.returnsOn) && (
-          <p data-no-read>
+          <p className="text-muted-foreground" data-no-read>
             {[
               phrase,
               result.bonus > 0 && `+${result.bonus} points for the finished review.`,
@@ -244,11 +303,10 @@ function After({ onNext, isMoving, ...answered }: Answered & { onNext: () => voi
               .join(" ")}
           </p>
         )}
-        <Explanation solution={result.solution} />
         <SoonRow features={later} />
       </div>
       <ActionBar>
-        <p role="status" className={cn("min-w-0 flex-1 text-lg leading-tight font-extrabold", result.isCorrect ? "text-success" : "text-destructive")}>
+        <p aria-hidden className={cn("min-w-0 flex-1 text-lg leading-tight font-extrabold", result.isCorrect ? "text-success" : "text-destructive")}>
           {verdict(answered)}
           {result.points > 0 && ` +${result.points} points`}
         </p>

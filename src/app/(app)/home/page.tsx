@@ -10,7 +10,7 @@ import { BadgeArt, badgeName } from "@/components/progress/art";
 import { buttonVariants } from "@/components/ui/button";
 import { sections, type SectionId } from "@/config/sections";
 import { formatDay, weekday } from "@/domain/day";
-import { sectionsDone } from "@/domain/rewards";
+import { isFullDay, sectionsDone } from "@/domain/rewards";
 import { partHref } from "@/lib/part-href";
 import { plural } from "@/lib/plural";
 import { requireUser } from "@/lib/session";
@@ -33,11 +33,12 @@ const empty: Record<SectionId, string> = {
 
 export default async function HomePage() {
   const user = await requireUser();
-  const [hasStarted, { progress, parts, next }] = await Promise.all([hasSettings(user.id), getTodaysParts(user.id)]);
+  const [hasStarted, { progress, parts, available, next }] = await Promise.all([hasSettings(user.id), getTodaysParts(user.id)]);
   if (!hasStarted) redirect("/welcome");
   const { today, done, points, streak } = progress;
   const count = sectionsDone(done, today);
-  const left = sections.length - count;
+  const left = available - count;
+  const isFull = isFullDay(done, today);
   const shares = Object.fromEntries(sections.map(({ id }) => [id, parts[id].share])) as Record<SectionId, number>;
   const badge = badgeName(weekday(today));
 
@@ -50,10 +51,10 @@ export default async function HomePage() {
         </header>
         <DayWord shares={shares} />
         <div className="flex items-center gap-3">
-          <BadgeArt weekday={weekday(today)} isLocked={left > 0} className="size-12" />
+          <BadgeArt weekday={weekday(today)} isLocked={!isFull} className="size-12" />
           <div className="leading-snug">
-            <p className="font-bold">{left ? `${count} of ${sections.length} done, ${plural(left, "section")} to go.` : "Everything done. A perfect day!"}</p>
-            <p>{left ? `A full day earns the ${badge} badge.` : `${badge} badge earned!`}</p>
+            <p className="font-bold">{isFull ? "Everything done. A perfect day!" : left ? `${count} of ${available} done, ${plural(left, "section")} to go.` : "Nothing left to do today."}</p>
+            <p>{isFull ? `${badge} badge earned!` : `A full day earns the ${badge} badge.`}</p>
           </div>
         </div>
       </div>
