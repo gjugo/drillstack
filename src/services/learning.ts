@@ -221,6 +221,7 @@ export const reopenContent = (userId: string, kind: ContentKind, id: string, db:
       .where(and(eq(contentDone.userId, userId), eq(contentDone.kind, kind), eq(contentDone.contentId, id), eq(contentDone.doneOn, today)))
       .returning();
     if (!removed.length) throw new UserError("Only what you finished today can be undone.");
-    // There is something to do again.
+    // Another item of this kind keeps the part done. Otherwise there is something to do again.
+    if (await tx.$count(contentDone, and(eq(contentDone.userId, userId), eq(contentDone.kind, kind), eq(contentDone.doneOn, today)))) return;
     await tx.update(dailyProgress).set({ isFull: false }).where(and(eq(dailyProgress.userId, userId), eq(dailyProgress.day, today)));
   });

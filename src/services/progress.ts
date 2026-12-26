@@ -80,7 +80,7 @@ export const getAccuracy = (userId: string, db: Database = getDb()) =>
     .orderBy(track.position);
 
 /** A section that has just been finished, and what that wins. */
-export type Celebration = { section: SectionId; doneToday: number; /** Parts that had something to do. */ available: number; rewards: NewReward[] };
+export type Celebration = { section: SectionId; doneToday: number; /** Parts that had something to do. */ available: number; /** Before this section already, so its badge was won then. */ wasFull: boolean; rewards: NewReward[] };
 
 export type FinishedPart = { section: SectionId; day: Day };
 

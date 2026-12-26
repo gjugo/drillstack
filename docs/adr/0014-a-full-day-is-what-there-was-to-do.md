@@ -14,7 +14,7 @@ Rewards are calculated from the finished parts, and nothing is stored for them. 
 - A day is full when all five parts are done, as before, or when nothing else was left to do at the moment a part was finished.
 - The second case is stored at that moment, in `daily_progress.is_full`. Everything else is still calculated.
 - Nothing is changed for days before this. They count only with five parts.
-- "Mark as read" and "Mark as done" can be undone on the same day. That takes the mark away again, because there is something to do. Guests cannot undo: they could finish one item after the other and get round their one a day (ADR 0012).
+- "Mark as read" and "Mark as done" can be undone on the same day. That takes the mark away again, because there is something to do, unless another item of the same kind still keeps the part done. Guests cannot undo: they could finish one item after the other and get round their one a day (ADR 0012).
 
 ## Alternatives
 

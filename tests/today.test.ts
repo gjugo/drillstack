@@ -1,11 +1,13 @@
+import { and, eq } from "drizzle-orm";
 import { beforeEach, expect, test } from "vitest";
 
 import type { Database } from "@/db/client";
-import { question, reviewCard } from "@/db/schema";
+import { dailyProgress, lesson, question, reviewCard } from "@/db/schema";
 import { addDays } from "@/domain/day";
 import { finishContent } from "@/services/learning";
+import { getProgress } from "@/services/progress";
 import { getQuiz, startQuiz, submitAnswer } from "@/services/quiz";
-import { getNextPart, getTodaysParts } from "@/services/today";
+import { getNextPart, getTodaysParts, openQuiz } from "@/services/today";
 
 import { createFilledDb, today } from "./db";
 
@@ -60,4 +62,23 @@ test("a set that was begun comes before a review that was not", async () => {
   const { next } = await getTodaysParts("ann", db);
   expect(next).toBe("mix");
   expect((await getNextPart("ann", db))?.id).toBe(next);
+});
+
+test("a review that ends because its last question was taken away still makes a full day", async () => {
+  await db.update(lesson).set({ status: "retired" }).where(and(eq(lesson.kind, "code"), eq(lesson.id, "java-01")));
+  await db.insert(dailyProgress).values({ userId: "ann", day: today, mixDone: true });
+  await finishContent("ann", "tutorial", "java-01", db);
+  await finishContent("ann", "design", "aws-01", db);
+  await startQuiz("ann", "daily", db);
+  for (let isLast = false; !isLast; ) {
+    const quiz = await openQuiz("ann", "daily", db);
+    if (quiz.status !== "question") throw new Error(quiz.status);
+    const { sessionId, question: q, number, total } = quiz;
+    isLast = number === total;
+    if (isLast) await db.update(question).set({ status: "draft" }).where(eq(question.id, q.id));
+    else await submitAnswer("ann", { sessionId, questionId: q.id, given: { option: 0 } }, db);
+  }
+  expect((await getProgress("ann", db)).done.get(today)).toMatchObject({ isFull: false });
+  expect((await openQuiz("ann", "daily", db)).status).toBe("finished");
+  expect((await getProgress("ann", db)).done.get(today)).toMatchObject({ isFull: true });
 });

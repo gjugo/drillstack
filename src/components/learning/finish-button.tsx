@@ -29,10 +29,14 @@ export function FinishButton({ kind, id, isDone, quiet, end, next }: Props) {
   const [wasDone] = useState(isDone); // then nothing has happened that should be shown
   const area = useRef<HTMLDivElement>(null);
   const status = useRef<HTMLParagraphElement>(null);
-  // The button that had the focus is gone. A reward has it first, for as long as it is shown.
+  const button = useRef<HTMLButtonElement>(null);
+  // The button that had the focus is gone, here or the one that takes it back. A reward has it first, for as long as it is shown.
+  const lastDone = useRef(isDone);
   useEffect(() => {
-    if (isDone && !wasDone && !isCelebrating) status.current?.focus({ preventScroll: true });
-  }, [isDone, wasDone, isCelebrating]);
+    if (isCelebrating || lastDone.current === isDone) return;
+    lastDone.current = isDone;
+    (isDone ? status : button).current?.focus({ preventScroll: true });
+  }, [isDone, isCelebrating]);
   const [todo, done] = kind === "tutorial" ? ["Mark as read", "Read"] : ["Mark as done", "Done"];
   return (
     <div ref={area} className="flex min-w-0 flex-1 items-center gap-4">
@@ -45,6 +49,7 @@ export function FinishButton({ kind, id, isDone, quiet, end, next }: Props) {
         </>
       ) : (
         <Button
+          ref={button}
           variant={canFinish ? "section" : "outline"}
           size="lg"
           className="flex-1"

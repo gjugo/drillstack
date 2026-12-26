@@ -105,7 +105,7 @@ export function QuizPlayer(props: Props) {
     <>
       {/* It is there before its text, or screen readers would miss the first one. */}
       <p role="status" className="sr-only">
-        {isAnswered && verdict(answered)}
+        {isAnswered && [verdict(answered), answered.result.points > 0 && `${answered.result.points} points`].filter(Boolean).join(", ")}
       </p>
       <SectionPage
         key={q.id}

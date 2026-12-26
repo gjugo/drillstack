@@ -6,7 +6,7 @@ import { isFullWithout, newRewards, sectionsDone } from "@/domain/rewards";
 
 import { finishContent, getLessons, getTutorials, type ContentKind } from "./learning";
 import { getProgress, type Celebration, type FinishedPart } from "./progress";
-import { getQuizShares, hasSet, submitAnswer, type GivenAnswer } from "./quiz";
+import { getQuiz, getQuizShares, hasSet, submitAnswer, type GivenAnswer, type QuizKind } from "./quiz";
 import { asUser } from "./users";
 
 type Part = PartState & {
@@ -63,6 +63,9 @@ async function celebrate(userId: string, { section, day }: FinishedPart, db: Dat
   // A set of yesterday may be finished after midnight. What yesterday had to offer is not known any more.
   const available = day === progress.today ? open : sections.length;
   const doneToday = sectionsDone(progress.done, day);
+  // Something new may turn up after a full day. It does not win the same rewards again.
+  const wasFull = Boolean(progress.done.get(day)?.isFull);
+  if (wasFull) return { section, doneToday, available, wasFull, rewards: [] };
   const isFull = isFullWithout(doneToday, available);
   if (isFull)
     await asUser(db, userId, (tx) =>
@@ -72,7 +75,7 @@ async function celebrate(userId: string, { section, day }: FinishedPart, db: Dat
         .onConflictDoUpdate({ target: [dailyProgress.userId, dailyProgress.day], set: { isFull: true } }),
     );
   const done = isFull ? new Map(progress.done).set(day, { ...progress.done.get(day)!, isFull }) : progress.done;
-  return { section, doneToday, available, rewards: newRewards(done, day) };
+  return { section, doneToday, available, wasFull, rewards: newRewards(done, day) };
 }
 
 /** Marks a tutorial as read or a lesson as done. */
@@ -85,6 +88,13 @@ export async function finishItem(userId: string, kind: ContentKind, id: string, 
 export async function answerQuestion(userId: string, answer: { sessionId: string; questionId: string; given: GivenAnswer }, db: Database = getDb()) {
   const { finished, ...result } = await submitAnswer(userId, answer, db);
   return { ...result, celebration: finished && (await celebrate(userId, finished, db)) };
+}
+
+/** Where the user stands in a set. If looking at it has closed it, that counts for the day too. */
+export async function openQuiz(userId: string, kind: QuizKind, db: Database = getDb()) {
+  const quiz = await getQuiz(userId, kind, db);
+  if (quiz.status === "finished" && quiz.justFinished) await celebrate(userId, quiz.justFinished, db);
+  return quiz;
 }
 
 export type AnswerResult = Awaited<ReturnType<typeof answerQuestion>>;

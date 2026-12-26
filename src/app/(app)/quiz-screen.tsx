@@ -15,7 +15,8 @@ import { levelNames, modeNames } from "@/config/labels";
 import { plural } from "@/lib/plural";
 import { requireUser } from "@/lib/session";
 import { getChosenTracks } from "@/services/choices";
-import { getQuiz, type Quiz, type QuizKind } from "@/services/quiz";
+import type { Quiz, QuizKind } from "@/services/quiz";
+import { openQuiz } from "@/services/today";
 
 const texts = {
   daily: {
@@ -38,7 +39,7 @@ export async function QuizScreen({ kind }: { kind: QuizKind }) {
   const user = await requireUser();
   // Links load this page ahead. That stops here, or a question would count as shown before the user has opened it.
   await connection();
-  const quiz = await getQuiz(user.id, kind);
+  const quiz = await openQuiz(user.id, kind);
   if (quiz.status === "question") return <QuizPlayer {...quiz} section={texts[kind].section} canReport={!user.isAnonymous} />;
   const tracks = kind === "mix" ? await getChosenTracks(user.id, "quiz") : null;
   return quiz.status === "ready" ? (

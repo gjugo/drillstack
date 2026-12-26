@@ -345,7 +345,7 @@ test("a tutorial is marked as read at its end, and that can be undone", async ({
   await expect(page.getByRole("status")).toBeFocused();
   expect(await done()).toBe(1);
   await page.getByRole("button", { name: "Mark as not read" }).click();
-  await expect(read).toBeVisible();
+  await expect(read).toBeFocused();
   expect(await done()).toBe(0);
 });
 
@@ -374,6 +374,7 @@ test("the keyboard keeps its place from one question to the result", async ({ si
   await page.keyboard.press("Tab");
   await expect(page.getByRole("group", { name: "Answers" }).getByRole("button").first()).toBeFocused();
   await page.getByRole("button", { name: "Right" }).press("Enter");
+  await expect(page.getByRole("status").filter({ hasText: /^Correct, \d+ points$/ })).toBeAttached();
   await page.getByRole("button", { name: "Next question" }).press("Enter");
 
   await page.getByRole("button", { name: "Show model answer" }).press("Enter");
@@ -402,6 +403,20 @@ test("an open prompt is not scored before its checklist has been seen", async ({
   expect(await db.$count(answers, eq(answers.userId, user.id))).toBe(0);
   await none.click();
   await expect(page.getByRole("button", { name: "Finish" })).toBeVisible();
+});
+
+test("a double tap on the way to the checklist scores nothing", async ({ signedInPage: page, user, db }) => {
+  await page.setViewportSize({ width: 390, height: 420 });
+  await startMix(db, user.id, ["design-o01"]);
+  await page.goto("/mix");
+  await clickUntil(page, "Show model answer", () => expect(page.getByText("Model answer", { exact: true })).toBeVisible({ timeout: 2000 }));
+  const { x, y, width, height } = (await page.getByRole("button", { name: "Continue" }).boundingBox())!;
+  for (const delay of [0, 250]) {
+    await page.waitForTimeout(delay);
+    await page.mouse.click(x + width / 2, y + height / 2);
+  }
+  await expect(page.getByRole("button", { name: "I covered none of them" })).toBeEnabled();
+  expect(await db.$count(answers, eq(answers.userId, user.id))).toBe(0);
 });
 
 test("a lesson opens again at the same step", async ({ signedInPage: page }) => {

@@ -89,7 +89,7 @@ export function useCelebration(quiet: boolean) {
 
   function celebrate(celebration: Celebration | null, from: Element | null) {
     if (!celebration) return;
-    const { section, doneToday, available, rewards } = celebration;
+    const { section, doneToday, available, wasFull, rewards } = celebration;
     if (rewards.length) {
       setPhrase(quiet ? "" : pickPhrase("fullDay"));
       setRewards(rewards);
@@ -97,7 +97,7 @@ export function useCelebration(quiet: boolean) {
     }
     const left = available - doneToday;
     toast.success(`${sections.find((s) => s.id === section)!.finished}!`, {
-      description: `${doneToday} of ${available} for today${left === 1 ? ". Just one more for the badge!" : ""}${quiet ? "" : ` – ${pickPhrase(section)}`}`,
+      description: `${doneToday} of ${available} for today${left === 1 && !wasFull ? ". Just one more for the badge!" : ""}${quiet ? "" : ` – ${pickPhrase(section)}`}`,
     });
     if (!quiet) throwStars(from, 36, 280);
   }

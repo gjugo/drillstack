@@ -81,6 +81,13 @@ test("a newcomer starts with a tutorial that has questions, if there is one", ()
   expect(next(["java-02"], ["java-02", "java-03"])).toBe("react-01");
 });
 
+test("a star goes before a tutorial that has questions", () => {
+  const next = (priority: string[]) =>
+    nextTutorial({ ...plan, priority: new Set(priority), isWritten: () => true, isReviewable: (id) => id === "java-02" });
+  expect(next(["react-01"])).toBe("react-01");
+  expect(next(["react-01", "java-02"])).toBe("java-02");
+});
+
 test("looks ahead as if every item on the way was finished", () => {
   expect(upcoming(plan)).toEqual(["java-01", "react-01", "java-02", "react-02", "java-03"]);
   expect(upcoming(plan, 2)).toEqual(["java-01", "react-01"]);

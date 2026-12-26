@@ -20,7 +20,7 @@ beforeEach(async () => {
 test("tutorials: next, read today, and extra parts only for a priority topic", async () => {
   expect((await getTutorials("ann", db)).next?.id).toBe("java-01");
   const celebration = await finishItem("ann", "tutorial", "java-01", db);
-  expect(celebration).toEqual({ section: "tutorial", doneToday: 1, available: 5, rewards: [] });
+  expect(celebration).toEqual({ section: "tutorial", doneToday: 1, available: 5, wasFull: false, rewards: [] });
   expect(await getTutorials("ann", db)).toMatchObject({ doneToday: [{ id: "java-01" }], next: null });
   await setTopicState("ann", ["java-01"], "priority", db);
   expect((await getTutorials("ann", db)).next?.id).toBe("java-01-p2");
@@ -110,6 +110,27 @@ test("what was finished today can be undone, and the day is not full any more", 
   expect([...day.parts]).toEqual(["review", "mix", "tutorial"]);
   expect(day.isFull).toBe(false);
   expect((await getLessons("ann", "design", db)).next?.id).toBe("aws-01");
+});
+
+test("undoing a second tutorial leaves a full day as it is, because the part is still done", async () => {
+  const [records] = await db.select().from(tutorial).where(eq(tutorial.id, "java-01"));
+  await db.insert(tutorial).values({ ...records, id: "java-02", topicId: "java-02" });
+  await db.update(lesson).set({ status: "retired" }).where(and(eq(lesson.kind, "code"), eq(lesson.id, "java-01")));
+  await db.insert(dailyProgress).values({ userId: "ann", day: today, reviewDone: true, mixDone: true });
+  await finishItem("ann", "tutorial", "java-01", db);
+  await finishItem("ann", "design", "aws-01", db);
+  await finishItem("ann", "tutorial", "java-02", db);
+  await reopenContent("ann", "tutorial", "java-02", db);
+  expect((await getProgress("ann", db)).done.get(today)).toMatchObject({ isFull: true });
+});
+
+test("a part that turns up after a full day does not win the badge again", async () => {
+  await db.update(lesson).set({ status: "retired" }).where(and(eq(lesson.kind, "code"), eq(lesson.id, "java-01")));
+  await db.insert(dailyProgress).values({ userId: "ann", day: today, reviewDone: true, mixDone: true });
+  await finishItem("ann", "tutorial", "java-01", db);
+  expect(await finishItem("ann", "design", "aws-01", db)).toMatchObject({ wasFull: false, rewards: [{ kind: "badge" }] });
+  await db.update(lesson).set({ status: "live" }).where(and(eq(lesson.kind, "code"), eq(lesson.id, "java-01")));
+  expect(await finishItem("ann", "code", "java-01", db)).toEqual({ section: "code", doneToday: 5, available: 5, wasFull: true, rewards: [] });
 });
 
 test("only the own items of today can be undone", async () => {

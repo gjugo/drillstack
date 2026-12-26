@@ -76,11 +76,14 @@ export function nextContent({
 
 /**
  * The next tutorial. A newcomer comes to learn first and then be asked about it,
- * so until one with questions has been read, those lead.
+ * so until one with questions has been read, those lead. A star is the user's
+ * own choice and goes before that.
  */
 export function nextTutorial({ isWritten, isReviewable, ...plan }: ContentPlan & { isWritten: (id: string) => boolean; isReviewable: (id: string) => boolean }) {
   const first = plan.history.some(isReviewable) ? undefined : nextContent({ ...plan, isAvailable: (id) => isWritten(id) && isReviewable(id) });
-  return first ?? nextContent({ ...plan, isAvailable: isWritten });
+  const usual = nextContent({ ...plan, isAvailable: isWritten });
+  const isStarred = (id: string | undefined) => id !== undefined && Boolean(plan.priority?.has(topicOf(id)));
+  return isStarred(usual) && !isStarred(first) ? usual : (first ?? usual);
 }
 
 /** The items a user will reach next, written or not, as if they finished each one on the way. */

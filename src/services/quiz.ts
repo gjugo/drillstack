@@ -339,7 +339,7 @@ export async function getQuiz(userId: string, kind: QuizKind, db: Database = get
   }
 
   // No answer closes the set if its last open question went back to draft.
-  if (!session.completedAt) await closeSet(db, userId, kind, today);
+  const justFinished = session.completedAt ? null : await closeSet(db, userId, kind, today);
   const answered = items.filter((i) => i.isCorrect !== null);
   const missed = answered.filter((i) => !i.isCorrect);
   const [{ streak, pointsToday }, isLimited, misses] = await Promise.all([
@@ -349,6 +349,8 @@ export async function getQuiz(userId: string, kind: QuizKind, db: Database = get
   ]);
   return {
     status: "finished" as const,
+    /** The part of the day that ended just now, without an answer. */
+    justFinished,
     settings,
     right: answered.filter((i) => i.isCorrect).length,
     total: answered.length,
@@ -511,12 +513,15 @@ const addToDay = (tx: Database, { userId, day }: Session, change: DayChange, don
       },
     });
 
-/** Closes a set that has nothing left to ask, without an answer. A second time changes nothing. */
-const closeSet = (db: Database, userId: string, kind: QuizKind, day: Day) =>
+/** Closes a set that has nothing left to ask, without an answer, and returns the part of the day this finished. A second time changes nothing. */
+const closeSet = (db: Database, userId: string, kind: QuizKind, day: Day): Promise<FinishedPart | null> =>
   asUser(db, userId, async (tx) => {
     const session = await getSession(tx, userId, kind, day);
     const bonus = session && (await finishSet(tx, session));
-    if (bonus) await addToDay(tx, session, { answered: 0, correct: 0, points: bonus.points }, bonus.done);
+    if (!bonus) return null;
+    const before = await getDone(tx, userId);
+    await addToDay(tx, session, { answered: 0, correct: 0, points: bonus.points }, bonus.done);
+    return newPart(before, await getDone(tx, userId), day);
   });
 
 /**
