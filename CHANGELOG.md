@@ -2,6 +2,11 @@
 
 One dated entry of 2–3 lines per implementation, newest first.
 
+## 2026-12-26: A landing page
+
+The start page explains Drillstack on one construction grid: DRILL in letters built from cells, a sample question with a calendar of its returns, the five parts of a day, the tracks and a way to start as a guest.
+`PRODUCT.md` and `DESIGN.md` describe the product and the look. The images were made with OpenAI; each has its prompt in a `.json` file next to it.
+
 ## 2026-12-26: The admin gets an e-mail when somebody registers
 
 It names the address and links to `/admin/users`, at most 20 a day. Guests are not reported until they register. The privacy page says so.

@@ -18,6 +18,8 @@ const buttonVariants = cva(
           "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
         section:
           "bg-section text-section-foreground hover:bg-section/85 focus-visible:border-section focus-visible:ring-section/50",
+        band: "bg-band bg-clip-border text-white outline-offset-4 hover:bg-[color-mix(in_oklab,var(--band)_85%,black)] focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-foreground focus-visible:outline-solid",
+        paper: "bg-white bg-clip-border text-ink outline-offset-4 hover:bg-white/85 focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-solid",
         soon: "cursor-default border-dashed border-muted-foreground/60 bg-background text-muted-foreground aria-expanded:bg-muted",
         link: "text-primary underline-offset-4 hover:underline",
       },
@@ -27,6 +29,8 @@ const buttonVariants = cva(
         xs: "h-6 gap-1 rounded-[min(var(--radius-md),10px)] px-2 text-xs in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
         sm: "h-7 gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
         lg: "h-12 gap-2 px-5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
+        // on the grid of the start page, see grid-of-cells
+        cell: "h-14 rounded-none px-8 text-lg font-extrabold lg:h-[max(3.5rem,calc(var(--cell)*1.5))] lg:w-[calc(var(--cell)*6)] lg:px-0 lg:text-[length:max(1rem,calc(var(--cell)*0.38))]",
         icon: "size-11",
         "icon-xs":
           "size-6 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-3",
