@@ -12,7 +12,7 @@ test("the content policy is sent and blocks nothing that the pages need", async 
   page.on("console", (message) => {
     if (/content security policy|refused to/i.test(message.text())) problems.push(message.text());
   });
-  for (const path of ["/home", "/review", "/mix", "/tutorials/java-01", "/coding/java-01", "/design/aws-01", "/progress", "/settings", "/admin"]) {
+  for (const path of ["/home", "/review", "/mix", "/tutorials/java-01", "/coding/java-01", "/design/aws-01", "/progress", "/settings", "/admin", "/admin/users"]) {
     const response = await page.goto(path);
     expect(response?.headers()).toMatchObject({
       "content-security-policy": expect.stringContaining("frame-ancestors 'none'"),

@@ -2,13 +2,13 @@ import { eq } from "drizzle-orm";
 
 import { contentDone, session, topicChoice, tutorial, user as users } from "@/db/schema";
 
-import { clickUntil, expect, test } from "./fixtures";
+import { clickUntil, expect, startAsGuest, test } from "./fixtures";
 
 test("a visitor starts without an account and gets one of everything", async ({ page, db }) => {
   await page.goto("/");
   await page.getByRole("link", { name: "Try it without an account" }).click();
   await expect(page).toHaveURL(/\/try$/);
-  await clickUntil(page, "Start as a guest", () => expect(page).toHaveURL(/\/welcome$/, { timeout: 3000 }));
+  await startAsGuest(page);
   const start = page.getByRole("button", { name: "Start with my first tutorial" });
   await clickUntil(page, "Java", () => expect(start).toBeEnabled({ timeout: 1000 }));
   await start.click();
@@ -80,7 +80,7 @@ test("a refused start says what to do and can be tried again", async ({ page }) 
 
 test("a visit keeps a guest for another 7 days, in the browser too", async ({ page, context, db }) => {
   await page.goto("/try");
-  await clickUntil(page, "Start as a guest", () => expect(page).toHaveURL(/\/welcome$/, { timeout: 3000 }));
+  await startAsGuest(page);
   const cookie = async () => (await context.cookies()).find((c) => c.name.endsWith("session_token"))!;
   const inDays = (days: number) => Date.now() / 1000 + days * 24 * 60 * 60;
 
@@ -97,7 +97,7 @@ test("a visit keeps a guest for another 7 days, in the browser too", async ({ pa
 
 test("a star cannot take away the tutorial that a guest is still reading", async ({ page, context, db }) => {
   await page.goto("/try");
-  await clickUntil(page, "Start as a guest", () => expect(page).toHaveURL(/\/welcome$/, { timeout: 3000 }));
+  await startAsGuest(page);
   const token = decodeURIComponent((await context.cookies()).find((c) => c.name.endsWith("session_token"))!.value).split(".")[0];
   const [{ userId }] = await db.select({ userId: session.userId }).from(session).where(eq(session.token, token));
   // Part 2 is today's only because its topic has a star.

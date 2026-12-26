@@ -1,5 +1,5 @@
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { getAuth } from "@/services/auth";
 
@@ -15,4 +15,11 @@ export async function findUser() {
 /** The same for pages that need one. Sends everyone else to the sign-in page. */
 export async function requireUser() {
   return (await findUser()) ?? redirect("/sign-in");
+}
+
+/** For pages of the admin. Everyone else learns only that there is no such page. */
+export async function requireAdmin() {
+  const user = await requireUser();
+  if (user.role !== "admin") notFound();
+  return user;
 }

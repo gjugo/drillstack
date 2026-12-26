@@ -1,10 +1,10 @@
 import type { Page } from "@playwright/test";
 
-import { clickUntil, expect, test } from "./fixtures";
+import { clickUntil, expect, startAsGuest, test } from "./fixtures";
 
 const paths = [
   "/home", "/review", "/mix", "/tutorials", "/tutorials/java-01", "/coding", "/coding/java-01", "/design", "/design/aws-01",
-  "/progress", "/progress?view=month", "/progress?view=rewards", "/settings", "/admin", "/leaderboard",
+  "/progress", "/progress?view=month", "/progress?view=rewards", "/settings", "/admin", "/admin/users", "/admin/users?group=guests", "/leaderboard",
 ];
 
 /** Nothing scrolls sideways, and a finger hits every control. */
@@ -36,7 +36,7 @@ for (const width of [390, 900])
       await check(page, path);
     };
     for (const path of ["/", "/privacy", "/sign-in", "/try"]) await look(path);
-    await clickUntil(page, "Start as a guest", () => expect(page).toHaveURL(/\/welcome$/, { timeout: 3000 }));
+    await startAsGuest(page);
     await clickUntil(page, "Java", () => expect(page.getByRole("button", { name: "Start with my first tutorial" })).toBeEnabled({ timeout: 1000 }));
     await page.getByRole("button", { name: "Start with my first tutorial" }).click();
     await expect(page).toHaveURL(/java-01$/);

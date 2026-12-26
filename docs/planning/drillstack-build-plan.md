@@ -616,11 +616,47 @@ Registration stays closed until the open points of step 6d are done.
 - [x] Protection against bots at registration: Cloudflare Turnstile, for guests and for sign-in links. It works once its keys are set.
 - [x] Visitors can use the app without registration (changed on 25 December 2026, instead of fixed samples). They get a funny name that they cannot change and one of everything a day; they see the leaderboard but are not on it. Registering keeps their progress and lifts the limits. ADR 0012.
 - [x] Switch guests on in production: Cloudflare keys, `PRIVACY_CONTACT` and `GUESTS=open` in Vercel. On since 26 December 2026.
+- [x] Overview of users for the admin, see step 6e.
 - [ ] Switch new content to `draft` with release in the admin page.
 - [ ] Move from Vercel Hobby to Pro if there is anything commercial about it; Hobby is for personal, non-commercial use only.
 - [ ] Invite three people first, then open registration. Still missing: a way to let them in while registration is closed.
 
 **Done when:** three mornings in a row bring new content without help, and three invited people have used it for a week with their reports fixed.
+
+**6e. Overview of users for the admin** (planned on 26 December 2026)
+
+A page `/admin/users` shows who uses the app: guests and registered users, when they came, and when they were last active. It only reads; blocking or deleting users is not part of it.
+
+*What it shows*
+
+- Two tabs, "Registered" and "Guests", each with its number. 50 rows per page, last active first.
+- Registered: e-mail, name if there is one, "Admin" badge, registered on, last activity.
+- Guests: the made-up name, started on, last activity. Never the made-up address.
+- Times in the admin's own time zone. On a phone every row stays readable without scrolling sideways.
+
+*Where the data comes from: no new column, no migration*
+
+- Registered or started: `user.created_at`. A guest who registers gets a new row, so the date is that of the registration.
+- Last activity: the latest of `session.updated_at`, `answer.answered_at`, `content_done.finished_at`, `quiz_session.completed_at` and `user.created_at`.
+- Limits: a visit without an answer or finished item is exact only to about a day, because Better Auth renews a session at most once a day. Signing out deletes the session, so such a visit is then forgotten.
+- Guests whose session has ended are deleted when the next guest starts. The page shows the guests of now, not how many there ever were.
+- Alternative, not chosen: a column `last_seen_at`. More exact, but it needs a migration and a write during visits, and stores more about people.
+
+*Work*
+
+- [x] `listUsers` in `src/services/users.ts`, tests first: guests and registered apart, each source of activity wins once, somebody without any activity, order and pages. `user` and `session` store times without a time zone and the progress tables with one; a test compares them in a database that does not run in UTC.
+- [x] Page `/admin/users` with its own role check (`requireAdmin`), like `/admin`; tabs "Content" and "Users" connect the two, and the settings link to both. The `loading.tsx` of the app is the `<Suspense>` around it.
+- [x] Privacy page: say that the admin sees who registered, when, and the last activity.
+- [x] E2E: the admin sees a new user and a guest in the right tab; a normal user and a guest get "Not found". Add the page to `layout.spec.ts` and `online.spec.ts`.
+- [x] Reviews: `/simplify`, `/code-review xhigh --fix` (personal data), `/security-review`, then all tests. Entry in `CHANGELOG.md`; no ADR, as nothing in the architecture changes.
+
+*E-mail about a new account* (added on 26 December 2026)
+
+- [x] `ADMIN_EMAIL` gets an e-mail when somebody registers, by link, with Google or out of a guest account. Not for a new guest, and not for the admin's own account.
+- [x] It holds the checked address and a link to the list, not the name, which is free text from a stranger. At most 20 a day, so that sign-in links keep their share of Resend's 100.
+- [x] It is sent in the background: a problem with the mail never stops a registration.
+
+**Done when:** the admin finds every current user and guest with both dates, nobody else can open the page, and a registration arrives by e-mail.
 
 ### Until phase 6 is reached
 
