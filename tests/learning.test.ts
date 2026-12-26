@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { beforeEach, expect, test } from "vitest";
 
 import type { Database } from "@/db/client";
-import { contentDone, dailyProgress, lesson, question, tutorial } from "@/db/schema";
+import { contentDone, dailyProgress, lesson, question, tutorial, user } from "@/db/schema";
 import { chooseTrack, getChosenTracks, setTopicState } from "@/services/choices";
 import { finishContent, getLesson, getLessons, getTutorial, getTutorials, reopenContent } from "@/services/learning";
 import { getProgress } from "@/services/progress";
@@ -118,6 +118,13 @@ test("only the own items of today can be undone", async () => {
   await expect(reopenContent("ann", "code", "java-01", db)).rejects.toThrow("today");
   await expect(reopenContent("ann", "tutorial", "java-01", db)).rejects.toThrow("today");
   expect(await db.$count(contentDone)).toBe(2);
+});
+
+test("a guest cannot undo, or one item a day would be no limit", async () => {
+  await db.update(user).set({ isAnonymous: true }).where(eq(user.id, "ann"));
+  await finishContent("ann", "code", "java-01", db);
+  await expect(reopenContent("ann", "code", "java-01", db)).rejects.toThrow("Guests");
+  expect((await getLessons("ann", "code", db)).isUsedUp).toBe(true);
 });
 
 test("a newcomer begins with a tutorial that has questions, even if another one is earlier in the order", async () => {

@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import { hasOldApp, oldRules, seeded } from "../../tests/old-app";
 
-import { mostWanted, nextContent, upcoming } from "./next-content";
+import { mostWanted, nextContent, nextTutorial, upcoming } from "./next-content";
 
 const topics = new Map([
   ["java", ["java-01", "java-02", "java-03"]],
@@ -71,6 +71,14 @@ test.skipIf(!hasOldApp)("agrees with the old app", () => {
       history.push(next);
     }
   }
+});
+
+test("a newcomer starts with a tutorial that has questions, if there is one", () => {
+  const next = (history: string[], reviewable: string[]) =>
+    nextTutorial({ ...plan, history, isWritten: () => true, isReviewable: (id) => reviewable.includes(id) });
+  expect(next([], ["java-02"])).toBe("java-02");
+  expect(next([], [])).toBe("java-01");
+  expect(next(["java-02"], ["java-02", "java-03"])).toBe("react-01");
 });
 
 test("looks ahead as if every item on the way was finished", () => {

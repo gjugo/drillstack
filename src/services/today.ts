@@ -2,10 +2,10 @@ import { sections, type SectionId } from "@/config/sections";
 import { getDb, type Database } from "@/db/client";
 import { dailyProgress } from "@/db/schema";
 import { countParts, nextPart, type PartState } from "@/domain/next-part";
-import { newRewards, sectionsDone } from "@/domain/rewards";
+import { isFullWithout, newRewards, sectionsDone } from "@/domain/rewards";
 
 import { finishContent, getLessons, getTutorials, type ContentKind } from "./learning";
-import { getDone, getProgress, type Celebration, type FinishedPart } from "./progress";
+import { getProgress, type Celebration, type FinishedPart } from "./progress";
 import { getQuizShares, hasSet, submitAnswer, type GivenAnswer } from "./quiz";
 import { asUser } from "./users";
 
@@ -21,14 +21,15 @@ async function getState(userId: string, db: Database) {
   const finished = progress.done.get(progress.today)?.parts;
 
   async function load(id: SectionId): Promise<Part> {
+    if (finished?.has(id)) return { share: 1, isReady: true, item: null, isUsedUp: false };
     if (id === "review" || id === "mix") {
-      const share = finished?.has(id) ? 1 : shares[id];
+      const share = shares[id];
       // Picking questions takes several queries, so only for a set without an answer.
       const isReady = share > 0 || (await hasSet(userId, id === "review" ? "daily" : "mix", db));
       return { share, isReady, item: null, isUsedUp: false };
     }
     const { next: item, isUsedUp } = await (id === "tutorial" ? getTutorials(userId, db) : getLessons(userId, id, db));
-    return { share: finished?.has(id) ? 1 : 0, isReady: Boolean(item), item, isUsedUp };
+    return { share: 0, isReady: Boolean(item), item, isUsedUp };
   }
   return { progress, shares, finished, load };
 }
@@ -61,17 +62,16 @@ async function celebrate(userId: string, { section, day }: FinishedPart, db: Dat
   const { progress, available: open } = await getTodaysParts(userId, db);
   // A set of yesterday may be finished after midnight. What yesterday had to offer is not known any more.
   const available = day === progress.today ? open : sections.length;
-  let done = progress.done;
-  const doneToday = sectionsDone(done, day);
-  if (doneToday >= available && doneToday < sections.length) {
+  const doneToday = sectionsDone(progress.done, day);
+  const isFull = isFullWithout(doneToday, available);
+  if (isFull)
     await asUser(db, userId, (tx) =>
       tx
         .insert(dailyProgress)
         .values({ userId, day, isFull: true })
         .onConflictDoUpdate({ target: [dailyProgress.userId, dailyProgress.day], set: { isFull: true } }),
     );
-    done = await getDone(db, userId);
-  }
+  const done = isFull ? new Map(progress.done).set(day, { ...progress.done.get(day)!, isFull }) : progress.done;
   return { section, doneToday, available, rewards: newRewards(done, day) };
 }
 

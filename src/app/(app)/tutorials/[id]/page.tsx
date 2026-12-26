@@ -16,12 +16,13 @@ import { Label, Links, Prose, Terms, TextLink } from "@/components/text";
 import { topicLevelNames } from "@/config/labels";
 import { cachedTutorial } from "@/lib/cached";
 import { withDraft } from "@/lib/drafts";
-import { endOfText } from "@/lib/end-of-text";
 import { requireUser } from "@/lib/session";
 import { getTutorial, getTutorials } from "@/services/learning";
-import { getSettings, getToday } from "@/services/users";
+import { getSettings } from "@/services/users";
 
 export const metadata: Metadata = { title: "Tutorial" };
+
+const endOfText = "end-of-text";
 
 export default async function TutorialPage({ params }: PageProps<"/tutorials/[id]">) {
   const user = await requireUser();
@@ -29,7 +30,7 @@ export default async function TutorialPage({ params }: PageProps<"/tutorials/[id
   const found = await withDraft(user, await cachedTutorial(id), () => getTutorial(id, "draft"));
   if (!found) notFound();
   const { item: tutorial, isDraft } = found;
-  const [{ tracks, next }, { quiet }, today] = await Promise.all([getTutorials(user.id), getSettings(user.id), getToday(user.id)]);
+  const [{ tracks, next, doneToday }, { quiet }] = await Promise.all([getTutorials(user.id), getSettings(user.id)]);
   const track = tracks.find((t) => t.id === tutorial.trackId)!;
   const topic = track.topics.find((t) => t.id === tutorial.topicId)!;
   const part = topic.parts.find((p) => p.id === id);
@@ -82,7 +83,7 @@ export default async function TutorialPage({ params }: PageProps<"/tutorials/[id
       </section>
       <div className="flex flex-col items-start gap-4 border-t pt-4" data-no-read>
         {isDone && <p>{part?.hasQuestions ? "Its questions are part of your daily review." : "It has no questions yet. They join your daily review as soon as they are written."}</p>}
-        {part?.doneOn === today && <UndoButton kind="tutorial" id={id} />}
+        {!user.isAnonymous && doneToday.some((t) => t.id === id) && <UndoButton kind="tutorial" id={id} />}
         {/* The star changes which tutorial is the guest's one for today, and would take away the one they are reading. */}
         {(!user.isAnonymous || isDone) && <PriorityToggle topicId={topic.id} title={topic.title} state={topic.state} />}
         {isDone && next && <TextLink href={`/tutorials/${next.id}`}>Read another: {next.title}</TextLink>}
@@ -93,7 +94,7 @@ export default async function TutorialPage({ params }: PageProps<"/tutorials/[id
       </div>
       {!isDraft && (
         <ActionBar>
-          <FinishButton kind="tutorial" id={id} isDone={isDone} quiet={quiet} next={isDone && <NextPart userId={user.id} />} />
+          <FinishButton kind="tutorial" id={id} isDone={isDone} quiet={quiet} end={endOfText} next={isDone && <NextPart userId={user.id} />} />
         </ActionBar>
       )}
     </SectionPage>

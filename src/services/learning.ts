@@ -1,13 +1,15 @@
-import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 
 import { maxTutorialParts } from "@/content/common";
 import { getDb, type Database } from "@/db/client";
 import { contentDone, dailyProgress, lesson, question, topic, tutorial } from "@/db/schema";
 import { allowance } from "@/domain/allowance";
-import { nextContent, type ContentPlan } from "@/domain/next-content";
+import { nextContent, nextTutorial, type ContentPlan } from "@/domain/next-content";
+import { covers } from "@/domain/questions";
 
 import { getChosenTracks, getTopicStates } from "./choices";
 import { UserError } from "./errors";
+import { refuseGuest } from "./guests";
 import { getDone, newPart } from "./progress";
 import { asUser, getToday, isGuest } from "./users";
 
@@ -102,24 +104,17 @@ export async function getLessonPlan(userId: string, kind: LessonKind, db: Databa
 
 export type TopicItem = Awaited<ReturnType<typeof getTutorials>>["tracks"][number]["topics"][number];
 
-/** Tutorials whose questions can join the daily review. */
-async function getReviewable(db: Database) {
-  const rows = await db
-    .selectDistinct({ id: tutorial.id })
-    .from(tutorial)
-    // The same rule as in the quiz: its own questions, or general ones about its topic.
-    .innerJoin(question, sql`${question.tutorialId} = ${tutorial.id} or (${question.tutorialId} is null and ${question.topicId} = ${tutorial.topicId})`)
-    .where(and(eq(tutorial.status, "live"), eq(question.status, "live"), eq(question.type, "choice")));
-  return new Set(rows.map((r) => r.id));
-}
-
 /** All topics with the user's choices, what was read today and what comes next. */
 export async function getTutorials(userId: string, db: Database = getDb()) {
-  const [today, isGuestUser, { plan, tracks, states, history, topics }, reviewable, tutorials] = await Promise.all([
+  const [today, isGuestUser, { plan, tracks, states, history, topics }, asked, tutorials] = await Promise.all([
     getToday(userId, db),
     isGuest(userId, db),
     getTutorialPlan(userId, db),
-    getReviewable(db),
+    // A review needs multiple choice.
+    db
+      .selectDistinct({ tutorialId: question.tutorialId, topicId: question.topicId })
+      .from(question)
+      .where(and(eq(question.status, "live"), eq(question.type, "choice"))),
     db
       .select({ id: tutorial.id, topicId: tutorial.topicId, part: tutorial.part, title: tutorial.title, minutes: tutorial.minutes })
       .from(tutorial)
@@ -128,14 +123,12 @@ export async function getTutorials(userId: string, db: Database = getDb()) {
   ]);
   const doneOn = new Map(history.map((h) => [h.id, h.doneOn]));
   const written = new Map(tutorials.map((t) => [t.id, t]));
-  // The first one has to lead to a review: "learn first, then be asked about it" is what a newcomer comes for.
-  const isFirst = !history.some((h) => reviewable.has(h.id));
-  const first = isFirst ? nextContent({ ...plan, isAvailable: (id) => written.has(id) && reviewable.has(id) }) : undefined;
+  const reviewable = new Set(tutorials.filter((t) => asked.some((q) => covers(t, q))).map((t) => t.id));
   const { next, isUsedUp, isOpen } = allowance({
     isGuest: isGuestUser,
     history,
     today,
-    next: first ?? nextContent({ ...plan, isAvailable: (id) => written.has(id) }),
+    next: nextTutorial({ ...plan, isWritten: (id) => written.has(id), isReviewable: (id) => reviewable.has(id) }),
   });
   const trackOf = new Map(topics.map((t) => [t.id, tracks.find((x) => x.id === t.trackId)?.title ?? t.trackId]));
   const card = (id: string | undefined) => {
@@ -218,9 +211,10 @@ export const finishContent = (userId: string, kind: ContentKind, id: string, db:
     return newPart(before, await getDone(tx, userId), today);
   });
 
-/** Takes back what was finished today, for example by a stray tap. Earlier days stay as they are. */
+/** Takes back what was finished today, for example by a stray tap. Earlier days stay as they are. Guests would get round their one item a day with it. */
 export const reopenContent = (userId: string, kind: ContentKind, id: string, db: Database = getDb()) =>
   asUser(db, userId, async (tx) => {
+    await refuseGuest(userId, "Guests cannot undo this. With an account you can.", tx);
     const today = await getToday(userId, tx);
     const removed = await tx
       .delete(contentDone)

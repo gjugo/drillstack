@@ -27,15 +27,15 @@ export async function getTotals(db: Database, userId: string, today: Day) {
 
 function doneMap(days: DayRow[], finished: { kind: SectionId; doneOn: Day }[]): DoneMap {
   const done = new Map<Day, { parts: Set<SectionId>; isFull: boolean }>();
-  function add(day: Day, section: SectionId, isFull = false) {
-    const entry = done.get(day) ?? { parts: new Set(), isFull };
+  function add(day: Day, section: SectionId) {
+    const entry = done.get(day) ?? { parts: new Set(), isFull: false };
     entry.parts.add(section);
     done.set(day, entry);
   }
   for (const { day, reviewDone, mixDone, isFull } of days) {
-    if (reviewDone) add(day, "review", isFull);
-    if (mixDone) add(day, "mix", isFull);
-    if (isFull && !done.has(day)) done.set(day, { parts: new Set(), isFull });
+    done.set(day, { parts: new Set(), isFull });
+    if (reviewDone) add(day, "review");
+    if (mixDone) add(day, "mix");
   }
   for (const { kind, doneOn } of finished) add(doneOn, kind);
   return done;
@@ -47,7 +47,7 @@ const getFinished = (db: Database, userId: string) =>
     .from(contentDone)
     .where(eq(contentDone.userId, userId));
 
-/** The finished sections of every day. */
+/** The finished sections of every day, and which days were full. */
 export async function getDone(db: Database, userId: string) {
   const [days, finished] = [await getDays(db, userId), await getFinished(db, userId)];
   return doneMap(days, finished);

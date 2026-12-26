@@ -23,6 +23,9 @@ export const badges = ["Rocket", "Lightning", "Summit", "Gem", "Flame", "Sunrise
 export const sectionsDone = (done: DoneMap, day: Day) => done.get(day)?.parts.size ?? 0;
 export const isFullDay = (done: DoneMap, day: Day) => done.get(day)?.isFull || sectionsDone(done, day) === sections.length;
 
+/** Whether a day with this many finished parts is full only because the others had nothing to do. */
+export const isFullWithout = (doneParts: number, available: number) => doneParts >= available && doneParts < sections.length;
+
 /** What was won with this many full days, and what comes next. */
 export function standing(prize: Prize, fullDays: number) {
   const next = tiers.find((tier) => fullDays < needed[prize][tier]);
@@ -34,7 +37,7 @@ function count<K>(keys: K[]) {
   return counts;
 }
 
-/** Everything won so far. It follows from the finished sections, so nothing is stored. */
+/** Everything won so far. It follows from the full days, so no reward is stored. */
 export function rewards(done: DoneMap) {
   const full = [...done.keys()].filter((day) => isFullDay(done, day)).sort();
   const won = <K extends string>(prize: Prize, counts: Map<K, number>) =>

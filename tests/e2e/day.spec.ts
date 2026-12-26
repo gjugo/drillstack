@@ -336,13 +336,9 @@ test("a tutorial is marked as read at its end, and that can be undone", async ({
   await page.goto("/tutorials/java-01");
   const done = () => db.$count(contentDone, eq(contentDone.userId, user.id));
   const read = page.getByRole("button", { name: "Mark as read" });
-  const readOn = page.getByRole("button", { name: "Continue" });
-  await expect(readOn).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue" })).toBeVisible();
   await expect(read).toHaveCount(0);
-  await expect(async () => {
-    if (await readOn.isVisible()) await readOn.click({ timeout: 500 });
-    await expect(read).toBeVisible({ timeout: 700 });
-  }).toPass();
+  await clickUntil(page, "Continue", () => expect(read).toBeVisible({ timeout: 700 }));
   expect(await done()).toBe(0);
 
   await read.click();
@@ -402,11 +398,7 @@ test("an open prompt is not scored before its checklist has been seen", async ({
   const none = page.getByRole("button", { name: "I covered none of them" });
   await clickUntil(page, "Show model answer", () => expect(page.getByText("Model answer", { exact: true })).toBeVisible({ timeout: 2000 }));
   await expect(none).toHaveCount(0);
-  const readOn = page.getByRole("button", { name: "Continue" });
-  await expect(async () => {
-    if (await readOn.isVisible()) await readOn.click({ timeout: 500 });
-    await expect(none).toBeVisible({ timeout: 700 });
-  }).toPass();
+  await clickUntil(page, "Continue", () => expect(none).toBeVisible({ timeout: 700 }));
   expect(await db.$count(answers, eq(answers.userId, user.id))).toBe(0);
   await none.click();
   await expect(page.getByRole("button", { name: "Finish" })).toBeVisible();

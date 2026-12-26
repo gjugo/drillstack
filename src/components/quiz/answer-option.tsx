@@ -16,7 +16,6 @@ export function AnswerOption({ number, text, state, onBand, className, ...props 
   return (
     <button
       type="button"
-      data-state={state}
       aria-busy={state === "chosen" || undefined}
       className={cn(
         "flex min-h-12 items-start gap-3 border-2 bg-card p-3 text-left leading-snug text-foreground transition-colors",

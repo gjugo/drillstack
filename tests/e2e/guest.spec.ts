@@ -15,6 +15,9 @@ test("a visitor starts without an account and gets one of everything", async ({ 
   await expect(page).toHaveURL(/\/tutorials\/java-01$/);
   await markAsRead(page, () => expect(page.getByText("Its questions are part of your daily review.")).toBeVisible({ timeout: 2000 }));
 
+  // Otherwise a guest could finish, undo and open another one.
+  await expect(page.getByRole("button", { name: "Mark as not read" })).toHaveCount(0);
+
   // The second part exists, but not for a guest who has read today's.
   expect(await db.$count(tutorial, eq(tutorial.id, "java-01-p2"))).toBe(1);
   await page.goto("/tutorials/java-01-p2");

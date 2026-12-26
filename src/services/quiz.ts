@@ -17,6 +17,7 @@ import {
 import { addDays, localDay, type Day } from "@/domain/day";
 import { isPlausible } from "@/domain/leaderboard";
 import {
+  covers,
   nextCard,
   nextOpenCard,
   pickMix,
@@ -111,16 +112,13 @@ async function getPool(db: Database, userId: string) {
     .from(contentDone)
     .innerJoin(tutorial, eq(tutorial.id, contentDone.contentId))
     .where(and(eq(contentDone.userId, userId), eq(contentDone.kind, "tutorial")));
-  const readTutorials = new Set(read.map((r) => r.id));
-  const readTopics = new Set(read.map((r) => r.topicId));
 
   const questions = rows.map(({ createdAt, tutorialId, ...q }) => ({
     ...q,
     level: q.level as QuestionLevel,
     priority: states.get(q.topicId) === "priority",
     addedOn: createdAt.toISOString().slice(0, 10),
-    // Covered once its tutorial has been read, or for general questions any part of the topic.
-    isCovered: tutorialId ? readTutorials.has(tutorialId) : readTopics.has(q.topicId),
+    isCovered: read.some((t) => covers(t, { tutorialId, topicId: q.topicId })),
   }));
   const covered = questions.filter((q) => q.isCovered);
   // A review needs multiple choice: some topics have open prompts only.
@@ -244,21 +242,18 @@ export const extendQuiz = (userId: string, kind: QuizKind, db: Database = getDb(
 
 // showing ------------------------------------------------------------------
 
-async function getSolution(db: Database, userId: string, q: Question): Promise<Solution> {
-  const { answer: text, why, about, example, doc } = q.body;
-  const [read] = await db
-    .select({ id: tutorial.id, title: tutorial.title })
+/** What the user has read and can open. */
+const getReadTutorials = (db: Database, userId: string) =>
+  db
+    .select({ id: tutorial.id, topicId: tutorial.topicId, title: tutorial.title })
     .from(tutorial)
     .innerJoin(contentDone, and(eq(contentDone.contentId, tutorial.id), eq(contentDone.kind, "tutorial")))
-    .where(
-      and(
-        eq(contentDone.userId, userId),
-        eq(tutorial.status, "live"),
-        q.tutorialId ? eq(tutorial.id, q.tutorialId) : eq(tutorial.topicId, q.topicId),
-      ),
-    )
-    .orderBy(tutorial.part)
-    .limit(1);
+    .where(and(eq(contentDone.userId, userId), eq(tutorial.status, "live")))
+    .orderBy(tutorial.part);
+
+function toSolution(q: Question, read: Awaited<ReturnType<typeof getReadTutorials>>): Solution {
+  const { answer: text, why, about, example, doc } = q.body;
+  const source = read.find((t) => covers(t, q));
   return {
     answer: text,
     why,
@@ -266,9 +261,11 @@ async function getSolution(db: Database, userId: string, q: Question): Promise<S
     example,
     doc,
     rubric: "rubric" in q.body ? q.body.rubric : undefined,
-    tutorial: read ?? null,
+    tutorial: source ? { id: source.id, title: source.title } : null,
   };
 }
+
+const getSolution = async (db: Database, userId: string, q: Question) => toSolution(q, await getReadTutorials(db, userId));
 
 /**
  * The options as stored. If the question was corrected after the set had been
@@ -289,11 +286,9 @@ async function getOptions(db: Database, sessionId: string, item: { position: num
 /** Missed questions with their answers, in this order. Only for questions that have been answered. */
 async function getMisses(db: Database, userId: string, ids: string[]) {
   if (!ids.length) return [];
-  const rows = await db.select().from(question).where(inArray(question.id, ids));
+  const [rows, read] = await Promise.all([db.select().from(question).where(inArray(question.id, ids)), getReadTutorials(db, userId)]);
   const inOrder = ids.flatMap((id) => rows.find((q) => q.id === id) ?? []);
-  return Promise.all(
-    inOrder.map(async (q) => ({ id: q.id, prompt: q.prompt, code: q.body.code, solution: await getSolution(db, userId, q) })),
-  );
+  return inOrder.map((q) => ({ id: q.id, prompt: q.prompt, code: q.body.code, solution: toSolution(q, read) }));
 }
 
 /** Where the user stands today: before, during or after the set. */
@@ -347,8 +342,11 @@ export async function getQuiz(userId: string, kind: QuizKind, db: Database = get
   if (!session.completedAt) await closeSet(db, userId, kind, today);
   const answered = items.filter((i) => i.isCorrect !== null);
   const missed = answered.filter((i) => !i.isCorrect);
-  const { streak, pointsToday } = await getTotals(db, userId, today);
-  const isLimited = await isGuest(userId, db);
+  const [{ streak, pointsToday }, isLimited, misses] = await Promise.all([
+    getTotals(db, userId, today),
+    isGuest(userId, db),
+    getMisses(db, userId, missed.filter((i) => !i.isDraft).map((i) => i.questionId)),
+  ]);
   return {
     status: "finished" as const,
     settings,
@@ -356,7 +354,7 @@ export async function getQuiz(userId: string, kind: QuizKind, db: Database = get
     total: answered.length,
     /** An open prompt has a rhythm of its own and is not back the next day. */
     comingBack: missed.filter((i) => i.type === "choice").length,
-    misses: await getMisses(db, userId, missed.filter((i) => !i.isDraft).map((i) => i.questionId)),
+    misses,
     pointsToday,
     streak: streak.current,
     /** Guests get one set a day, whatever is left. */

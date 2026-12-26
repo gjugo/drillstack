@@ -6,7 +6,6 @@ import { useEffect, useRef, useState } from "react";
 import { finishAction } from "@/app/(app)/actions";
 import { useCelebration } from "@/components/progress/celebration";
 import { Button } from "@/components/ui/button";
-import { endOfText } from "@/lib/end-of-text";
 import { useAction } from "@/lib/use-action";
 import { useReadToEnd } from "@/lib/use-read-to-end";
 import { cn } from "@/lib/utils";
@@ -17,14 +16,16 @@ type Props = {
   id: string;
   isDone: boolean;
   quiet: boolean;
+  /** The id of the place where the text ends. Until that has been seen, the button only leads on. */
+  end?: string;
   /** Once it is done: the way on. */
   next: React.ReactNode;
 };
 
-export function FinishButton({ kind, id, isDone, quiet, next }: Props) {
+export function FinishButton({ kind, id, isDone, quiet, end, next }: Props) {
   const { run, isPending } = useAction();
   const { celebrate, dialog, isCelebrating } = useCelebration(quiet);
-  const { hasSeenEnd, readOn } = useReadToEnd(endOfText);
+  const { hasSeenEnd: canFinish, readOn } = useReadToEnd(end);
   const [wasDone] = useState(isDone); // then nothing has happened that should be shown
   const area = useRef<HTMLDivElement>(null);
   const status = useRef<HTMLParagraphElement>(null);
@@ -32,8 +33,6 @@ export function FinishButton({ kind, id, isDone, quiet, next }: Props) {
   useEffect(() => {
     if (isDone && !wasDone && !isCelebrating) status.current?.focus({ preventScroll: true });
   }, [isDone, wasDone, isCelebrating]);
-  // Until the end of a tutorial has been seen, the button only leads on. A lesson has its button on the last step only, so there it has been read.
-  const canFinish = kind !== "tutorial" || hasSeenEnd;
   const [todo, done] = kind === "tutorial" ? ["Mark as read", "Read"] : ["Mark as done", "Done"];
   return (
     <div ref={area} className="flex min-w-0 flex-1 items-center gap-4">

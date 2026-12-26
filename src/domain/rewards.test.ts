@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { sections, type SectionId } from "@/config/sections";
 
 import { addDays, addMonths, daysOfMonth, weekday, weekOf, type Day } from "./day";
-import { newRewards, rewards, standing } from "./rewards";
+import { isFullWithout, newRewards, rewards, standing } from "./rewards";
 
 const all = new Set<SectionId>(sections.map((s) => s.id));
 /** This many full days in a row. */
@@ -24,6 +24,10 @@ test("tiers of medals and trophies", () => {
   expect(won("trophy", [9, 10, 17, 18, 24, 25])).toEqual([undefined, "bronze", "bronze", "silver", "silver", "gold"]);
   expect(standing("medal", 3)).toEqual({ won: "bronze", next: "silver", daysForNext: 5 });
   expect(standing("medal", 7)).toEqual({ won: "gold", next: undefined, daysForNext: undefined });
+});
+
+test("a day can be full without the parts that had nothing to do", () => {
+  expect([isFullWithout(3, 4), isFullWithout(4, 4), isFullWithout(5, 5)]).toEqual([false, true, false]);
 });
 
 test("a day without all five sections wins nothing", () => {

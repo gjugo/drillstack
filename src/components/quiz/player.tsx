@@ -21,7 +21,7 @@ import type { SectionId } from "@/config/sections";
 import { combos } from "@/config/phrases";
 import { formatDay } from "@/domain/day";
 import { focusTitle } from "@/lib/focus-title";
-import { prefersLessMotion } from "@/lib/motion";
+import { scrollDown } from "@/lib/motion";
 import { useAction } from "@/lib/use-action";
 import { usePageKeys } from "@/lib/use-page-keys";
 import { useReadToEnd } from "@/lib/use-read-to-end";
@@ -51,6 +51,7 @@ export function QuizPlayer(props: Props) {
   const [sent, setSent] = useState<GivenAnswer>();
   const [hasMovedOn, setHasMovedOn] = useState(false);
   const combo = useRef(0);
+  const rightOption = useRef<HTMLButtonElement>(null);
 
   const isAnswered = answered && (!hasMovedOn || answered.shown.question.id === props.question.id);
   const shown = isAnswered ? answered.shown : props;
@@ -128,11 +129,11 @@ export function QuizPlayer(props: Props) {
       >
         {q.code && <CodeBlock code={q.code} />}
         {q.options ? (
-          <Options options={q.options} answered={isAnswered ? answered : undefined} given={given} onChoose={(option, from) => submit({ option }, from)} />
+          <Options rightOption={rightOption} options={q.options} answered={isAnswered ? answered : undefined} given={given} onChoose={(option, from) => submit({ option }, from)} />
         ) : (
           <SelfJudged {...shown} answered={isAnswered ? answered : undefined} isJudged={Boolean(given)} onJudge={submit} />
         )}
-        {isAnswered && <After {...answered} onNext={next} isMoving={hasMovedOn} />}
+        {isAnswered && <After {...answered} rightOption={rightOption} onNext={next} isMoving={hasMovedOn} />}
         <div className="-ml-4 flex flex-wrap pb-4" data-no-read>
           <ReadAloud />
           {props.canReport && <ReportButton questionId={q.id} />}
@@ -144,7 +145,7 @@ export function QuizPlayer(props: Props) {
 }
 
 /** `given` is there as soon as it is sent, `answered` once the server has checked it. */
-function Options({ options, answered, given, onChoose }: { options: string[]; answered?: Answered; given?: GivenAnswer; onChoose: (index: number, from: Element) => void }) {
+function Options({ rightOption, options, answered, given, onChoose }: { rightOption: React.Ref<HTMLButtonElement>; options: string[]; answered?: Answered; given?: GivenAnswer; onChoose: (index: number, from: Element) => void }) {
   const chosen = given && "option" in given ? given.option : undefined;
   const buttons = useRef<HTMLDivElement>(null);
   usePageKeys((key) => {
@@ -157,6 +158,7 @@ function Options({ options, answered, given, onChoose }: { options: string[]; an
         return (
           <AnswerOption
             key={option}
+            ref={answered && checked === "right" ? rightOption : undefined}
             number={i + 1}
             text={option}
             state={answered ? checked : i === chosen ? "chosen" : "open"}
@@ -266,23 +268,22 @@ function verdict({ shown, result }: Answered) {
  * On a phone the reason would start below the screen. It comes up to the middle,
  * but the right answer stays in view above it.
  */
-function showExplanation(explanation: Element) {
-  const right = document.querySelector("[data-state=right]");
+function showExplanation(explanation: Element, right: Element | null) {
   const wanted = explanation.getBoundingClientRect().top - innerHeight / 2;
   const allowed = right ? right.getBoundingClientRect().top - 16 : wanted;
   const top = Math.min(wanted, allowed);
-  if (top > 0) window.scrollBy({ top, behavior: prefersLessMotion() ? "instant" : "smooth" });
+  if (top > 0) scrollDown(top);
 }
 
-function After({ onNext, isMoving, ...answered }: Answered & { onNext: () => void; isMoving: boolean }) {
+function After({ rightOption, onNext, isMoving, ...answered }: Answered & { rightOption: React.RefObject<HTMLButtonElement | null>; onNext: () => void; isMoving: boolean }) {
   const { shown, result, phrase } = answered;
   const { question: q } = shown;
   const next = useRef<HTMLButtonElement>(null);
   const explanation = useRef<HTMLDivElement>(null);
   useEffect(() => {
     next.current?.focus({ preventScroll: true });
-    if (explanation.current) showExplanation(explanation.current);
-  }, []);
+    if (explanation.current) showExplanation(explanation.current, rightOption.current);
+  }, [rightOption]);
   const isDesign = q.type === "open" || q.trackId === designTrack;
   const later: FeatureId[] = [...(isDesign ? (["simplify"] as const) : []), "walkthrough", "ask"];
   return (
