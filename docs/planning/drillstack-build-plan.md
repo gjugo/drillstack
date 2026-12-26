@@ -692,7 +692,7 @@ The admin enters an e-mail address under `/admin/users`. Its owner can then regi
 - [x] Send visitors of `drillstack-app.vercel.app` on to the same page at the new address, in `next.config.ts`. Only for exactly this host, so that previews are not affected.
 - [x] E2E: the admin invites, the invited person registers, a normal user and a guest cannot open the tab.
 - [x] Reviews: `/simplify`, `/code-review xhigh --fix` (authentication, personal data), `/security-review`, then all tests. Entry in `CHANGELOG.md`; ADR 0013, which adds to ADR 0007.
-- [ ] In production: the first new person registers, and the e-mail about it reaches the admin. That e-mail has not been seen in production yet. No invitation is needed for this since registration is open.
+- [x] In production: a new account registers, and the e-mail about it reaches the admin. Seen on 26 December 2026, with open registration, so without an invitation.
 
 *Before the first invitation goes out*
 
