@@ -1,29 +1,17 @@
 import type { Metadata } from "next";
-import { connection } from "next/server";
-import { Suspense } from "react";
 
-import { Heading, PageTitle } from "@/components/page";
-import { TextLink } from "@/components/text";
-import { env } from "@/config/env";
 import { invitationDays } from "@/config/settings";
-import { site } from "@/config/site";
+
+import { Contact, LegalPage, Part } from "../_legal/legal-page";
 
 export const metadata: Metadata = { title: "Privacy" };
 
 /** Says what the app really does. Whoever changes what is stored, or adds a service, changes this page too. */
 export default function PrivacyPage() {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-4 pt-3 leading-relaxed sm:p-8">
-      <header>
-        <TextLink href="/" quiet>
-          {site.name}
-        </TextLink>
-        <PageTitle>Privacy</PageTitle>
-      </header>
+    <LegalPage title="Privacy">
       <Part title="Who is responsible">
-        <Suspense>
-          <Contact />
-        </Suspense>
+        <Contact />
       </Part>
       <Part title="What we store">
         <p>
@@ -88,18 +76,6 @@ export default function PrivacyPage() {
           correction, deletion or a limit on the use of your data, object to it, and complain to the data protection authority of your country.
         </p>
       </Part>
-    </main>
+    </LegalPage>
   );
-}
-
-const Part = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <section className="flex flex-col gap-2 border-t-2 border-foreground pt-4">
-    <Heading>{title}</Heading>
-    {children}
-  </section>
-);
-
-async function Contact() {
-  await connection();
-  return <p>{env().PRIVACY_CONTACT ?? "Whoever runs this copy of the app has not named a contact yet."}</p>;
 }

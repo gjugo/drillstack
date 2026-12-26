@@ -62,13 +62,16 @@ test("the start page shows when a question comes back", async ({ page }) => {
   await expect(waits).toHaveText(["7 days later", "21 days later", "60 days later"]);
 });
 
-test("the privacy page says who is responsible, and every public page leads to it", async ({ page }) => {
+test("the privacy page and the terms say who is responsible, and every public page leads to them", async ({ page }) => {
   for (const path of ["/", "/try", "/sign-in"]) {
     await page.goto(path);
     await expect(page.getByRole("link", { name: /Privacy|What we store/ })).toHaveAttribute("href", "/privacy");
+    await expect(page.getByRole("link", { name: /^terms$/i })).toHaveAttribute("href", "/terms");
   }
-  await page.goto("/privacy");
-  await expect(page.getByText("Someone, privacy@example.com")).toBeVisible();
+  for (const path of ["/privacy", "/terms"]) {
+    await page.goto(path);
+    await expect(page.getByText("Someone, privacy@example.com")).toBeVisible();
+  }
 });
 
 test("a refused start says what to do and can be tried again", async ({ page }) => {

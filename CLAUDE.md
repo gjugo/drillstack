@@ -44,7 +44,7 @@ Node 24 (`nvm use`), pnpm and Docker.
 - Access to the MCP server: `src/config/mcp.ts` lists the only allowed clients. Every tool call checks the role; `tests/mcp-access.test.ts` covers all tools.
 - A new table with a `user_id` belongs in `src/services/account.ts` (export and deletion) and in `src/services/guests.ts` (moved when a guest registers); `tests/account.test.ts` and `tests/guests.test.ts` fail until it is there.
 - Guests are users with `isAnonymous` (ADR 0012). What needs an account is refused in the service with `refuseGuest`; hiding it on the page is not enough.
-- Whoever stores something new about people or adds a service changes `src/app/(public)/privacy/page.tsx`.
+- Whoever stores something new about people or adds a service changes `src/app/(public)/privacy/page.tsx`. New rules for guests, accounts or content belong in `terms/page.tsx` next to it.
 - Admin actions check the role themselves (`src/app/(app)/admin/actions.ts`); hiding the page is no protection.
 - Whoever changes a tutorial or lesson expires its `contentTag` (`src/lib/cached.ts`), as the MCP tools do.
 - Cache Components is on: read per-user data inside `<Suspense>`.

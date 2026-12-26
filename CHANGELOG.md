@@ -2,6 +2,11 @@
 
 One dated entry of 2–3 lines per implementation, newest first.
 
+## 2026-12-26: Terms, as a first draft
+
+`/terms` says what guests and people with an account can expect and what is not allowed. The start as a guest, the sign-in page, the settings and the start page link to it.
+Nobody qualified has checked the text yet.
+
 ## 2026-12-26: Invitations while registration is closed
 
 The admin enters an address at `/admin/users`, and its owner can register within 30 days. The app sends them nothing. Reasons: `docs/adr/0013-invitations-by-address.md`.

@@ -13,9 +13,11 @@ A merge to `main` goes to production, a pull request gets a preview with a datab
 | `RESEND_API_KEY` | the key | the key |
 | `EMAIL_FROM` | `Name <address>` at a domain verified in Resend | not set, the app uses `onboarding@resend.dev`, which reaches only the Resend account itself |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | from the Google Cloud console | not set: Google knows only the production address |
+| `REGISTRATION` | not set: only invited people can register. `open` for everybody | not set |
 | `GUESTS` | `open` | not set |
+| `NEW_CONTENT` | not set: new content is visible at once. `draft` if the admin wants to release it first | not set |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | from Cloudflare | not set |
-| `PRIVACY_CONTACT` | name and e-mail address for the privacy page; everybody can read them | not set |
+| `PRIVACY_CONTACT` | name and e-mail address for the privacy page and the terms; everybody can read them | not set |
 
 Never put these values into the repository or a chat. A change needs a new deployment.
 

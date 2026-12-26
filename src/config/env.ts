@@ -18,7 +18,7 @@ const schema = z
     /** Both together check that a person asks for a guest account or a sign-in link. */
     TURNSTILE_SITE_KEY: optional,
     TURNSTILE_SECRET_KEY: optional,
-    /** Who is responsible for the data, as shown on the privacy page: a name and an address to write to. */
+    /** Who runs the app, as shown on the privacy page and in the terms: a name and an address to write to. */
     PRIVACY_CONTACT: optional,
     /** Whether readers see new content at once, or after the admin has released it. */
     NEW_CONTENT: z.enum(["live", "draft"]).default("live"),
