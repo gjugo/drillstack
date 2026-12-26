@@ -100,6 +100,15 @@ describe("becoming a guest", () => {
     expect(deletionPhrase(guest)).toBe(guest.name);
   });
 
+  test("is not reported to the admin, registering later is", async () => {
+    const registered: string[] = [];
+    auth = makeAuth({ onRegistered: async (email) => void registered.push(email) });
+    const { cookie } = await newGuest();
+    expect(registered).toEqual([]);
+    await signIn("eve@example.com", cookie);
+    expect(registered).toEqual(["eve@example.com"]);
+  });
+
   test("works with closed registration, but not when guests are switched off", async () => {
     auth = makeAuth({ isOpen: false });
     await newGuest();

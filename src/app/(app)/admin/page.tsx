@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 
 import { CodeBlock } from "@/components/code-block";
 import { Page, PageTitle } from "@/components/page";
@@ -11,11 +10,12 @@ import type { ContentType } from "@/config/settings";
 import type { QuestionBody } from "@/content/question";
 import { formatDay, localDay } from "@/domain/day";
 import { plural } from "@/lib/plural";
-import { requireUser } from "@/lib/session";
+import { requireAdmin } from "@/lib/session";
 import { getDrafts, getRecentImports } from "@/services/content-status";
 import { getOpenReports } from "@/services/reports";
 import { getSettings } from "@/services/users";
 
+import { AdminTabs } from "./admin-tabs";
 import { HideButton, ReleaseButton, ResolveButton, TestErrorButton } from "./buttons";
 
 export const metadata: Metadata = { title: "Content" };
@@ -23,8 +23,7 @@ export const metadata: Metadata = { title: "Content" };
 const days = 14;
 
 export default async function AdminPage() {
-  const user = await requireUser();
-  if (user.role !== "admin") notFound();
+  const user = await requireAdmin();
   const [reports, drafts, changes, { timezone }] = await Promise.all([
     getOpenReports(),
     getDrafts(),
@@ -34,6 +33,7 @@ export default async function AdminPage() {
   return (
     <Page>
       <PageTitle>Content</PageTitle>
+      <AdminTabs current="/admin" />
       <Section title="Reported questions" empty="No open reports." isEmpty={!reports.length}>
         {reports.map(({ question, texts }) => (
           <Item key={question.id}>

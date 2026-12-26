@@ -21,6 +21,7 @@ import { guestName } from "@/domain/guest-name";
 import { deleteLostGuests, keepProgress } from "./guests";
 import { consume, countUse } from "./limits";
 import { linkMail, MailError, mailer } from "./mail";
+import { reportRegistration } from "./registration-report";
 
 type AuthOptions = {
   baseURL: string;
@@ -34,6 +35,8 @@ type AuthOptions = {
   /** Asks Cloudflare whether a real person sent the request. */
   turnstileSecret?: string;
   sendLink: (link: { email: string; url: string }) => void | Promise<void>;
+  /** Hears about every new account, except guests and the admin. */
+  onRegistered?: (email: string) => Promise<void>;
   google?: { clientId: string; clientSecret: string };
   /** The header in which the host puts the real address of the visitor. */
   addressHeader?: string;
@@ -69,12 +72,22 @@ export function createAuth(db: Database, options: AuthOptions) {
     return known > 0 || isAdmin(email) || Boolean(options.isOpen);
   };
   const runInBackground = options.runInBackground ?? (() => {});
-  const deliver = async (link: { email: string; url: string }) => {
+  /** Nobody waits for an e-mail or its errors. */
+  const deliver = (send: () => void | Promise<void>, failed: string) => {
+    const work = async () => {
+      try {
+        await send();
+      } catch (error) {
+        // Only errors of our own are known not to contain the link or an address.
+        console.error(failed, error instanceof MailError ? error.message : "");
+      }
+    };
+    const sending = work();
     try {
-      await options.sendLink(link);
+      runInBackground(sending);
     } catch (error) {
-      // Only errors of our own are known not to contain the link.
-      console.error("A sign-in link could not be sent.", error instanceof MailError ? error.message : "");
+      // It is being sent all the same. Thrown on, this would end a registration between the account and its session.
+      console.error("An e-mail is sent without the server waiting for it.", error instanceof Error ? error.name : "");
     }
   };
 
@@ -128,6 +141,10 @@ export function createAuth(db: Database, options: AuthOptions) {
               });
             return { data: { ...user, role: "user" } };
           },
+          after: async (user) => {
+            if (user.isAnonymous || user.role === "admin") return;
+            deliver(() => options.onRegistered?.(user.email), "The admin could not be told about a new account.");
+          },
         },
       },
       account: {
@@ -169,7 +186,7 @@ export function createAuth(db: Database, options: AuthOptions) {
           // In this order: a refused network does not use up the mailbox.
           const allowed = (await countUse("network", network, db)).allowed && (await countUse("link", email, db)).allowed;
           if (!allowed) throw new APIError("TOO_MANY_REQUESTS", { message: "Too many links." });
-          if (await mayEnter(email)) runInBackground(deliver({ email, url }));
+          if (await mayEnter(email)) deliver(() => options.sendLink({ email, url }), "A sign-in link could not be sent.");
         },
       }),
       anonymous({
@@ -227,6 +244,7 @@ export function getAuth() {
     turnstileSecret: turnstile?.secretKey,
     // A public address always has an e-mail service, see config/env.ts.
     sendLink: send ? (link) => send(linkMail(link)) : printLink,
+    onRegistered: reportRegistration,
     google,
     // Vercel replaces what a visitor sends in this header.
     addressHeader: process.env.VERCEL ? "x-vercel-forwarded-for" : undefined,
