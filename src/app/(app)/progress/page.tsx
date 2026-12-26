@@ -31,17 +31,21 @@ export default async function ProgressPage({ searchParams }: PageProps<"/progres
     { label: "Best streak", value: progress.streak.best },
   ];
   return (
-    <Page>
-      <PageTitle>Progress</PageTitle>
+    <Page className="max-w-none">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <PageTitle>Progress</PageTitle>
+        <LinkButton href="/leaderboard" variant="outline">
+          Leaderboard
+        </LinkButton>
+      </header>
       <Figures items={figures} size="xl" />
-      <LinkButton href="/leaderboard" variant="outline" className="self-start">
-        Leaderboard
-      </LinkButton>
       <LinkTabs label="Period" items={views.map(({ id, label }) => ({ href: `/progress?view=${id}`, label, isCurrent: id === view }))} />
+      <div className="grid gap-8 lg:grid-cols-[3fr_2fr] lg:gap-cell-2">
       {view === "week" && <WeekView {...progress} back={back} />}
       {view === "month" && <MonthView {...progress} back={back} />}
       {view === "rewards" && <RewardShelf done={progress.done} />}
-      <Accuracy tracks={accuracy} />
+      {view !== "rewards" && <Accuracy tracks={accuracy} />}
+      </div>
     </Page>
   );
 }

@@ -1,0 +1,21 @@
+"use client";
+
+import { ChevronDown } from "lucide-react";
+import { useState } from "react";
+
+type Props = { title: string; /** Only how it begins. */ open?: boolean; children: React.ReactNode };
+
+/** Something that is needed now and then: one line until it is opened. */
+export function Fold({ title, open, children }: Props) {
+  // A choice inside refreshes the page, and that must not close the fold under the user's finger.
+  const [isOpenAtFirst] = useState(open);
+  return (
+    <details className="group/fold border-y" open={isOpenAtFirst}>
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 font-bold [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0">{title}</span>
+        <ChevronDown aria-hidden className="size-5 shrink-0 transition-transform group-open/fold:rotate-180" />
+      </summary>
+      <div className="flex flex-col gap-4 pt-1 pb-5">{children}</div>
+    </details>
+  );
+}

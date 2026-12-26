@@ -37,7 +37,7 @@ export function StartAsGuest({ siteKey }: { siteKey?: string }) {
         </Alert>
       )}
       {widget}
-      <Button size="lg" disabled={!isReady || isStarting} onClick={() => void start()}>
+      <Button variant="section" size="lg" disabled={!isReady || isStarting} onClick={() => void start()}>
         {isStarting ? "Starting…" : "Start as a guest"}
       </Button>
     </>

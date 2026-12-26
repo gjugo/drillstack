@@ -7,7 +7,7 @@ export function GuestNote({ children }: { children: React.ReactNode }) {
   const isOpen = env().REGISTRATION === "open";
   return (
     <Card>
-      <CardContent className="flex flex-col items-start gap-3 text-base">
+      <CardContent className="flex flex-col items-start gap-3">
         <p>{children}</p>
         <p className="text-muted-foreground">
           {!isOpen && "New accounts need an invitation for now. "}Your points, streak and finished tutorials come with you.

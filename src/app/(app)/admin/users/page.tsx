@@ -58,7 +58,7 @@ function Users({ group, users: { page, pages, rows }, time }: UsersProps) {
               {rows.map(({ id, name, email, role, createdAt, lastActiveAt }) => (
                 <li key={id} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0">
                   <span className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium break-all">{email ?? name}</span>
+                    <span className="font-bold break-all">{email ?? name}</span>
                     {role === "admin" && <Badge variant="secondary">Admin</Badge>}
                   </span>
                   {email && name && <span className="text-sm break-words">{name}</span>}
@@ -120,7 +120,7 @@ function Invitations({ open, time }: { open: Awaited<ReturnType<typeof listInvit
               {open.map(({ email, expiresAt }) => (
                 <li key={email} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                   <span className="flex min-w-0 flex-col gap-1">
-                    <span className="font-medium break-all">{email}</span>
+                    <span className="font-bold break-all">{email}</span>
                     <span className="text-sm text-muted-foreground">Ends {time.format(expiresAt)}</span>
                   </span>
                   <RemoveInvitationButton email={email} />

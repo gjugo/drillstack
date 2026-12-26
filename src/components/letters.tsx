@@ -1,4 +1,4 @@
-import type { SectionId } from "@/config/sections";
+import { sections, type SectionId } from "@/config/sections";
 import { cn } from "@/lib/utils";
 
 /** DRILL on a grid of 22 x 7 cells: strokes 1.5 cells wide, corners cut once. */
@@ -56,6 +56,29 @@ export function Drill() {
           style={{ "--from": from, animationDelay: `${i * 90}ms` } as React.CSSProperties}
         />
       ))}
+    </Drawing>
+  );
+}
+
+/** DRILL as the user's day: each part of the day fills its letter from the bottom. Decoration: the parts stand below as text. */
+export function DayWord({ shares }: { shares: Record<SectionId, number> }) {
+  return (
+    <Drawing width={22} height={7} className="[--unit:calc(var(--cell)/2)]">
+      {sections.map(({ id }, i) => {
+        const { x, path } = word[i];
+        const height = 7 * shares[id];
+        const letter = <path d={path} fillRule="evenodd" transform={`translate(${x})`} />;
+        return (
+          <g key={id} data-section={id}>
+            <g className="fill-foreground/12">{letter}</g>
+            {height > 0 && (
+              <svg y={7 - height} width={22} height={height} viewBox={`0 ${7 - height} 22 ${height}`} className="fill-band">
+                {letter}
+              </svg>
+            )}
+          </g>
+        );
+      })}
     </Drawing>
   );
 }

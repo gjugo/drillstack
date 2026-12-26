@@ -10,7 +10,7 @@ async function guestsAreWelcome() {
   return env().GUESTS === "open";
 }
 
-type Props = { label: string; variant: "band" | "paper" };
+type Props = { label: string; variant: "section" | "paper" };
 
 /** Leads to the guest start, or to the sign-in page while that is closed. */
 export function StartLink(props: Props) {

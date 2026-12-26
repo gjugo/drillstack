@@ -14,7 +14,7 @@ export function QuizOptions(props: { level: Level; mode: Mode }) {
   return (
     <div className="flex flex-col gap-3">
       <LevelToggle value={level} onChange={(level) => save({ level })} />
-      <p className="text-sm text-muted-foreground">
+      <p className="text-muted-foreground">
         {levelNames[level].hint} A right answer pays{" "}
         {questionLevels.map((l) => choicePoints(l, true, mode)).join(", ")} points: easy, medium, hard.
       </p>

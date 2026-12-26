@@ -118,11 +118,11 @@ export function SignInForm({ hasGoogle, isPrinted, siteKey }: { hasGoogle: boole
           <Input id="email" name="email" type="email" autoComplete="email" required />
         </div>
         {widget}
-        <Button type="submit" disabled={!isReady || state === "sending"}>
+        <Button type="submit" variant="section" size="lg" disabled={!isReady || state === "sending"}>
           {state === "sending" ? "Sending…" : "Send sign-in link"}
         </Button>
         {hasGoogle && (
-          <Button type="button" variant="outline" disabled={state === "sending"} onClick={continueWithGoogle}>
+          <Button type="button" variant="outline" size="lg" disabled={state === "sending"} onClick={continueWithGoogle}>
             Continue with Google
           </Button>
         )}

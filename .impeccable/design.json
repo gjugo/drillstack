@@ -361,7 +361,7 @@
   ],
   "narrative": {
     "northStar": "The Grid Specimen",
-    "overview": "The page is one sheet of construction paper with thin lines. The word DRILL is built from its cells, the calendar uses the same cells, and each part of the day gets one letter of the word. The look follows gridded type posters: flat colour, square edges and heavy type on white paper.\n\n**Where this applies.** This look exists only on the landing page (`/`) so far. The signed-in app has not been converted: it still uses Geist and the older, neutral shadcn/ui look with borders and rounded cards. Until it is converted, do not read this file as a description of the app screens. The app and the landing page share the section colours, the tokens in `src/app/globals.css` and the components in `src/components`.",
+    "overview": "The start page is one sheet of construction paper with thin lines. The word DRILL is built from its cells, the calendar uses the same cells, and each part of the day gets one letter of the word. The look follows gridded type posters: flat colour, square edges and heavy type on white paper.\n\n**Where this applies.** This look exists only on the landing page (`/`) so far. The signed-in app has not been converted: it still uses Geist and the older, neutral shadcn/ui look with borders and rounded cards. Until it is converted, do not read this file as a description of the app screens. The app and the landing page share the section colours, the tokens in `src/app/globals.css` and the components in `src/components`.",
     "keyCharacteristics": [
       "One visible grid, 22 cells wide, or 11 on a phone. Large elements are measured in its cells.",
       "Letters built from cells, with corners cut off at an angle.",
@@ -425,7 +425,7 @@
       "**Don't** use a section colour for another part of the day.",
       "**Don't** round the corners of fields, buttons or letters, and don't give them shadows.",
       "**Don't** set DRILL in a font; use the drawn letters.",
-      "**Don't** treat the signed-in app as converted; it keeps Geist and its neutral look until its own piece of work."
+      "**Don't** put boxes around parts of a page; a strong line above is enough."
     ]
   }
 }

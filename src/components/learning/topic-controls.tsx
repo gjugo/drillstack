@@ -36,14 +36,14 @@ export function PriorityToggle(props: Props) {
 }
 
 /** Whether a topic comes up as a tutorial, and whether it comes first. */
-export function TopicControls({ children, ...props }: Props & { children: React.ReactNode }) {
+export function TopicControls(props: Props) {
   const [state, set] = useTopicState(props);
   return (
-    <div className="flex items-start gap-3 py-2">
-      <span className="grid h-11 place-items-center px-1">
+    <div className="flex items-center gap-3 py-1">
+      <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 leading-snug">
         <Checkbox aria-label={props.title} checked={state !== "off"} onCheckedChange={(on) => set(on ? null : "off")} />
-      </span>
-      <div className="min-w-0 flex-1">{children}</div>
+        <span className="min-w-0 break-words">{props.title}</span>
+      </label>
       <PriorityStar title={props.title} state={state} set={set} />
     </div>
   );

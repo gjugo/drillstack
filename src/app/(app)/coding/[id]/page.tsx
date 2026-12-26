@@ -93,8 +93,8 @@ function Command({ text, note }: { text: string; note?: string }) {
   return (
     <li className="flex flex-col gap-1 py-1">
       {isCommand(text) ? (
-        <span className="flex items-center gap-2 rounded-lg border bg-muted/50 pl-3">
-          <code className="min-w-0 flex-1 overflow-x-auto py-2 font-mono text-[0.8rem] whitespace-pre">{text}</code>
+        <span className="flex items-center gap-2 border-2 border-input bg-muted/50 pl-3">
+          <code className="min-w-0 flex-1 overflow-x-auto py-2 font-mono text-sm whitespace-pre">{text}</code>
           <CopyButton text={text} />
         </span>
       ) : (
@@ -115,7 +115,7 @@ function Setup({ setup, script }: { setup: CodeBody["setup"]; script: string }) 
           <ul>
             {setup.needs.map(({ name, check }) => (
               <li key={name} className="py-1">
-                {name}, check with <code className="font-mono text-[0.8rem] break-all">{check}</code>
+                {name}, check with <code className="font-mono text-sm break-all">{check}</code>
               </li>
             ))}
           </ul>

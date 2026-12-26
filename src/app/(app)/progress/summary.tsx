@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
+import { Heading } from "@/components/page";
 import { LinkButton } from "@/components/link-button";
 import { MedalArt, TrophyArt } from "@/components/progress/art";
 import { Bar } from "@/components/progress/bar";
@@ -18,7 +19,7 @@ export function PeriodNav({ view, back, title }: { view: "week" | "month"; back:
       <LinkButton href={link(back + 1)} variant="ghost" size="icon" scroll={false} aria-label={`Previous ${view}`}>
         <ChevronLeft aria-hidden />
       </LinkButton>
-      <h2 className="text-lg font-semibold">{title}</h2>
+      <Heading size="sm">{title}</Heading>
       {back > 0 ? (
         <LinkButton href={link(back - 1)} variant="ghost" size="icon" scroll={false} aria-label={`Next ${view}`}>
           <ChevronRight aria-hidden />
@@ -50,12 +51,12 @@ export function Goal({ prize, period, done, today }: { prize: "medal" | "trophy"
     <div className="flex items-center gap-3">
       <Art tier={won} isLocked={!won} />
       <div className="flex-1">
-        <p className="font-medium first-letter:uppercase">{title}</p>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-lg leading-tight font-extrabold first-letter:uppercase">{title}</p>
+        <p className="text-muted-foreground">
           {isOpen ? `${plural(daysForNext - fullDays, "more full day")} (${fullDays} of ${daysForNext}).` : `${plural(fullDays, "full day")}.`}
         </p>
         {isOpen && (
-          <Bar share={fullDays / daysForNext} fill="bg-gold" className="mt-1" />
+          <Bar share={fullDays / daysForNext} fill="bg-gold" className="mt-2" />
         )}
       </div>
     </div>
@@ -81,9 +82,9 @@ export function Summary({ word, period, before, days, done, today }: { word: str
   ];
   const when = isRunning ? `at this point the ${word} before` : `the ${word} before`;
   return (
-    <div className="flex flex-col gap-3 border-t pt-4">
+    <div className="flex flex-col gap-4 border-t-2 border-foreground pt-4">
       <Figures items={figures} size="md" className="sm:grid-cols-5" />
-      <p className="text-sm text-muted-foreground">
+      <p className="text-muted-foreground">
         {difference === 0
           ? `As many sections as ${when}.`
           : `${plural(Math.abs(difference), `${difference > 0 ? "more" : "fewer"} section`)} than ${when}.`}
@@ -95,20 +96,20 @@ export function Summary({ word, period, before, days, done, today }: { word: str
 export function Accuracy({ tracks }: { tracks: Awaited<ReturnType<typeof getAccuracy>> }) {
   if (!tracks.length) return null;
   return (
-    <section className="flex flex-col gap-3" aria-labelledby="accuracy">
-      <h2 id="accuracy" className="text-lg font-semibold">
+    <section className="flex flex-col gap-4 border-t-2 border-foreground pt-4" aria-labelledby="accuracy">
+      <Heading id="accuracy" size="sm">
         Accuracy by area
-      </h2>
+      </Heading>
       <ul className="flex flex-col gap-3">
         {tracks.map(({ id, title, right, answered }) => {
           const share = Math.round((100 * right) / answered);
           return (
-            <li key={id} className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm">
-              <span className="font-medium">{title}</span>
+            <li key={id} className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
+              <span className="font-bold">{title}</span>
               <span className="text-muted-foreground tabular-nums">
                 {share} % of {answered}
               </span>
-              <Bar share={right / answered} fill="bg-primary" className="col-span-2" />
+              <Bar share={right / answered} fill="bg-foreground" className="col-span-2" />
             </li>
           );
         })}

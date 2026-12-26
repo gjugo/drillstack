@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { Heading, PageTitle } from "@/components/page";
 import { SoonButton } from "@/components/soon-button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge } from "@/components/ui/badge";
@@ -30,14 +31,14 @@ export default function StyleguidePage() {
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-10 p-4 sm:p-8">
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">Style guide</h1>
+        <PageTitle>Style guide</PageTitle>
         <ThemeToggle />
       </header>
 
       <section aria-labelledby="sections" className="flex flex-col gap-4">
-        <h2 id="sections" className="text-lg font-medium">
+        <Heading id="sections">
           Sections
-        </h2>
+        </Heading>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {sections.map(({ id, title }) => (
             <Card key={id} data-section={id}>
@@ -57,9 +58,9 @@ export default function StyleguidePage() {
       </section>
 
       <section aria-labelledby="buttons" className="flex flex-col gap-4">
-        <h2 id="buttons" className="text-lg font-medium">
+        <Heading id="buttons">
           Buttons
-        </h2>
+        </Heading>
         <div className="flex flex-wrap gap-3">
           {variants.map((variant) => (
             <Button key={variant} variant={variant} className="capitalize">
@@ -71,9 +72,9 @@ export default function StyleguidePage() {
       </section>
 
       <section aria-labelledby="soon" className="flex flex-col gap-4">
-        <h2 id="soon" className="text-lg font-medium">
+        <Heading id="soon">
           Coming later
-        </h2>
+        </Heading>
         <div className="flex flex-wrap gap-3">
           {(Object.keys(features) as FeatureId[]).map((id) => (
             <SoonButton key={id} feature={id} />

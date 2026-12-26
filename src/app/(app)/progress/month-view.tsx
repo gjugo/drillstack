@@ -1,5 +1,4 @@
-import { Ring } from "@/components/progress/ring";
-import { Card, CardContent } from "@/components/ui/card";
+import { DayCells } from "@/components/progress/day-cells";
 import { sections } from "@/config/sections";
 import { addMonths, daysOfMonth, formatDay, monthOf, weekday } from "@/domain/day";
 import { isFullDay, sectionsDone } from "@/domain/rewards";
@@ -12,37 +11,43 @@ export function MonthView({ back, ...progress }: PeriodProps) {
   const month = addMonths(monthOf(today), -back);
   const days = daysOfMonth(month);
   return (
-    <Card>
-      <CardContent className="flex flex-col gap-4">
-        <PeriodNav view="month" back={back} title={formatDay(days[0], { month: "long", year: "numeric" })} />
-        <div className="grid grid-cols-7 gap-1 text-center">
-          {["M", "T", "W", "T", "F", "S", "S"].map((name, i) => (
-            <span key={i} aria-hidden className="text-xs text-muted-foreground">
-              {name}
-            </span>
-          ))}
-          {Array.from({ length: weekday(days[0]) }, (_, i) => (
-            <span key={i} />
-          ))}
-          {days.map((day) => {
-            const count = sectionsDone(done, day);
-            const isFull = isFullDay(done, day);
-            return (
-              <Ring key={day} share={isFull ? 0 : count / sections.length} className={cn("mx-auto size-10", day > today && "opacity-40", isFull && "rounded-full bg-gold text-black")}>
-                <span aria-hidden className={cn("text-sm tabular-nums", day === today && "font-bold underline")}>
-                  {Number(day.slice(8))}
-                </span>
-                <span className="sr-only">
-                  {formatDay(day, { day: "numeric", month: "long" })}: {day > today ? "still to come" : `${count} of ${sections.length} done`}
-                </span>
-              </Ring>
-            );
-          })}
-        </div>
-        <p className="text-sm text-muted-foreground">Each ring fills with the sections finished that day; a gold day has all of them.</p>
-        <Goal prize="trophy" period={days} done={done} today={today} />
-        <Summary word="month" period={days} before={daysOfMonth(addMonths(month, -1))} {...progress} />
-      </CardContent>
-    </Card>
+    <div className="flex flex-col gap-5">
+      <PeriodNav view="month" back={back} title={formatDay(days[0], { month: "long", year: "numeric" })} />
+      <div className="grid grid-cols-7 gap-1">
+        {["M", "T", "W", "T", "F", "S", "S"].map((name, i) => (
+          <span key={i} aria-hidden className="text-center text-sm font-bold">
+            {name}
+          </span>
+        ))}
+        {Array.from({ length: weekday(days[0]) }, (_, i) => (
+          <span key={i} />
+        ))}
+        {days.map((day) => {
+          const isFull = isFullDay(done, day);
+          return (
+            <div
+              key={day}
+              className={cn(
+                "flex aspect-square flex-col justify-between border-2 p-1",
+                isFull ? "border-gold bg-gold text-ink" : "border-border",
+                day === today && "border-foreground",
+                day > today && "border-dashed text-muted-foreground",
+              )}
+            >
+              <span aria-hidden className="leading-none font-bold tabular-nums">
+                {Number(day.slice(8))}
+              </span>
+              {!isFull && day <= today && <DayCells done={done.get(day)} className="h-2 flex-1" />}
+              <span className="sr-only">
+                {formatDay(day, { day: "numeric", month: "long" })}: {day > today ? "still to come" : `${sectionsDone(done, day)} of ${sections.length} done`}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <p className="text-muted-foreground">Each day shows the sections finished in their colours; a gold day has all of them.</p>
+      <Goal prize="trophy" period={days} done={done} today={today} />
+      <Summary word="month" period={days} before={daysOfMonth(addMonths(month, -1))} {...progress} />
+    </div>
   );
 }

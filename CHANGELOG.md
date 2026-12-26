@@ -7,6 +7,11 @@ One dated entry of 2–3 lines per implementation, newest first.
 The admin enters an address at `/admin/users`, and its owner can register within 30 days. The app sends them nothing. Reasons: `docs/adr/0013-invitations-by-address.md`.
 Visitors of `drillstack-app.vercel.app` are sent on to the same page at the new address.
 
+## 2026-12-26: The app in the look of the landing page
+
+Every screen is redesigned, for phones first: Today shows the one thing to do next, the main button stays at the lower edge, and a finished part leads to the next one. Tutorials, coding and design are together in the Library, one area at a time.
+The progress rings are gone. A review is only offered when something is due. `DESIGN.md` has the rules.
+
 ## 2026-12-26: A landing page
 
 The start page explains Drillstack on one construction grid: DRILL in letters built from cells, a sample question with a calendar of its returns, the five parts of a day, the tracks and a way to start as a guest.

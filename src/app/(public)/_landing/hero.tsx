@@ -1,7 +1,7 @@
 import { sections } from "@/config/sections";
 import { site } from "@/config/site";
 
-import { Drill } from "./letters";
+import { Drill } from "@/components/letters";
 import { StartLink } from "./start-link";
 
 /** The first screen: with the header 15.5 cells high, and `--cell` is small enough for that to fit in the window. */
@@ -20,7 +20,7 @@ export function Hero() {
           {site.description}
         </p>
         <div data-section="design">
-          <StartLink label="Try it without an account" variant="band" />
+          <StartLink label="Try it without an account" variant="section" />
         </div>
       </div>
       <ul className="sheet grid gap-1 px-(--margin) pb-(--cell) text-white md:grid-cols-5 md:pb-[calc(var(--cell)*0.5)]">

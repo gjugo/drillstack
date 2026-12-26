@@ -1,153 +1,104 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
+import { Fold } from "@/components/fold";
 import { GuestNote } from "@/components/guest-note";
-import { ContentCard } from "@/components/learning/content-card";
-import { StatusBadge } from "@/components/learning/status-badge";
+import { ItemRow } from "@/components/learning/item-row";
+import { Areas, LibraryPage, MoreToCome } from "@/components/learning/library";
 import { LevelSwitch, TopicControls } from "@/components/learning/topic-controls";
-import { TrackChips } from "@/components/learning/track-chips";
-import { Page } from "@/components/page";
 import { SoonRow } from "@/components/soon-row";
-import { TextLink } from "@/components/text";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { topicLevelNames } from "@/config/labels";
 import { maxTutorialParts, topicLevels } from "@/content/common";
 import { requireUser } from "@/lib/session";
-import { cn } from "@/lib/utils";
 import { getTutorials, type TopicItem } from "@/services/learning";
 
 export const metadata: Metadata = { title: "Tutorials" };
+
+const tutorialMeta = (t: { trackTitle: string; part: number; minutes: number }) =>
+  [t.trackTitle, t.part > 1 && `part ${t.part}`, `${t.minutes} min read`].filter(Boolean).join(" · ");
 
 const isRead = (topic: TopicItem) => Boolean(topic.parts.find((p) => p.part === 1)?.doneOn);
 
 export default async function TutorialsPage({ searchParams }: PageProps<"/tutorials">) {
   const user = await requireUser();
   const { tracks, doneToday, next, isUsedUp } = await getTutorials(user.id);
-  const { track: wanted } = await searchParams;
-  const shown = tracks.find((t) => t.id === wanted) ?? tracks.find((t) => t.isChosen) ?? tracks[0];
+  const { track } = await searchParams;
+  const open = tracks.find((t) => t.id === track);
 
   return (
-    <Page section="tutorial">
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h1 className="text-xl">Today’s tutorial</h1>
-          </CardTitle>
-          <CardDescription className="text-base">
-            One short read a day, from introduction to advanced. The areas take turns; priority topics come first and get extra parts.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          {doneToday.map((t) => (
-            <ContentCard key={t.id} href={`/tutorials/${t.id}`} title={t.title} meta={meta(t)} status="Read" />
-          ))}
-          {doneToday.length > 0 && <p>{next ? "Done for today. Want another one?" : "Done for today."}</p>}
-          {next ? (
-            <ContentCard href={`/tutorials/${next.id}`} title={next.title} meta={meta(next)} status="New" />
-          ) : (
-            !isUsedUp && <p className="text-muted-foreground">No new tutorial is ready for the topics you’ve checked.</p>
-          )}
-          <h2 className="pt-2 text-sm font-semibold text-section">Areas</h2>
-          <TrackChips
-            area="tutorial"
-            tracks={tracks.map(({ id, title, isChosen, topics }) => {
-              const active = topics.filter((t) => t.state !== "off");
-              return { id, title, isChosen, note: `${active.filter(isRead).length} of ${active.length} read` };
-            })}
-          />
-        </CardContent>
-      </Card>
-
+    <LibraryPage
+      kind="tutorial"
+      word="tutorial"
+      next={next && { ...next, meta: tutorialMeta(next) }}
+      doneToday={doneToday}
+      isUsedUp={isUsedUp}
+      empty="No tutorial is ready for the topics you’ve chosen."
+    >
+      <Areas
+        area="tutorial"
+        title="All tutorials"
+        about="Areas that are switched on take turns as today’s tutorial."
+        open={open?.id}
+        tracks={tracks.map(({ id, title, isChosen, topics }) => {
+          const active = topics.filter((t) => t.state !== "off");
+          return { id, title, isChosen, note: `${active.filter(isRead).length} of ${active.length} read` };
+        })}
+      >
+        {open && <Topics key={open.id} topics={open.topics} />}
+      </Areas>
       {user.isAnonymous && <GuestNote>Guests open one tutorial a day. With an account you can open all of them.</GuestNote>}
-
-      {shown && (
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <h2 className="text-xl">Topics and priorities</h2>
-            </CardTitle>
-            <CardDescription className="text-base">
-              Uncheck topics you don’t want as tutorials. A star makes a topic a priority: it comes first, gets up to {maxTutorialParts - 1} extra
-              parts, and its questions are preferred.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <nav aria-label="Area" className="flex flex-wrap gap-x-4">
-              {tracks.map((t) => (
-                <Link
-                  key={t.id}
-                  href={`/tutorials?track=${t.id}`}
-                  scroll={false}
-                  aria-current={t.id === shown.id ? "page" : undefined}
-                  className={cn(
-                    "inline-flex min-h-11 items-center border-b-2 border-transparent",
-                    t.id === shown.id ? "border-section font-medium text-section" : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {t.title}
-                </Link>
-              ))}
-            </nav>
-            <Topics key={shown.id} topics={shown.topics} />
-            <div className="flex flex-col gap-2">
-              <p className="text-muted-foreground">Topics without a tutorial are written by the morning update.</p>
-              <SoonRow features={["writeNow"]} />
-            </div>
-          </CardContent>
-        </Card>
-      )}
-    </Page>
+      <SoonRow features={["writeNow"]} />
+    </LibraryPage>
   );
 }
 
-const meta = (t: { trackTitle: string; part: number; minutes: number }) =>
-  `${t.trackTitle}${t.part > 1 ? ` · part ${t.part}` : ""} · ${t.minutes} min read`;
-
+/** What can be read, and in a fold the choice of topics, which also counts for those not written yet. */
 function Topics({ topics }: { topics: TopicItem[] }) {
-  return topicLevels.map((level) => {
-    const group = topics.filter((t) => t.level === level);
-    if (!group.length) return null;
-    return (
-      <section key={level} aria-label={topicLevelNames[level]}>
-        <header className="flex items-center justify-between border-b">
-          <h3 className="font-semibold">{topicLevelNames[level]}</h3>
-          <LevelSwitch topics={group} />
-        </header>
-        <ul className="divide-y">
-          {group.map((topic) => (
-            <li key={topic.id}>
-              <TopicControls topicId={topic.id} title={topic.title} state={topic.state}>
-                <Topic topic={topic} />
-              </TopicControls>
-            </li>
-          ))}
-        </ul>
-      </section>
-    );
-  });
-}
-
-function Topic({ topic: { title, focus, parts } }: { topic: TopicItem }) {
-  const [first, ...extra] = parts;
+  const written = topics.filter((t) => t.parts.length);
   return (
     <>
-      <span className="flex flex-wrap items-center gap-x-3">
-        {first?.isOpen ? (
-          <TextLink quiet href={`/tutorials/${first.id}`} className="text-base font-medium">
-            {title}
-          </TextLink>
-        ) : (
-          <span className="inline-flex min-h-11 items-center text-base">{title}</span>
+      <ul className="divide-y">
+        {written.flatMap(({ title, focus, parts }) =>
+          parts
+            // A guest sees the title of each topic, but not every part of it.
+            .filter((p) => p.part === 1 || p.isOpen)
+            .map((p) => (
+              <li key={p.id}>
+                <ItemRow
+                  href={`/tutorials/${p.id}`}
+                  title={p.part === 1 ? title : `Part ${p.part}: ${p.title}`}
+                  meta={p.part === 1 ? focus : undefined}
+                  isDone={Boolean(p.doneOn)}
+                  isOpen={p.isOpen}
+                />
+              </li>
+            )),
         )}
-        <StatusBadge done="Read" isDone={Boolean(first?.doneOn)} isWritten={Boolean(first)} isOpen={Boolean(first?.isOpen)} />
-      </span>
-      {focus && <span className="block text-muted-foreground">{focus}</span>}
-      {extra.filter((p) => p.isOpen).map((p) => (
-        <TextLink quiet key={p.id} href={`/tutorials/${p.id}`} className="mr-4">
-          Part {p.part}: {p.title}
-          {p.doneOn && " (read)"}
-        </TextLink>
-      ))}
+      </ul>
+      <MoreToCome count={topics.length - written.length} word="topic" />
+      <Fold title="Choose topics">
+        <p className="text-muted-foreground">
+          Uncheck what you don’t want as a tutorial. A star puts a topic first and gives it up to {maxTutorialParts - 1} extra parts.
+        </p>
+        {topicLevels.map((level) => {
+          const group = topics.filter((t) => t.level === level);
+          if (!group.length) return null;
+          return (
+            <section key={level} aria-label={topicLevelNames[level]}>
+              <header className="flex items-center justify-between border-b">
+                <h3 className="font-extrabold">{topicLevelNames[level]}</h3>
+                <LevelSwitch topics={group} />
+              </header>
+              <ul className="divide-y">
+                {group.map(({ id, title, state }) => (
+                  <li key={id}>
+                    <TopicControls topicId={id} title={title} state={state} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </Fold>
     </>
   );
 }

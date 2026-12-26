@@ -1,123 +1,109 @@
+import { ArrowRight, Check } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { GuestNote } from "@/components/guest-note";
+import { DayWord } from "@/components/letters";
 import { Page, PageTitle } from "@/components/page";
-import { BadgeArt, badgeName, StarArt } from "@/components/progress/art";
-import { Ring } from "@/components/progress/ring";
-import { sectionIcons } from "@/components/section-icon";
-import { LinkButton } from "@/components/link-button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { BadgeArt, badgeName } from "@/components/progress/art";
+import { buttonVariants } from "@/components/ui/button";
 import { sections, type SectionId } from "@/config/sections";
-import { weekday } from "@/domain/day";
+import { formatDay, weekday } from "@/domain/day";
 import { sectionsDone } from "@/domain/rewards";
+import { partHref } from "@/lib/part-href";
 import { plural } from "@/lib/plural";
 import { requireUser } from "@/lib/session";
-import { getLessons, getTutorials } from "@/services/learning";
-import { getProgress } from "@/services/progress";
-import { getQuizShares } from "@/services/quiz";
+import { cn } from "@/lib/utils";
+import { getTodaysParts } from "@/services/today";
 import { hasSettings } from "@/services/users";
 
-export const metadata: Metadata = { title: "Home" };
+export const metadata: Metadata = { title: "Today" };
+
+/** Under a quiz that waits. The others show the title of their tutorial or lesson. */
+const about: Partial<Record<SectionId, string>> = { review: "What your tutorials taught you", mix: "Questions on everything" };
+
+const empty: Record<SectionId, string> = {
+  review: "Nothing to repeat yet",
+  tutorial: "Nothing new for your topics",
+  mix: "No questions for your areas",
+  code: "Nothing new for your areas",
+  design: "Nothing new for your clouds",
+};
 
 export default async function HomePage() {
   const user = await requireUser();
-  const [hasStarted, progress, shares, tutorials, code, design] = await Promise.all([
-    hasSettings(user.id),
-    getProgress(user.id),
-    getQuizShares(user.id),
-    getTutorials(user.id),
-    getLessons(user.id, "code"),
-    getLessons(user.id, "design"),
-  ]);
+  const [hasStarted, { progress, parts, next }] = await Promise.all([hasSettings(user.id), getTodaysParts(user.id)]);
   if (!hasStarted) redirect("/welcome");
   const { today, done, points, streak } = progress;
-  const finished = done.get(today);
-  const share = (id: SectionId) => (finished?.has(id) ? 1 : id === "review" || id === "mix" ? shares[id] : 0);
   const count = sectionsDone(done, today);
   const left = sections.length - count;
-
-  const lesson = ({ next, isUsedUp }: { next: { title: string } | null; isUsedUp: boolean }, empty: string) =>
-    next?.title ?? (isUsedUp ? "Done for today. A guest’s next one comes tomorrow." : empty);
-  const texts: Record<SectionId, string> = {
-    review: "Questions on what your tutorials taught you.",
-    tutorial: lesson(tutorials, "Nothing new is ready for your topics."),
-    mix: "Interview practice on everything, with one open design prompt.",
-    code: lesson(code, "No new example is ready for your areas."),
-    design: lesson(design, "No new design is ready for your clouds."),
-  };
-  const action = (id: SectionId) => {
-    const value = share(id);
-    return value === 1 ? "Open" : value > 0 ? "Go on" : "Start";
-  };
+  const shares = Object.fromEntries(sections.map(({ id }) => [id, parts[id].share])) as Record<SectionId, number>;
+  const badge = badgeName(weekday(today));
 
   return (
-    <Page>
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <PageTitle>Today</PageTitle>
-        <p className="text-muted-foreground tabular-nums">
-          {points} points · {streak.current}-day streak (best {streak.best})
-        </p>
-      </header>
-
-      {user.isAnonymous && (
-        <GuestNote>
-          Hello <strong>{user.name}</strong>! As a guest you get one of everything a day. With an account you can read and practise as much as
-          you like, and choose your own name for the leaderboard.
-        </GuestNote>
-      )}
-
-      <Card>
-        <CardContent className="flex flex-col gap-4">
-          <ul className="grid grid-cols-5 gap-1">
-            {sections.map(({ id, title, href }) => {
-              const Icon = sectionIcons[id];
-              const isDone = share(id) === 1;
-              return (
-                <li key={id} data-section={id}>
-                  <Link href={href} className="flex flex-col items-center gap-1 rounded-lg py-1 text-center text-xs outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-section/50">
-                    <Ring share={share(id)}>{isDone ? <StarArt className="size-6" /> : <Icon aria-hidden className="size-5 text-section" />}</Ring>
-                    {title}
-                    <span className="sr-only">: {isDone ? "done" : `${Math.round(share(id) * 100)} percent done`}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-          <div className="flex items-center gap-3 border-t pt-4">
-            <BadgeArt weekday={weekday(today)} isLocked={left > 0} />
-            <p>
-              <span className="block text-base font-medium">
-                {left ? `Today’s prize: the ${badgeName(weekday(today))} badge` : `${badgeName(weekday(today))} badge earned!`}
-              </span>
-              <span className="text-muted-foreground">{left ? `${count} of ${sections.length} done, ${plural(left, "section")} to go.` : "Everything done. A perfect day!"}</span>
-            </p>
+    <Page className="max-w-none gap-5 lg:grid lg:grid-cols-[calc(var(--cell)*11)_minmax(0,1fr)] lg:items-start lg:gap-x-cell">
+      <div className="flex flex-col gap-4 lg:gap-6">
+        <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+          <PageTitle>Today</PageTitle>
+          <p className="font-medium">{formatDay(today, { weekday: "long", day: "numeric", month: "long" })}</p>
+        </header>
+        <DayWord shares={shares} />
+        <div className="flex items-center gap-3">
+          <BadgeArt weekday={weekday(today)} isLocked={left > 0} className="size-12" />
+          <div className="leading-snug">
+            <p className="font-bold">{left ? `${count} of ${sections.length} done, ${plural(left, "section")} to go.` : "Everything done. A perfect day!"}</p>
+            <p>{left ? `A full day earns the ${badge} badge.` : `${badge} badge earned!`}</p>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        {sections.map(({ id, title, href }) => {
-          const Icon = sectionIcons[id];
-          return (
-            <Card key={id} data-section={id}>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-section">
-                  <Icon aria-hidden className="size-5" />
-                  <h2>{title}</h2>
-                </CardTitle>
-                <CardDescription>{texts[id]}</CardDescription>
-              </CardHeader>
-              <CardFooter className="mt-auto">
-                <LinkButton href={href} variant={share(id) === 1 ? "outline" : "section"}>
-                  {action(id)}
-                  <span className="sr-only"> {title}</span>
-                </LinkButton>
-              </CardFooter>
-            </Card>
-          );
-        })}
+      <div className="flex flex-col gap-5">
+        <ul className="flex flex-col gap-1">
+          {sections.map(({ id, title, href }) => {
+            const { share, isReady, item, isUsedUp } = parts[id];
+            const isDone = share === 1;
+            const isNext = id === next;
+            const text = item?.title ?? (isUsedUp ? "The next one comes tomorrow" : (isReady ? about : empty)[id]);
+            const hasColour = isReady && !isDone;
+            return (
+              <li key={id} data-section={id}>
+                <Link
+                  href={isDone ? href : partHref({ href }, item)}
+                  className={cn(
+                    "flex min-h-16 items-center gap-4 border-2 border-band px-4 py-2",
+                    hasColour ? "bg-band text-white transition-colors hover:bg-band-hover" : "bg-background hover:bg-muted",
+                    isNext && "min-h-28 py-4 lg:min-h-36",
+                  )}
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className={cn("block font-extrabold tracking-[-0.02em]", isNext ? "text-2xl leading-tight" : "text-lg leading-snug", !hasColour && "text-section")}>{title}</span>
+                    <span className={cn("block leading-snug", isNext ? "text-pretty" : "truncate text-sm")}>{isDone ? "Done" : text}</span>
+                  </span>
+                  {isNext ? (
+                    <span className={cn(buttonVariants({ variant: "paper", size: "lg" }))}>
+                      {share > 0 ? "Go on" : "Start"}
+                      <ArrowRight aria-hidden className="size-5" />
+                    </span>
+                  ) : isDone ? (
+                    <Check aria-hidden className="size-6 shrink-0 stroke-3 text-section" />
+                  ) : (
+                    hasColour && <ArrowRight aria-hidden className="size-5 shrink-0" />
+                  )}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="tabular-nums">
+          {points} points · {streak.current}-day streak
+        </p>
+        {user.isAnonymous && (
+          <GuestNote>
+            Hello <strong>{user.name}</strong>! As a guest you get one of everything a day. With an account you can read and practise as much as
+            you like, and choose your own name for the leaderboard.
+          </GuestNote>
+        )}
       </div>
     </Page>
   );

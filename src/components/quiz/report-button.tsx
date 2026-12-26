@@ -29,7 +29,7 @@ export function ReportButton({ questionId }: { questionId: string }) {
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DialogTrigger render={<Button variant="ghost" className="self-start text-muted-foreground" data-no-read />}>
+      <DialogTrigger render={<Button variant="ghost" className="text-muted-foreground" data-no-read />}>
         <Flag aria-hidden /> Report a problem
       </DialogTrigger>
       <DialogContent>
@@ -45,7 +45,7 @@ export function ReportButton({ questionId }: { questionId: string }) {
           }}
         >
           <Textarea aria-label="The problem" className="min-h-28" maxLength={maxReportLength} value={text} onChange={(event) => setText(event.target.value)} />
-          <Button type="submit" disabled={!text.trim() || isPending}>
+          <Button type="submit" size="lg" disabled={!text.trim() || isPending}>
             Send report
           </Button>
         </form>

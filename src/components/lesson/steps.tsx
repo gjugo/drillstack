@@ -2,10 +2,11 @@
 
 import { useRef, useState } from "react";
 
+import { ActionBar, Heading } from "@/components/page";
+import { StepsBar } from "@/components/progress/steps-bar";
 import { ReadAloud } from "@/components/read-aloud";
 import { Button } from "@/components/ui/button";
 import { usePageKeys } from "@/lib/use-page-keys";
-import { cn } from "@/lib/utils";
 
 type Props = {
   steps: { title: string; content: React.ReactNode }[];
@@ -13,10 +14,12 @@ type Props = {
   views: { label: string; content: React.ReactNode }[];
   /** Shown instead of "Next" on the last step. */
   finish: React.ReactNode;
+  /** Below everything else. */
+  children?: React.ReactNode;
 };
 
 /** A lesson in small steps. The arrow keys work too. */
-export function Steps({ steps, views, finish }: Props) {
+export function Steps({ steps, views, finish, children }: Props) {
   const [index, setIndex] = useState(0);
   const [view, setView] = useState<number>();
   const top = useRef<HTMLDivElement>(null);
@@ -36,56 +39,56 @@ export function Steps({ steps, views, finish }: Props) {
     if (key === "ArrowLeft") show(index - 1);
   }, "pre, div[tabindex='0']");
 
-  const others = (
-    <div className="flex flex-wrap gap-2">
-      {views.map(({ label }, i) => i !== view && (
-        <Button key={label} variant="ghost" className="text-section" onClick={() => show(index, i)}>
-          {label}
-        </Button>
-      ))}
-    </div>
-  );
-
   return (
-    <div ref={top} className="flex scroll-mt-4 flex-col gap-4" data-read-area>
+    <div ref={top} className="flex flex-1 scroll-mt-4 flex-col gap-5" data-read-area>
       {view !== undefined ? (
         <>
-          <h2 className="text-lg font-semibold">{views[view].label}</h2>
+          <Heading className="text-balance">{views[view].label}</Heading>
           {views[view].content}
-          <Button variant="section" size="lg" onClick={() => show(index)}>
-            Back to the steps
-          </Button>
+          <ActionBar>
+            <Button variant="section" size="lg" className="flex-1" onClick={() => show(index)}>
+              Back to the steps
+            </Button>
+          </ActionBar>
         </>
       ) : (
         <>
-          <div className="flex gap-1" aria-hidden>
-            {steps.map((_, i) => (
-              <span key={i} className={cn("h-1.5 flex-1 rounded-full", i <= index ? "bg-section" : "bg-muted")} />
-            ))}
+          <div className="flex flex-col gap-2 text-section" data-no-read>
+            <StepsBar done={index + 1} total={steps.length} />
+            <div className="flex min-h-11 items-center justify-between gap-2">
+              <p className="font-bold tabular-nums" aria-live="polite">
+                Step {index + 1} of {steps.length}
+              </p>
+              <ReadAloud key={index} />
+            </div>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2" data-no-read>
-            <p className="text-sm text-muted-foreground tabular-nums" aria-live="polite">
-              Step {index + 1} of {steps.length}
-            </p>
-            <ReadAloud key={index} />
-          </div>
-          <h2 className="text-lg font-semibold">{steps[index].title}</h2>
+          <Heading className="text-balance">{steps[index].title}</Heading>
           {steps[index].content}
-          <div className="flex items-center gap-3 border-t pt-4">
-            <Button variant="outline" size="lg" disabled={index === 0} onClick={() => show(index - 1)}>
+          <ActionBar>
+            <Button variant="outline" size="lg" className="px-4" disabled={index === 0} onClick={() => show(index - 1)}>
               Back
             </Button>
             {isLast ? (
               finish
             ) : (
-              <Button variant="section" size="lg" onClick={() => show(index + 1)}>
+              <Button variant="section" size="lg" className="flex-1" onClick={() => show(index + 1)}>
                 Next
               </Button>
             )}
-          </div>
+          </ActionBar>
         </>
       )}
-      {others}
+      <div className="flex flex-wrap gap-2 border-t pt-4" data-no-read>
+        {views.map(({ label }, i) => i !== view && (
+          <Button key={label} variant="outline" onClick={() => show(index, i)}>
+            {label}
+          </Button>
+        ))}
+      </div>
+      {/* The same below every step, so it is not read aloud with each of them. */}
+      <div className="flex flex-col gap-5" data-no-read>
+        {children}
+      </div>
     </div>
   );
 }

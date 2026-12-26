@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Figtree } from "next/font/google";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -13,8 +12,6 @@ import { Hero } from "./_landing/hero";
 import { SampleQuestion } from "./_landing/sample-question";
 import { GuestTerms, StartLink } from "./_landing/start-link";
 
-const figtree = Figtree({ variable: "--font-figtree", subsets: ["latin"] });
-
 export const metadata: Metadata = { description: site.description };
 
 const tracks = ["AI", "Java", "Spring", "Quarkus", "React", "Next.js", "Angular", "System design", "Security", "SEO"];
@@ -25,11 +22,11 @@ const body = "text-lg leading-normal md:text-xl";
 /** The space above and below a section, in whole cells. */
 const space = "py-[calc(var(--cell)*3)] md:py-[calc(var(--cell)*2)]";
 
-const onBand = "sheet-columns bg-band text-white [--line:var(--line-band)]";
+const onBand = "sheet-columns on-band";
 
 export default function LandingPage() {
   return (
-    <div className={`${figtree.variable} @container font-display selection:bg-gold selection:text-ink`}>
+    <div className="@container">
       <div className="grid-of-cells">
         <header data-section="review" className="sheet-columns flex h-[calc(var(--cell)*2)] items-center justify-between px-(--margin)">
           <span className="text-2xl font-extrabold tracking-[-0.03em] md:text-[length:calc(var(--cell)*0.75)]">{site.name}</span>

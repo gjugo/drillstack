@@ -9,6 +9,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireUser } from "@/lib/session";
+import { cn } from "@/lib/utils";
 import { deletionPhrase } from "@/services/account";
 import { getNickname } from "@/services/leaderboard";
 import { getSettings } from "@/services/users";
@@ -74,7 +75,7 @@ export default async function SettingsPage() {
         }`}
       >
         {/* Not a LinkButton: Next.js would load the file ahead of the click. The server names the file; `download` would hide a refusal. */}
-        <a href="/api/export" className={buttonVariants({ variant: "outline" })}>
+        <a href="/api/export" className={cn(buttonVariants({ variant: "outline" }))}>
           Download my data
         </a>
         <DeleteAccount confirmation={deletionPhrase(user)} />
@@ -86,14 +87,14 @@ export default async function SettingsPage() {
 
 function Panel({ id, title, about, children }: { id?: string; title: string; about?: string; children: React.ReactNode }) {
   return (
-    <Card id={id}>
+    <Card id={id} className="scroll-mt-4 md:grid md:grid-cols-[2fr_3fr] md:gap-8">
       <CardHeader>
         <CardTitle>
           <h2>{title}</h2>
         </CardTitle>
         {about && <CardDescription>{about}</CardDescription>}
       </CardHeader>
-      <CardContent className="flex flex-col items-start gap-3">{children}</CardContent>
+      <CardContent className="flex min-w-0 flex-col items-start gap-3">{children}</CardContent>
     </Card>
   );
 }

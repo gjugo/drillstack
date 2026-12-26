@@ -19,7 +19,7 @@ export function pickPhrase(kind: PhraseKind) {
   return (lastPhrase = options[Math.floor(Math.random() * options.length)]);
 }
 
-const starColors = ["bg-gold", "bg-gold", "bg-section", "bg-success", "bg-design"];
+const starColors = ["bg-gold", "bg-gold", "bg-band", "bg-success", "bg-design"];
 
 /** Throws stars from the middle of an element. Nothing for users who prefer less motion. */
 export function throwStars(from: Element | null, count: number, reach: number) {
@@ -28,7 +28,9 @@ export function throwStars(from: Element | null, count: number, reach: number) {
   const layer = document.createElement("div");
   layer.className = "pointer-events-none fixed inset-0 z-50 overflow-hidden";
   layer.setAttribute("aria-hidden", "true");
-  (from.closest("[data-section]") ?? document.body).append(layer);
+  // The frame of the app is a container, and in some browsers `fixed` would then mean inside of it.
+  layer.dataset.section = from.closest<HTMLElement>("[data-section]")?.dataset.section ?? "";
+  document.body.append(layer);
   const flights = Array.from({ length: count }, (_, i) => {
     const star = document.createElement("i");
     star.className = `absolute size-4 [clip-path:polygon(50%_0,61%_35%,98%_35%,68%_57%,79%_91%,50%_70%,21%_91%,32%_57%,2%_35%,39%_35%)] ${starColors[i % starColors.length]}`;
@@ -96,11 +98,11 @@ export function useCelebration(quiet: boolean) {
       {shown && (
         <DialogContent className="justify-items-center text-center" showCloseButton={false}>
           <div ref={art}>{shown.art}</div>
-          <DialogTitle className="text-xl first-letter:uppercase">{shown.title}</DialogTitle>
+          <DialogTitle className="pr-0 text-3xl first-letter:uppercase">{shown.title}</DialogTitle>
           <DialogDescription>
             {shown.text} {reward.kind === "badge" && phrase}
           </DialogDescription>
-          <Button onClick={next}>{rewards.length > 1 ? "And there is more…" : "Great!"}</Button>
+          <Button size="lg" className="w-full" onClick={next}>{rewards.length > 1 ? "And there is more…" : "Great!"}</Button>
         </DialogContent>
       )}
     </Dialog>
