@@ -1,11 +1,12 @@
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import { eq } from "drizzle-orm";
 
-import { answer, question, questionReport, session, tutorial, user as users, userSettings } from "@/db/schema";
+import { answer, invitation, question, questionReport, session, tutorial, user as users, userSettings } from "@/db/schema";
 import { countUse } from "@/services/limits";
 
-import { clickUntil, expect, startAsGuest, test } from "./fixtures";
+import { clickUntil, expect, linkFor, startAsGuest, test } from "./fixtures";
 
 test("a new user chooses areas and level, then reads the first tutorial", async ({ newcomer: { page } }) => {
   await page.goto("/home");
@@ -22,7 +23,7 @@ test("a new user chooses areas and level, then reads the first tutorial", async 
   await expect(page.getByRole("heading", { name: "Admin" })).toHaveCount(0);
   await page.goto("/welcome"); // only once
   await expect(page).toHaveURL(/\/home$/);
-  for (const path of ["/admin", "/admin/users"]) {
+  for (const path of ["/admin", "/admin/users", "/admin/users?group=invited"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: "Not found" })).toBeVisible();
   }
@@ -147,6 +148,56 @@ test("the admin sees registered users and guests, each in their own list", async
   await expect(row(user.name).first()).toContainText(/Started \d.*Last active \d/);
   await expect(admin.getByText(user.email)).toHaveCount(0);
   await expect(row(email)).toHaveCount(0);
+});
+
+test("the admin invites somebody, who can then register, and takes another invitation back", async ({ signedInPage: admin, browser, contextOptions, baseURL, db }) => {
+  const [guest, other] = [`${randomUUID()}@example.com`, `${randomUUID()}@example.com`];
+  await admin.goto("/admin/users");
+  await admin.getByRole("link", { name: /^Invited/ }).click();
+  const row = (text: string) => admin.getByRole("listitem").filter({ hasText: text });
+  for (const email of [guest, other])
+    await expect(async () => {
+      await admin.getByLabel("E-mail address").fill("");
+      await admin.getByLabel("E-mail address").fill(email.toUpperCase());
+      await admin.getByRole("button", { name: "Invite", exact: true }).click({ timeout: 1000 });
+      await expect(row(email)).toContainText(/Ends \d/, { timeout: 2000 });
+    }).toPass({ timeout: 15_000 });
+  await clickUntil(admin, `Remove ${other}`, () => expect(row(other)).toHaveCount(0, { timeout: 2000 }));
+  expect(await db.$count(invitation, eq(invitation.email, guest))).toBe(1);
+  expect(await db.$count(invitation, eq(invitation.email, other))).toBe(0);
+
+  expect((await linkFor(db, other)).link).toBe("");
+  const { link } = await linkFor(db, guest);
+  const context = await browser.newContext({ ...contextOptions, baseURL });
+  const invited = await context.newPage();
+  await invited.goto(link);
+  await expect(invited).toHaveURL(/\/welcome$/);
+  await context.close();
+  await admin.reload();
+  await expect(admin.getByLabel("E-mail address")).toBeVisible();
+  await expect(row(guest)).toHaveCount(0);
+});
+
+test("an address typed while the last invitation is being saved stays in the field", async ({ signedInPage: admin }) => {
+  await admin.goto("/admin/users?group=invited");
+  const field = admin.getByLabel("E-mail address");
+  const next = `${randomUUID()}@example.com`;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => void (release = resolve));
+  await admin.route("**/admin/users*", async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.continue();
+  });
+  await expect(async () => {
+    await field.fill("");
+    await field.fill(`${randomUUID()}@example.com`);
+    const saving = admin.waitForRequest((request) => request.method() === "POST", { timeout: 2000 });
+    await Promise.all([saving, admin.getByRole("button", { name: "Invite", exact: true }).click({ timeout: 1000 })]);
+  }).toPass({ timeout: 15_000 });
+  await field.fill(next);
+  release();
+  await expect(admin.getByText("Invited. Now tell them")).toBeVisible();
+  await expect(field).toHaveValue(next);
 });
 
 test("the admin can cause an error on purpose", async ({ signedInPage: admin }) => {

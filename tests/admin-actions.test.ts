@@ -3,11 +3,12 @@ import { beforeEach, expect, test, vi } from "vitest";
 
 import type { Database } from "@/db/client";
 import { question, rateLimit, user } from "@/db/schema";
+import { isInvited } from "@/services/invitations";
 import { startQuiz } from "@/services/quiz";
 import { getOpenReports, reportQuestion } from "@/services/reports";
 import { getSettings } from "@/services/users";
 
-import { hideAction, releaseAction, resolveReportsAction, testErrorAction } from "@/app/(app)/admin/actions";
+import { hideAction, inviteAction, releaseAction, removeInvitationAction, resolveReportsAction, testErrorAction } from "@/app/(app)/admin/actions";
 import { deleteAccountAction, reportQuestionAction, saveSettingsAction, startAccountAction } from "@/app/(app)/actions";
 
 import { createFilledDb } from "./db";
@@ -45,6 +46,18 @@ test("only an admin can release, hide and close reports", async () => {
   await reportQuestion("ann", asked.questionId, "Wrong", db);
   await hideAction({ type: "question", id: asked.questionId });
   expect(await getOpenReports(db)).toEqual([]);
+});
+
+test("only an admin can invite somebody and take it back", async () => {
+  const email = "eve@example.com";
+  for (const action of [inviteAction, removeInvitationAction]) expect(await action({ email })).toEqual({ error: "Only an admin can do this." });
+  expect(await isInvited(email, db)).toBe(false);
+  state.userId = "bob";
+  expect(await inviteAction({ email })).toEqual({ data: undefined });
+  expect(await isInvited(email, db)).toBe(true);
+  expect(await inviteAction({ email: "eve" })).toEqual({ error: "This is not a complete e-mail address." });
+  expect(await removeInvitationAction({ email })).toEqual({ data: undefined });
+  expect(await isInvited(email, db)).toBe(false);
 });
 
 test("only an admin can cause the test error, and it is not swallowed", async () => {

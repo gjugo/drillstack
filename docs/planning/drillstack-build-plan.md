@@ -575,9 +575,10 @@ Step 6a comes before phase 5; work through the other steps in order after it.
 |---|---|
 | Hosting | The personal Vercel account on the Hobby plan, not the second account used for another website. The CLI keeps a separate login for it: `vercel --global-config ~/.vercel-drillstack`. Check `vercel whoami` before every change |
 | Deployments | The project is connected to the GitHub repository: a merge to `main` goes to production, a pull request gets a preview. Do not import the repository into Vercel before the 6a code is merged |
-| Address | `https://drillstack.eonideas.hr` since 26 December 2026. The free address `drillstack-app.vercel.app` still shows the site, but sign-in and Claude's connection work only at the new one |
+| Address | `https://drillstack.eonideas.hr` since 26 December 2026. The free address `drillstack-app.vercel.app` sends its visitors on to it since step 6f |
 | E-mail | Resend, sending from `drillstack.eonideas.hr` (`EMAIL_FROM`) since 26 December 2026. Previews have no `EMAIL_FROM` and use `onboarding@resend.dev`, which delivers **only to the address of the Resend account itself** |
 | E-mail limits | Free plan: 100 e-mails a day, 3,000 a month, 3 domains |
+| Database limits | Neon's free plan: 10 branches. Every preview takes one and keeps it after the merge, so check for room before a pull request, see `docs/deployment.md` |
 | API key | Stored only in Vercel as a secret, never in the repository or in a chat |
 
 Registration stays closed until the open points of step 6d are done.
@@ -611,15 +612,16 @@ Registration stays closed until the open points of step 6d are done.
 - [x] Domain: `drillstack.eonideas.hr`, a subdomain that the owner already has (decided on 26 December 2026). App stores and trademarks were not checked.
 - [x] Prepare the domain: DNS records, Vercel with a valid certificate, and the sender verified in Resend.
 - [x] Move to the domain: `BETTER_AUTH_URL` and the sender (`EMAIL_FROM`) changed in Vercel, Claude connected again at the new `/api/mcp`, and the four tasks and the uptime check point to the new address (26 December 2026).
-- [ ] Send visitors of the free address on to the new one, because they cannot sign in there.
+- [x] Send visitors of the free address on to the new one, because they cannot sign in there. Part of step 6f.
 - [ ] Privacy page and terms. Users in the EU mean GDPR applies; have the texts checked. The privacy page is there, but nobody has checked it yet; the terms are missing.
 - [x] Protection against bots at registration: Cloudflare Turnstile, for guests and for sign-in links. It works once its keys are set.
 - [x] Visitors can use the app without registration (changed on 25 December 2026, instead of fixed samples). They get a funny name that they cannot change and one of everything a day; they see the leaderboard but are not on it. Registering keeps their progress and lifts the limits. ADR 0012.
 - [x] Switch guests on in production: Cloudflare keys, `PRIVACY_CONTACT` and `GUESTS=open` in Vercel. On since 26 December 2026.
 - [x] Overview of users for the admin, see step 6e.
+- [x] Landing page: the start page explains the app and lets visitors begin as guests (26 December 2026).
 - [ ] Switch new content to `draft` with release in the admin page.
 - [ ] Move from Vercel Hobby to Pro if there is anything commercial about it; Hobby is for personal, non-commercial use only.
-- [ ] Invite three people first, then open registration. Still missing: a way to let them in while registration is closed.
+- [ ] Invite three people first, then open registration. The way to let them in while registration is closed is step 6f.
 
 **Done when:** three mornings in a row bring new content without help, and three invited people have used it for a week with their reports fixed.
 
@@ -657,6 +659,47 @@ A page `/admin/users` shows who uses the app: guests and registered users, when 
 - [x] It is sent in the background: a problem with the mail never stops a registration.
 
 **Done when:** the admin finds every current user and guest with both dates, nobody else can open the page, and a registration arrives by e-mail.
+
+**6f. Invitations while registration is closed** (planned and built on 26 December 2026)
+
+The admin enters an e-mail address under `/admin/users`. Its owner can then register, and registration stays closed for everybody else.
+
+*How it works*
+
+- A third tab, "Invited", has a field for the address and the list of open invitations, each with its last day and a "Remove" button.
+- **The app sends no e-mail to the invited person.** The admin tells them personally, with the address of the sign-in page. A stranger's mail from an unknown app looks like spam, and the app does not write to people who have not asked for it.
+- The invited person asks for a sign-in link as usual, or uses Google with the same address. Somebody who is a guest in that browser keeps their progress.
+- An invitation is valid for 30 days and for one registration. It gives a normal account, never the admin role.
+- An address that already has an account cannot be invited. Inviting an address again starts the 30 days anew.
+- Removing an invitation stops a registration that has not happened yet, also with a link that was already sent. It does not touch an existing account.
+
+*Where it is stored: one new table, one migration*
+
+- Table `invitation`: `email` (lower case, primary key) and `expires_at`. No `user_id`, because there is no user yet. The migration only adds, so the old version keeps running during a deployment.
+- Two places in `src/services/auth.ts` ask it: `mayEnter`, before a link is sent, and the hook that every new account passes through. The hook decides; the address must be verified there, as with open registration.
+- The answer to a request for a link stays the same for every address, so nobody can find out who is invited.
+- The invitation is deleted after the registration. If that fails, the registration still counts and the invitation ends by its date. Expired ones are deleted when somebody next asks for a sign-in link.
+- Alternative, not chosen: a secret invitation link. It can be passed on, and it needs a page and a token of its own. An address is checked by the sign-in link anyway.
+- Alternative, not chosen: a list of addresses in a Vercel setting. No migration, but every change needs a deployment, and addresses of other people would sit in the settings.
+
+*Work*
+
+- [x] Service `src/services/invitations.ts`, tests first: invite, list, remove, expiry, upper and lower case, an address that has an account already.
+- [x] Sign-in, tests first: an invited address registers by link and with Google; one that is not invited, expired or removed does not; an unverified address does not; an invitation works once; an invited guest keeps their progress.
+- [x] Tab "Invited" with its actions, which check the role themselves like all admin actions.
+- [x] Sign-in page and guest note: "New accounts need an invitation for now" instead of "closed", and the hint to open the link in the same browser for every guest.
+- [x] Privacy page: the address of an invited person is stored until they register or the invitation ends, and why.
+- [x] Send visitors of `drillstack-app.vercel.app` on to the same page at the new address, in `next.config.ts`. Only for exactly this host, so that previews are not affected.
+- [x] E2E: the admin invites, the invited person registers, a normal user and a guest cannot open the tab.
+- [x] Reviews: `/simplify`, `/code-review xhigh --fix` (authentication, personal data), `/security-review`, then all tests. Entry in `CHANGELOG.md`; ADR 0013, which adds to ADR 0007.
+- [ ] In production: the first invited person registers, and the e-mail about it reaches the admin. That e-mail has not been seen in production yet.
+
+*Before the first invitation goes out*
+
+- The terms exist, and somebody qualified has checked them and the privacy page.
+- `NEW_CONTENT=draft` is set in Vercel, and the admin releases new content every morning. Without the release nothing new appears.
+
+**Done when:** an invited person can register in production, nobody else can, and the free address leads to the new one.
 
 ### Until phase 6 is reached
 

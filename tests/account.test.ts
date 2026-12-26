@@ -43,6 +43,7 @@ async function live(userId: string) {
     { id: `v1-${userId}`, identifier: "magic-link:x", value: JSON.stringify({ type: "magic-link", email: email.toUpperCase() }), expiresAt: soon },
     { id: `v2-${userId}`, identifier: "code", value: JSON.stringify({ userId }), expiresAt: soon },
   ]);
+  await db.insert(schema.invitation).values({ email, expiresAt: soon }); // left over from the registration
   await db.insert(schema.oauthClient).values({ id: "c", clientId: "claude", redirectUris: [] }).onConflictDoNothing();
   await db.insert(schema.oauthConsent).values({ id: `o-${userId}`, userId, clientId: "claude", scopes: ["content"], createdAt: now, updatedAt: now });
   await db.insert(schema.oauthRefreshToken).values({ id: `r-${userId}`, userId, clientId: "claude", token: `token-r-${userId}`, scopes: [], createdAt: now, expiresAt: soon });

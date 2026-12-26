@@ -78,6 +78,19 @@ export async function getToday(userId: string, db: Database = getDb()) {
 export type UserGroup = "registered" | "guests";
 export const usersPerPage = 50;
 
+// Null in accounts from before there were guests.
+const inGroup = { registered: sql`${user.isAnonymous} is not true`, guests: sql`${user.isAnonymous} is true` };
+
+export async function countUsers(db: Database = getDb()) {
+  const [counts] = await db
+    .select({
+      registered: sql<number>`(count(*) filter (where ${inGroup.registered}))::int`,
+      guests: sql<number>`(count(*) filter (where ${inGroup.guests}))::int`,
+    })
+    .from(user);
+  return counts;
+}
+
 /**
  * Who uses the app, last active first. Nothing is stored for it: the last
  * activity is the latest time that a visit left behind. A visit without an
@@ -85,14 +98,7 @@ export const usersPerPage = 50;
  * exists. For the admin only; the page checks the role.
  */
 export async function listUsers(group: UserGroup, wantedPage: number, db: Database = getDb()) {
-  // Null in accounts from before there were guests.
-  const inGroup = { registered: sql`${user.isAnonymous} is not true`, guests: sql`${user.isAnonymous} is true` };
-  const [counts] = await db
-    .select({
-      registered: sql<number>`(count(*) filter (where ${inGroup.registered}))::int`,
-      guests: sql<number>`(count(*) filter (where ${inGroup.guests}))::int`,
-    })
-    .from(user);
+  const counts = await countUsers(db);
   const pages = Math.max(1, Math.ceil(counts[group] / usersPerPage));
   const page = Math.min(Math.max(1, wantedPage), pages);
 

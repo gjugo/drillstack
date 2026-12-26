@@ -19,6 +19,7 @@ import {
   verification,
 } from "@/db/schema";
 
+import { removeInvitation } from "./invitations";
 import { forgetLimits } from "./limits";
 import { asUser } from "./users";
 
@@ -86,8 +87,8 @@ export const deletionPhrase = (user: { name: string; email: string; isAnonymous?
 
 /**
  * Deletes the account and all that belongs to it. Most tables follow the
- * `user` row by themselves. Unused sign-in links do not: one of them would
- * bring the account back.
+ * `user` row by themselves. Unused sign-in links and invitations do not: they
+ * would bring the account back.
  */
 export const deleteAccount = (userId: string, db: Database = getDb()) =>
   asUser(db, userId, async (tx) => {
@@ -96,6 +97,7 @@ export const deleteAccount = (userId: string, db: Database = getDb()) =>
     // With the quotes, so that a@b.example is not found in aa@b.example.
     const mentions = (value: string) => sql<boolean>`position(${JSON.stringify(value.toLowerCase())} in lower(${verification.value})) > 0`;
     await tx.delete(verification).where(or(mentions(profile.email), mentions(profile.id)));
+    await removeInvitation(profile.email, tx);
     await forgetLimits(tx, profile);
     await tx.delete(user).where(eq(user.id, userId));
   });

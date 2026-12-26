@@ -12,7 +12,7 @@ import { authClient, commonErrors, failureOf } from "@/lib/auth-client";
 
 const linkErrors: Record<string, string> = {
   INVALID_TOKEN: "This link has expired or was already used. Ask for a new one.",
-  REGISTRATION_CLOSED: "Registration is closed for now.",
+  REGISTRATION_CLOSED: "New accounts need an invitation for now. Use the address that was invited.",
   account_not_linked: "Sign in with a link by e-mail once. After that, Google works too.",
   access_denied: "You did not finish signing in with Google.",
   EMAIL_NOT_VERIFIED: "Google has not checked this address. Use a link by e-mail.",

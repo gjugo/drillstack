@@ -19,6 +19,7 @@ import * as schema from "@/db/schema";
 import { guestName } from "@/domain/guest-name";
 
 import { deleteLostGuests, keepProgress } from "./guests";
+import { deleteExpiredInvitations, isInvited, removeInvitation } from "./invitations";
 import { consume, countUse } from "./limits";
 import { linkMail, MailError, mailer } from "./mail";
 import { reportRegistration } from "./registration-report";
@@ -28,7 +29,7 @@ type AuthOptions = {
   secret: string;
   /** The account with this address becomes the admin. */
   adminEmail: string;
-  /** Whether other people may register. */
+  /** Whether other people may register without an invitation. */
   isOpen?: boolean;
   /** Whether visitors may use the app without registering. */
   hasGuests?: boolean;
@@ -66,28 +67,33 @@ const networkOf = ({ request, headers, context }: Context) => {
 export function createAuth(db: Database, options: AuthOptions) {
   const adminEmail = options.adminEmail.toLowerCase();
   const isAdmin = (email: string) => email.toLowerCase() === adminEmail;
-  /** The admin, everyone who has an account, and with open registration all others. The address of a guest is made up. */
+  const mayRegister = async (email: string) => Boolean(options.isOpen) || isInvited(email, db);
+  /** The admin, everyone who has an account, and all who may register. The address of a guest is made up. */
   const mayEnter = async (email: string) => {
-    const known = await db.$count(schema.user, and(eq(schema.user.email, email.toLowerCase()), sql`${schema.user.isAnonymous} is not true`));
-    return known > 0 || isAdmin(email) || Boolean(options.isOpen);
+    // Both are always asked, so that the time tells nothing.
+    const [known, isWelcome] = await Promise.all([
+      db.$count(schema.user, and(eq(schema.user.email, email.toLowerCase()), sql`${schema.user.isAnonymous} is not true`)),
+      mayRegister(email),
+    ]);
+    return known > 0 || isWelcome || isAdmin(email);
   };
   const runInBackground = options.runInBackground ?? (() => {});
-  /** Nobody waits for an e-mail or its errors. */
-  const deliver = (send: () => void | Promise<void>, failed: string) => {
+  /** Nobody waits for the work or its errors. */
+  const inBackground = (start: () => void | Promise<void>, failed: string) => {
     const work = async () => {
       try {
-        await send();
+        await start();
       } catch (error) {
         // Only errors of our own are known not to contain the link or an address.
         console.error(failed, error instanceof MailError ? error.message : "");
       }
     };
-    const sending = work();
+    const running = work();
     try {
-      runInBackground(sending);
+      runInBackground(running);
     } catch (error) {
-      // It is being sent all the same. Thrown on, this would end a registration between the account and its session.
-      console.error("An e-mail is sent without the server waiting for it.", error instanceof Error ? error.name : "");
+      // It is running all the same. Thrown on, this would end a registration between the account and its session.
+      console.error("Work goes on without the server waiting for it.", error instanceof Error ? error.name : "");
     }
   };
 
@@ -128,22 +134,25 @@ export function createAuth(db: Database, options: AuthOptions) {
             }
             // Whoever has not proved to own the address does not become the admin.
             if (isAdmin(user.email) && user.emailVerified) return { data: { ...user, role: "admin" } };
-            if (!options.isOpen)
-              throw new APIError("FORBIDDEN", {
-                code: "REGISTRATION_CLOSED",
-                message: "Registration is closed.",
-              });
             // Google may not have checked it. Such an account would also keep the real owner from becoming the admin.
+            // Before the invitation, or the answer would tell a stranger who has one.
             if (!user.emailVerified)
               throw new APIError("FORBIDDEN", {
                 code: "EMAIL_NOT_VERIFIED",
                 message: "The address is not verified.",
               });
+            if (!(await mayRegister(user.email)))
+              throw new APIError("FORBIDDEN", {
+                code: "REGISTRATION_CLOSED",
+                message: "Registration is closed.",
+              });
             return { data: { ...user, role: "user" } };
           },
           after: async (user) => {
             if (user.isAnonymous || user.role === "admin") return;
-            deliver(() => options.onRegistered?.(user.email), "The admin could not be told about a new account.");
+            // The account exists already, so a problem here must not stop it. The error itself would contain the address.
+            await removeInvitation(user.email, db).catch(() => console.error("A used invitation could not be deleted. It ends by its date."));
+            inBackground(() => options.onRegistered?.(user.email), "The admin could not be told about a new account.");
           },
         },
       },
@@ -186,7 +195,8 @@ export function createAuth(db: Database, options: AuthOptions) {
           // In this order: a refused network does not use up the mailbox.
           const allowed = (await countUse("network", network, db)).allowed && (await countUse("link", email, db)).allowed;
           if (!allowed) throw new APIError("TOO_MANY_REQUESTS", { message: "Too many links." });
-          if (await mayEnter(email)) deliver(() => options.sendLink({ email, url }), "A sign-in link could not be sent.");
+          inBackground(() => deleteExpiredInvitations(db), "Old invitations could not be deleted.");
+          if (await mayEnter(email)) inBackground(() => options.sendLink({ email, url }), "A sign-in link could not be sent.");
         },
       }),
       anonymous({

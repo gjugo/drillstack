@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { Heading, PageTitle } from "@/components/page";
 import { TextLink } from "@/components/text";
 import { env } from "@/config/env";
+import { invitationDays } from "@/config/settings";
 import { site } from "@/config/site";
 
 export const metadata: Metadata = { title: "Privacy" };
@@ -33,6 +34,9 @@ export default function PrivacyPage() {
           questions. If you sign in with Google, also your name, the address of your picture and your number there.
         </p>
         <p>
+          <strong>If you were invited:</strong> your e-mail address, which the admin entered so that you can create an account.
+        </p>
+        <p>
           <strong>Everybody:</strong> for each sign-in the network address and the name of the browser. To limit misuse we count requests per
           network and per person; these counters hold no readable address.
         </p>
@@ -40,8 +44,8 @@ export default function PrivacyPage() {
       <Part title="Why">
         <p>
           To give you the app you asked for: it chooses your next questions from your earlier answers (Article 6(1)(b) GDPR). Network
-          addresses, counters and the check for bots protect the app from misuse, which is our legitimate interest (Article 6(1)(f)). There is
-          no advertising and no tracking, and we do not sell data.
+          addresses, counters and the check for bots protect the app from misuse, which is our legitimate interest (Article 6(1)(f)). So is
+          letting only invited people create an account at first. There is no advertising and no tracking, and we do not sell data.
         </p>
       </Part>
       <Part title="Who sees it">
@@ -72,6 +76,10 @@ export default function PrivacyPage() {
         <p>
           A guest account ends after 7 days without a visit. We delete it the next time somebody starts as a guest. Accounts stay until you
           delete them.
+        </p>
+        <p>
+          An invitation is deleted when you create your account. Otherwise it ends after {invitationDays} days, and we delete it the next time
+          somebody asks for a sign-in link. Ask us if you want it gone sooner.
         </p>
       </Part>
       <Part title="Your rights">

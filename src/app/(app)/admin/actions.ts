@@ -9,6 +9,7 @@ import { runAction } from "@/lib/action";
 import { expireSaved } from "@/lib/cached";
 import { releaseContent, retireContent } from "@/services/authoring";
 import { UserError } from "@/services/errors";
+import { invite, removeInvitation } from "@/services/invitations";
 import { resolveReports } from "@/services/reports";
 
 /** Like every action, but only for admins. The page is not the guard: anyone can send a request. */
@@ -38,6 +39,17 @@ export async function hideAction(input: { type: ContentType; id: string }) {
 
 export async function resolveReportsAction(input: { questionId: string }) {
   return runAdmin(z.object({ questionId: id }), input, ({ questionId }) => resolveReports(questionId));
+}
+
+/** Whether it is an address is checked where the invitation is made, with a message of its own. */
+const invitationInput = z.object({ email: z.string().max(320) });
+
+export async function inviteAction(input: z.input<typeof invitationInput>) {
+  return runAdmin(invitationInput, input, ({ email }) => invite(email));
+}
+
+export async function removeInvitationAction(input: z.input<typeof invitationInput>) {
+  return runAdmin(invitationInput, input, ({ email }) => removeInvitation(email));
 }
 
 class TestError extends Error {
