@@ -2,6 +2,10 @@
 
 One dated entry of 2–3 lines per implementation, newest first.
 
+## 2026-12-26: The app moved to drillstack.eonideas.hr, and guests are switched on
+
+Sign-in, e-mail, Claude's connection, the daily tasks and the uptime check use the new address. `docs/deployment.md` has the steps for such a move. Visitors can now use the live app without an account.
+
 ## 2026-12-26: Using the app as a guest
 
 Visitors start without an account, under a name such as "Sleepy Semaphore 42", and get one of everything a day. Registering in the same browser keeps their progress. Cloudflare Turnstile checks that they are people, and there is a privacy page.
