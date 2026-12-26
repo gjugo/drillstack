@@ -2,6 +2,11 @@
 
 One dated entry of 2–3 lines per implementation, newest first.
 
+## 2026-12-26: Registration is open
+
+Anybody can create an account in production, by link or with Google, which is switched on there now. Both are settings in Vercel; the code is unchanged.
+The plan and `docs/deployment.md` say so. Invitations stay for the time when registration is closed again.
+
 ## 2026-12-26: Screenshots in the README
 
 The README shows the landing page and Today. The pictures are in `docs/images` and were taken with made-up content.

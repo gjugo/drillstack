@@ -13,7 +13,7 @@ A merge to `main` goes to production, a pull request gets a preview with a datab
 | `RESEND_API_KEY` | the key | the key |
 | `EMAIL_FROM` | `Name <address>` at a domain verified in Resend | not set, the app uses `onboarding@resend.dev`, which reaches only the Resend account itself |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | from the Google Cloud console | not set: Google knows only the production address |
-| `REGISTRATION` | not set: only invited people can register. `open` for everybody | not set |
+| `REGISTRATION` | `open`: everybody can register. Not set: only invited people | not set |
 | `GUESTS` | `open` | not set |
 | `NEW_CONTENT` | not set: new content is visible at once. `draft` if the admin wants to release it first | not set |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | from Cloudflare | not set |
@@ -36,9 +36,11 @@ In the Google Cloud console the redirect address is `https://<address>/api/auth/
 
 The keys come from the Cloudflare dashboard under Turnstile: add a widget in "Managed" mode for the host name of the app, without `https://`. After a change of the address add the new host name there. If Cloudflare has a problem and nobody can sign in, set `GUESTS=closed`, remove both keys and deploy.
 
-## Inviting people
+## Registration and invitations
 
-While `REGISTRATION` is closed, only invited people can create an account ([ADR 0013](adr/0013-invitations-by-address.md)). Enter the address at `/admin/users` under "Invited", then tell the person to ask for a sign-in link with it: the app sends them nothing. Somebody who has tried the app as a guest opens the link in the same browser and keeps their progress.
+Registration is open in production, so nobody needs an invitation. To close it, remove `REGISTRATION` in Vercel and deploy again; existing accounts keep working.
+
+While it is closed, only invited people can create an account ([ADR 0013](adr/0013-invitations-by-address.md)). Enter the address at `/admin/users` under "Invited", then tell the person to ask for a sign-in link with it: the app sends them nothing. Somebody who has tried the app as a guest opens the link in the same browser and keeps their progress.
 
 ## Protecting previews
 

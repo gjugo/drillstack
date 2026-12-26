@@ -581,7 +581,7 @@ Step 6a comes before phase 5; work through the other steps in order after it.
 | Database limits | Neon's free plan: 10 branches. Every preview takes one and keeps it after the merge, so check for room before a pull request, see `docs/deployment.md` |
 | API key | Stored only in Vercel as a secret, never in the repository or in a chat |
 
-Registration stays closed until the open points of step 6d are done.
+Registration was meant to stay closed until the open points of step 6d are done. The owner opened it earlier, on 26 December 2026.
 
 **6a. Go live for you alone**
 
@@ -589,7 +589,7 @@ Registration stays closed until the open points of step 6d are done.
 - [x] Vercel project and Neon database, both in Frankfurt, with a separate database branch for previews.
 - [x] Production secrets in Vercel, different from the local ones. Migrations run as part of the deployment.
 - [x] Sign-in links through Resend. The sender is a setting, so that the change to our own domain needs no code. Locally the links are still printed in the terminal.
-- [ ] Google sign-in with the production address. **To do later** (postponed on 25 December 2026; the code is ready, and sign-in by e-mail works without it). Create an OAuth client in the Google Cloud console with the redirect address `https://drillstack.eonideas.hr/api/auth/callback/google`, store `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in Vercel for production only, deploy again, and try it. Needed before registration opens.
+- [x] Google sign-in with the production address. On since 26 December 2026; the OAuth client has the redirect address `https://drillstack.eonideas.hr/api/auth/callback/google`, and its two values are in Vercel for production only.
 - [x] Tell Better Auth which header holds the real client address (`advanced.ipAddress`), and check that a forged `x-forwarded-for` does not get around the sign-in limits (ADR 0008).
 - [x] Security headers, error tracking, and an alert when the site is down.
 - [x] Import the content into production with an explicit `--target production` switch that asks for confirmation.
@@ -613,7 +613,7 @@ Registration stays closed until the open points of step 6d are done.
 - [x] Prepare the domain: DNS records, Vercel with a valid certificate, and the sender verified in Resend.
 - [x] Move to the domain: `BETTER_AUTH_URL` and the sender (`EMAIL_FROM`) changed in Vercel, Claude connected again at the new `/api/mcp`, and the four tasks and the uptime check point to the new address (26 December 2026).
 - [x] Send visitors of the free address on to the new one, because they cannot sign in there. Part of step 6f.
-- [ ] Privacy page and terms. Users in the EU mean GDPR applies; have the texts checked. The privacy page is there, and so is a first draft of the terms (26 December 2026), but nobody qualified has checked either yet.
+- [ ] Privacy page and terms. Users in the EU mean GDPR applies; have the texts checked. The privacy page is there, and so is a first draft of the terms (26 December 2026), but nobody qualified has checked either yet. More urgent since registration is open.
 - [x] Protection against bots at registration: Cloudflare Turnstile, for guests and for sign-in links. It works once its keys are set.
 - [x] Visitors can use the app without registration (changed on 25 December 2026, instead of fixed samples). They get a funny name that they cannot change and one of everything a day; they see the leaderboard but are not on it. Registering keeps their progress and lifts the limits. ADR 0012.
 - [x] Switch guests on in production: Cloudflare keys, `PRIVACY_CONTACT` and `GUESTS=open` in Vercel. On since 26 December 2026.
@@ -621,9 +621,9 @@ Registration stays closed until the open points of step 6d are done.
 - [x] Landing page: the start page explains the app and lets visitors begin as guests (26 December 2026).
 - [x] New content goes live without approval (decided on 26 December 2026). Approval stays an option: `NEW_CONTENT=draft` in Vercel and a new deployment, then the admin releases new and corrected items at `/admin`.
 - [ ] Move from Vercel Hobby to Pro if there is anything commercial about it; Hobby is for personal, non-commercial use only.
-- [ ] Invite three people first, then open registration. The way to let them in while registration is closed is step 6f.
+- [x] Open registration: `REGISTRATION=open` in Vercel since 26 December 2026, by the owner's decision without inviting three people first. Invitations (step 6f) are needed only if it is closed again.
 
-**Done when:** three mornings in a row bring new content without help, and three invited people have used it for a week with their reports fixed.
+**Done when:** three mornings in a row bring new content without help, and three other people have used it for a week with their reports fixed.
 
 **6e. Overview of users for the admin** (planned on 26 December 2026)
 
@@ -692,13 +692,13 @@ The admin enters an e-mail address under `/admin/users`. Its owner can then regi
 - [x] Send visitors of `drillstack-app.vercel.app` on to the same page at the new address, in `next.config.ts`. Only for exactly this host, so that previews are not affected.
 - [x] E2E: the admin invites, the invited person registers, a normal user and a guest cannot open the tab.
 - [x] Reviews: `/simplify`, `/code-review xhigh --fix` (authentication, personal data), `/security-review`, then all tests. Entry in `CHANGELOG.md`; ADR 0013, which adds to ADR 0007.
-- [ ] In production: the first invited person registers, and the e-mail about it reaches the admin. That e-mail has not been seen in production yet.
+- [ ] In production: the first new person registers, and the e-mail about it reaches the admin. That e-mail has not been seen in production yet. No invitation is needed for this since registration is open.
 
 *Before the first invitation goes out*
 
 - The terms exist, and somebody qualified has checked them and the privacy page.
 
-**Done when:** an invited person can register in production, nobody else can, and the free address leads to the new one.
+**Done when:** an invited person can register while registration is closed, nobody else can, and the free address leads to the new one.
 
 ### Until phase 6 is reached
 
