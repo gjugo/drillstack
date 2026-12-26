@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import type { Database } from "@/db/client";
-import { answer, contentDone, lesson, session, tutorial, user } from "@/db/schema";
+import { answer, contentDone, lesson, question, session, tutorial, user } from "@/db/schema";
 import { createAuth } from "@/services/auth";
 import { deletionPhrase } from "@/services/account";
 import { setTopicState, startAccount } from "@/services/choices";
@@ -82,13 +82,15 @@ async function addMore() {
   await db.update(lesson).set({ status: "live", body: example.body }).where(eq(lesson.id, "java-02"));
 }
 
+/** Always right: the options are shuffled, so a fixed one would sometimes earn no points at all. */
 const answerAll = async (userId: string, kind: "daily" | "mix") => {
   for (;;) {
     const quiz = await getQuiz(userId, kind, db);
     if (quiz.status !== "question") return quiz;
     const { sessionId, question: q } = quiz;
     if (!q.options) await revealSolution(userId, sessionId, q.id, db);
-    await submitAnswer(userId, { sessionId, questionId: q.id, given: q.options ? { option: 0 } : { ticked: [] } }, db);
+    const [{ body }] = await db.select().from(question).where(eq(question.id, q.id));
+    await submitAnswer(userId, { sessionId, questionId: q.id, given: q.options ? { option: q.options.indexOf(body.answer) } : { ticked: [] } }, db);
   }
 };
 
