@@ -3,8 +3,8 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { Gate } from "@/components/gate";
 import { TextLink } from "@/components/text";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { env } from "@/config/env";
 import { site } from "@/config/site";
 
@@ -14,29 +14,19 @@ export const metadata: Metadata = { title: "Try it" };
 
 export default function TryPage() {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center p-4">
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h1>Try {site.name} without an account</h1>
-          </CardTitle>
-          <CardDescription>You get a name from us and start right away.</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          <ul className="list-disc pl-5">
-            <li>One tutorial, one review, one mixed practice, one coding example and one system design a day</li>
-            <li>Points, streak and badges like everybody else</li>
-            <li>Only in this browser. After 7 days without a visit your progress is gone</li>
-          </ul>
-          <Suspense>
-            <Start />
-          </Suspense>
-          <p className="text-sm text-muted-foreground">
-            We need a cookie to recognise you. <TextLink href="/privacy">What we store about you</TextLink>
-          </p>
-        </CardContent>
-      </Card>
-    </main>
+    <Gate title={`Try ${site.name} without an account`} about="You get a name from us and start right away.">
+      <ul className="divide-y border-y leading-snug [&>li]:py-3">
+        <li>One tutorial, one review, one mixed practice, one coding example and one system design a day</li>
+        <li>Points, streak and badges like everybody else</li>
+        <li>Only in this browser. After 7 days without a visit your progress is gone</li>
+      </ul>
+      <Suspense>
+        <Start />
+      </Suspense>
+      <p className="border-t pt-3">
+        We need a cookie to recognise you. <TextLink href="/privacy">What we store about you</TextLink>
+      </p>
+    </Gate>
   );
 }
 

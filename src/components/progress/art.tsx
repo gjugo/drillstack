@@ -20,11 +20,8 @@ const metal: Record<Tier, { light: string; deep: string; line: string }> = {
   gold: { light: "fill-gold", deep: "fill-gold-deep", line: "stroke-gold-deep" },
 };
 
-const scallops = Array.from({ length: 73 }, (_, i) => {
-  const angle = (i / 72) * Math.PI * 2;
-  const radius = 21.6 + 1.5 * Math.cos(angle * 12);
-  return `${i ? "L" : "M"}${(24 + radius * Math.cos(angle)).toFixed(1)} ${(24 + radius * Math.sin(angle)).toFixed(1)}`;
-}).join("");
+/** A square with its corners cut, like those of the letters. */
+const plate = "M11 2H37L46 11V37L37 46H11L2 37V11Z";
 
 type Art = { isLocked?: boolean; className?: string };
 const svg = ({ isLocked, className }: Art) => ({
@@ -38,9 +35,8 @@ export function BadgeArt({ weekday, ...art }: Art & { weekday: number }) {
   const { color, path } = badgeArt[weekday];
   return (
     <svg {...svg(art)}>
-      <path d={`${scallops}z`} className={color} />
-      <circle cx={24} cy={24} r={18.5} className="fill-none stroke-background/60" strokeWidth={1.2} />
-      <path d={path} className="fill-background" transform="translate(24 24) scale(.72) translate(-24 -24)" />
+      <path d={plate} className={color} />
+      <path d={path} className="fill-background" transform="translate(24 24) scale(.8) translate(-24 -24)" />
     </svg>
   );
 }
@@ -53,8 +49,8 @@ export function MedalArt({ tier = "bronze", ...art }: Art & { tier?: Tier }) {
     <svg {...svg(art)}>
       <path d="M13 2h9l5 15h-8z" className="fill-review" />
       <path d="M35 2h-9l-5 15h8z" className="fill-destructive" />
-      <circle cx={24} cy={31} r={14.5} className={deep} />
-      <circle cx={24} cy={31} r={11.5} className={light} />
+      <path d={plate} className={deep} transform="translate(24 31) scale(.66) translate(-24 -24)" />
+      <path d={plate} className={light} transform="translate(24 31) scale(.52) translate(-24 -24)" />
       <path d={star} className="fill-background" transform="translate(24 31) scale(.62) translate(-26 -26)" />
     </svg>
   );
@@ -68,14 +64,6 @@ export function TrophyArt({ tier = "bronze", ...art }: Art & { tier?: Tier }) {
       <path d="M11 5h26c0 13-3 23-13 23S11 18 11 5z" className={light} />
       <path d="M21.5 27h5v8h-5zM14 35h20v4H14zM11 39h26v6H11z" className={deep} />
       <path d={star} className="fill-background" transform="translate(24 15) scale(.6) translate(-26 -26)" />
-    </svg>
-  );
-}
-
-export function StarArt({ className }: { className?: string }) {
-  return (
-    <svg viewBox="13 12 26 26" aria-hidden className={cn("fill-gold", className)}>
-      <path d={star} />
     </svg>
   );
 }

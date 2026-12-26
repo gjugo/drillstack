@@ -4,8 +4,8 @@ import { GuestNote } from "@/components/guest-note";
 import { LinkButton } from "@/components/link-button";
 import { LinkTabs } from "@/components/link-tabs";
 import { Page, PageTitle } from "@/components/page";
+import { TextLink } from "@/components/text";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { boardPeriods, type BoardPeriod } from "@/domain/leaderboard";
 import { requireUser } from "@/lib/session";
@@ -22,7 +22,10 @@ export default async function LeaderboardPage({ searchParams }: PageProps<"/lead
   const [rows, nickname] = await Promise.all([getBoard(user.id, period), getNickname(user.id)]);
   return (
     <Page>
-      <PageTitle>Leaderboard</PageTitle>
+      <header>
+        <TextLink href="/progress">Progress</TextLink>
+        <PageTitle>Leaderboard</PageTitle>
+      </header>
       <LinkTabs
         label="Period"
         items={boardPeriods.map((p) => ({ href: `/leaderboard?period=${p}`, label: labels[p], isCurrent: p === period }))}
@@ -33,7 +36,7 @@ export default async function LeaderboardPage({ searchParams }: PageProps<"/lead
         <OwnPlace nickname={nickname} own={rows.find((row) => row.isOwn)} />
       )}
       {rows.length ? <Board rows={rows} /> : <p className="text-muted-foreground">Nobody has points here yet.</p>}
-      <p className="text-sm text-muted-foreground">
+      <p className="text-muted-foreground">
         Only your first answer to a multiple-choice question counts. Repeated questions, flashcards and open prompts earn personal points
         only, and so do answers that come faster than anyone can read. Weeks start on Monday, weeks and months at midnight UTC.
       </p>
@@ -44,14 +47,12 @@ export default async function LeaderboardPage({ searchParams }: PageProps<"/lead
 function OwnPlace({ nickname, own }: { nickname: string | null; own: BoardRow | undefined }) {
   if (!nickname)
     return (
-      <Card>
-        <CardContent className="flex flex-col items-start gap-3">
+      <div className="flex flex-col items-start gap-3">
           <p>You are not on the board. Join with a nickname, and leave whenever you like.</p>
           <LinkButton href="/settings#leaderboard" variant="outline">
             Join the leaderboard
           </LinkButton>
-        </CardContent>
-      </Card>
+      </div>
     );
   return (
     <p className="text-lg">

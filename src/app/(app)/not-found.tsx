@@ -6,8 +6,8 @@ export default function NotFound() {
     <Page className="items-start gap-4">
       <PageTitle>Not found</PageTitle>
       <p className="text-muted-foreground">This item does not exist, or it has not been written yet.</p>
-      <LinkButton href="/home">
-        Back to the overview
+      <LinkButton href="/home" size="lg">
+        Back to today
       </LinkButton>
     </Page>
   );

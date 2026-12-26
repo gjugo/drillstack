@@ -1,11 +1,7 @@
 import { GuestNote } from "@/components/guest-note";
-import { ContentCard } from "@/components/learning/content-card";
-import { StatusBadge } from "@/components/learning/status-badge";
-import { TrackChips } from "@/components/learning/track-chips";
-import { Page } from "@/components/page";
+import { ItemRow } from "@/components/learning/item-row";
+import { Areas, LibraryPage, MoreToCome } from "@/components/learning/library";
 import { SoonRow } from "@/components/soon-row";
-import { TextLink } from "@/components/text";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { categoryNames, topicLevelNames } from "@/config/labels";
 import { requireUser } from "@/lib/session";
 import { getLessons, type LessonKind } from "@/services/learning";
@@ -15,97 +11,67 @@ type Lesson = Awaited<ReturnType<typeof getLessons>>["tracks"][number]["lessons"
 export const lessonTexts = {
   code: {
     href: "/coding",
-    today: "Today’s example",
-    about: "One worked example a day, such as a CRUD API or a validated form. You go through the code in small steps and see what every import is for.",
-    empty: "No new example is ready for these areas.",
+    word: "example",
+    about: "Areas that are switched on take turns as today’s example.",
+    empty: "No example is ready for the areas you’ve chosen.",
     all: "All examples",
-    areas: "Areas",
+    intro: "About this example",
   },
   design: {
     href: "/design",
-    today: "Today’s design",
-    about: "One complete solution a day, the way an experienced engineer would present it: requirements and numbers, diagrams, which services and why, and what happens when things fail.",
-    empty: "No new design is ready for these clouds.",
+    word: "design",
+    about: "Clouds that are switched on take turns as today’s design.",
+    empty: "No design is ready for the clouds you’ve chosen.",
     all: "All designs",
-    areas: "Clouds",
+    intro: "The task",
   },
 };
 
 export const lessonMeta = (l: Pick<Lesson, "category" | "level" | "minutes"> & { trackTitle: string }) =>
   [l.trackTitle, l.category && categoryNames[l.category], topicLevelNames[l.level], l.minutes && `${l.minutes} min`].filter(Boolean).join(" · ");
 
-export async function LessonsScreen({ kind }: { kind: LessonKind }) {
+export async function LessonsScreen({ kind, searchParams }: { kind: LessonKind; searchParams: Promise<{ track?: string | string[] }> }) {
   const user = await requireUser();
   const { doneToday, next, isUsedUp, tracks } = await getLessons(user.id, kind);
-  const { href, today, about, empty, all, areas } = lessonTexts[kind];
-  const card = (l: Lesson) => <ContentCard key={l.id} href={`${href}/${l.id}`} title={l.title} meta={lessonMeta(l)} status={l.doneOn ? "Done" : "New"} />;
+  const { href, word, about, empty, all } = lessonTexts[kind];
+  const { track } = await searchParams;
+  const open = tracks.find((t) => t.id === track);
+  const written = open?.lessons.filter((l) => l.isWritten) ?? [];
   return (
-    <Page section={kind}>
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h1 className="text-xl">{today}</h1>
-          </CardTitle>
-          <CardDescription className="text-base">{about}</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          {doneToday.map(card)}
-          {doneToday.length > 0 && <p>{next ? "Done for today. Want another one?" : "Done for today."}</p>}
-          {next && card(next)}
-          {!next && !isUsedUp && <p className="text-muted-foreground">{empty}</p>}
-          <h2 className="pt-2 text-sm font-semibold text-section">{areas}</h2>
-          <TrackChips
-            area={kind}
-            label={areas}
-            tracks={tracks.map(({ id, title, isChosen, lessons }) => ({
-              id,
-              title,
-              isChosen,
-              note: `${lessons.filter((l) => l.doneOn).length} of ${lessons.length} done`,
-            }))}
-          />
-        </CardContent>
-      </Card>
-
+    <LibraryPage kind={kind} word={word} next={next && { ...next, meta: lessonMeta(next) }} doneToday={doneToday} isUsedUp={isUsedUp} empty={empty}>
+      <Areas
+        area={kind}
+        title={all}
+        about={about}
+        open={open?.id}
+        tracks={tracks.map(({ id, title, isChosen, lessons }) => ({
+          id,
+          title,
+          isChosen,
+          note: `${lessons.filter((l) => l.doneOn).length} of ${lessons.length} done`,
+        }))}
+      >
+        {open && (
+          <>
+            <ul className="divide-y">
+              {written.map((l) => (
+                <li key={l.id}>
+                  <ItemRow
+                    href={`${href}/${l.id}`}
+                    title={l.title}
+                    meta={[l.category && categoryNames[l.category], topicLevelNames[l.level], l.focus].filter(Boolean).join(" · ")}
+                    isDone={Boolean(l.doneOn)}
+                    isOpen={l.isOpen}
+                  />
+                </li>
+              ))}
+            </ul>
+            <MoreToCome count={open.lessons.length - written.length} word={word} />
+          </>
+        )}
+      </Areas>
       {user.isAnonymous && <GuestNote>Guests open one of these a day. With an account you can open all of them.</GuestNote>}
-
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2 className="text-xl">{all}</h2>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-6">
-          {tracks.map(({ id, title, lessons }) => (
-            <section key={id} aria-label={title}>
-              <h3 className="border-b pb-2 font-semibold">{title}</h3>
-              <ul className="divide-y">
-                {lessons.map((l) => (
-                  <li key={l.id} className="py-2">
-                    <span className="flex flex-wrap items-center gap-x-3">
-                      {l.isOpen ? (
-                        <TextLink quiet href={`${href}/${l.id}`} className="text-base font-medium">
-                          {l.title}
-                        </TextLink>
-                      ) : (
-                        <span className="text-base">{l.title}</span>
-                      )}
-                      <StatusBadge done="Done" isDone={Boolean(l.doneOn)} isWritten={l.isWritten} isOpen={l.isOpen} />
-                    </span>
-                    <span className="block text-muted-foreground">
-                      {[l.category && categoryNames[l.category], topicLevelNames[l.level], l.focus].filter(Boolean).join(" · ")}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
-          <div className="flex flex-col gap-2">
-            <p className="text-muted-foreground">The morning update writes one a day.</p>
-            <SoonRow features={["writeNow"]} />
-          </div>
-        </CardContent>
-      </Card>
-    </Page>
+      <SoonRow features={["writeNow"]} />
+    </LibraryPage>
   );
 }

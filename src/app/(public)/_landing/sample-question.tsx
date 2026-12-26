@@ -52,7 +52,7 @@ export function SampleQuestion() {
               text={text}
               state={picked === undefined ? "open" : i === right ? "right" : i === picked ? "wrong" : "rest"}
               onClick={() => setPicked(i)}
-              variant="band"
+              onBand
             />
           ))}
         </div>

@@ -1,7 +1,7 @@
 import { sections, type SectionId } from "@/config/sections";
 import { cn } from "@/lib/utils";
 
-import { Letter } from "./letters";
+import { Letter } from "@/components/letters";
 
 /** `letter` and `indent`: the columns where the letter and its text begin, so that DRILL runs diagonally across the sheet. */
 const parts: Record<SectionId, { text: string; letter: string; indent: string }> = {

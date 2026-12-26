@@ -82,6 +82,27 @@ test("a full day: all five sections, then the badge", async ({ signedInPage: pag
   await expect(page.getByRole("heading", { name: "Badges: 1 of 7 collected" })).toBeVisible();
 });
 
+test("the day leads from one part to the next", async ({ signedInPage: page }) => {
+  const next = page.getByRole("listitem").filter({ hasText: "Start" });
+  await page.goto("/home");
+  // Without a tutorial there is nothing to review yet, so the day begins with the tutorial itself.
+  await expect(next).toContainText("Tutorials");
+  await next.getByRole("link").click();
+  await expect(page).toHaveURL(/\/tutorials\/.+/);
+  await clickUntil(page, "Mark as read", () => expect(page.getByRole("status")).toHaveText("Read", { timeout: 2000 }));
+  await page.locator("main").getByRole("link", { name: "Daily review" }).click();
+  await clickUntil(page, "Start today’s review", () => expect(card(page)).toBeVisible({ timeout: 2000 }));
+});
+
+test("the way on stays in reach on a phone", async ({ signedInPage: page }) => {
+  await page.setViewportSize({ width: 390, height: 600 });
+  await page.goto("/coding/java-01");
+  await expect(page.getByRole("button", { name: "Next", exact: true })).toBeInViewport({ ratio: 1 });
+  await startReview(page);
+  await page.getByRole("button", { name: "Right" }).click();
+  await expect(page.getByRole("button", { name: /^(Next question|Finish)$/ })).toBeInViewport({ ratio: 1 });
+});
+
 test("a double click scores once", async ({ signedInPage: page, user, db }) => {
   await startReview(page);
   await expect(page.getByRole("button", { name: "Right" })).toBeVisible();
@@ -196,13 +217,15 @@ test("reading aloud also names the services of a design", async ({ signedInPage:
   await page.getByRole("button", { name: "Read aloud" }).click();
   const spoken = await page.evaluate(() => (window as unknown as { spoken: string[] }).spoken);
   expect(spoken).toEqual(expect.arrayContaining(["API", "Serves"]));
+  // What stands below every step is not repeated with each of them.
+  expect(spoken.join(" ")).not.toContain("Close to it");
 });
 
 test("reading aloud ends when the page is left", async ({ signedInPage: page }) => {
   await recordSpeech(page);
   await page.goto("/tutorials/java-01");
   await clickUntil(page, "Read aloud", () => expect(page.getByRole("button", { name: "Stop reading" })).toBeVisible({ timeout: 1000 }));
-  await page.getByRole("link", { name: "Drillstack" }).click();
+  await page.getByRole("link", { name: "Today" }).last().click();
   await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole("button", { name: "Read aloud" })).toBeVisible();
@@ -239,12 +262,15 @@ test("a Soon button only shows its hint", async ({ signedInPage: page }) => {
 });
 
 test("topics can be switched off and made a priority", async ({ signedInPage: page }) => {
-  await page.goto("/tutorials");
+  await page.goto("/tutorials?track=java");
+  const open = () => page.getByText("Choose topics").click();
+  await open();
   const star = page.getByRole("button", { name: "Priority: Topic 2" });
   const saved = page.waitForResponse((r) => r.request().method() === "POST"); // the star shows before it is saved
   await clickUntil(page, "Priority: Topic 2", () => expect(star).toHaveAttribute("aria-pressed", "true", { timeout: 1000 }));
   await (await saved).finished();
   await page.reload();
+  await open();
   await expect(star).toHaveAttribute("aria-pressed", "true");
   const box = page.getByRole("checkbox", { name: "Topic 2" });
   await box.click();

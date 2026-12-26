@@ -6,17 +6,17 @@ import { toast } from "sonner";
 
 import { answerAction, revealAction } from "@/app/(app)/actions";
 import { CodeBlock } from "@/components/code-block";
-import { Bar } from "@/components/progress/bar";
+import { ActionBar, BandTitle, SectionPage } from "@/components/page";
 import { pickPhrase, throwStars, useCelebration } from "@/components/progress/celebration";
+import { StepsBar } from "@/components/progress/steps-bar";
 import { ReadAloud } from "@/components/read-aloud";
 import { SoonRow } from "@/components/soon-row";
 import { Prose } from "@/components/text";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import type { FeatureId } from "@/config/features";
+import type { SectionId } from "@/config/sections";
 import { combos } from "@/config/phrases";
 import { formatDay } from "@/domain/day";
 import { useAction } from "@/lib/use-action";
@@ -31,7 +31,7 @@ import { Explanation } from "./solution";
 /** Its questions are design questions, whatever the track is called. */
 const designTrack = "design";
 
-type Props = Extract<Quiz, { status: "question" }> & { canReport: boolean };
+type Props = Extract<Quiz, { status: "question" }> & { section: SectionId; canReport: boolean };
 type Answered = { shown: Props; result: AnswerResult; given: GivenAnswer; phrase: string };
 
 /**
@@ -45,11 +45,18 @@ export function QuizPlayer(props: Props) {
   const [answered, setAnswered] = useState<Answered>();
   const [hasMovedOn, setHasMovedOn] = useState(false);
   const combo = useRef(0);
-  const card = useRef<HTMLDivElement>(null);
+  const card = useRef<HTMLElement>(null);
 
   const isAnswered = answered && (!hasMovedOn || answered.shown.question.id === props.question.id);
   const shown = isAnswered ? answered.shown : props;
   const { question: q } = shown;
+
+  // The next question starts at the top, wherever the last one was left.
+  const lastId = useRef(q.id);
+  useEffect(() => {
+    if (lastId.current !== q.id) window.scrollTo(0, 0);
+    lastId.current = q.id;
+  }, [q.id]);
 
   function submit(given: GivenAnswer) {
     run(
@@ -75,36 +82,39 @@ export function QuizPlayer(props: Props) {
 
   return (
     <>
-      <Card ref={card} key={q.id} data-read-area data-question={q.id}>
-        <CardHeader>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground" data-no-read>
-            <p>
-              <span className="font-semibold text-section">{q.trackTitle}</span> · {q.tag}
+      <SectionPage
+        ref={card}
+        key={q.id}
+        section={props.section}
+        data-read-area
+        data-question={q.id}
+        corner={
+          <p className="tabular-nums">
+            {shown.number} of {shown.total}
+          </p>
+        }
+        band={
+          <>
+            <StepsBar done={shown.number - (isAnswered ? 0 : 1)} total={shown.total} />
+            <p className="leading-snug font-medium" data-no-read>
+              {q.trackTitle} · {q.tag} · {["Easy", "Medium", "Hard"][q.level - 1]}
             </p>
-            <p className="tabular-nums">
-              {shown.number} of {shown.total}
-            </p>
-          </div>
-          <Bar share={(shown.number - (isAnswered ? 0 : 1)) / shown.total} />
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4 text-base">
-          <h1 className="text-xl leading-snug font-semibold whitespace-pre-line">{q.prompt}</h1>
-          <div className="-my-2 flex flex-wrap items-center gap-2" data-no-read>
-            <Badge variant="outline">{["Easy", "Medium", "Hard"][q.level - 1]}</Badge>
-            <ReadAloud />
-          </div>
-          {q.code && <CodeBlock code={q.code} />}
-          {q.options ? (
-            <Options options={q.options} answered={isAnswered ? answered : undefined} isPending={isPending} onChoose={(option) => submit({ option })} />
-          ) : (
-            <SelfJudged {...shown} answered={isAnswered ? answered : undefined} onJudge={submit} />
-          )}
-          {isAnswered && (
-            <After {...answered} onNext={next} isMoving={hasMovedOn} />
-          )}
+            <BandTitle className="text-2xl leading-tight tracking-[-0.02em] text-pretty whitespace-pre-line lg:text-3xl">{q.prompt}</BandTitle>
+          </>
+        }
+      >
+        {q.code && <CodeBlock code={q.code} />}
+        {q.options ? (
+          <Options options={q.options} answered={isAnswered ? answered : undefined} isPending={isPending} onChoose={(option) => submit({ option })} />
+        ) : (
+          <SelfJudged {...shown} answered={isAnswered ? answered : undefined} onJudge={submit} />
+        )}
+        {isAnswered && <After {...answered} onNext={next} isMoving={hasMovedOn} />}
+        <div className="-ml-4 flex flex-wrap pb-4" data-no-read>
+          <ReadAloud />
           {props.canReport && <ReportButton questionId={q.id} />}
-        </CardContent>
-      </Card>
+        </div>
+      </SectionPage>
       {dialog}
     </>
   );
@@ -152,19 +162,21 @@ function SelfJudged({ question: q, sessionId, answered, onJudge }: Props & { ans
             <Textarea aria-label="Your notes" placeholder="Components, data flow, trade-offs…" value={notes} onChange={(e) => setNotes(e.target.value)} className="min-h-28" />
           </>
         )}
-        <Button variant="section" size="lg" disabled={isPending} onClick={() => run(() => revealAction({ sessionId, questionId: q.id }), setRevealed)}>
-          {isOpen ? "Show model answer" : "Show answer"}
-        </Button>
+        <ActionBar>
+          <Button variant="section" size="lg" className="flex-1" disabled={isPending} onClick={() => run(() => revealAction({ sessionId, questionId: q.id }), setRevealed)}>
+            {isOpen ? "Show model answer" : "Show answer"}
+          </Button>
+        </ActionBar>
       </>
     );
 
   return (
     <>
-      {notes && <Prose className="rounded-lg border bg-muted/50 p-3 text-muted-foreground">{notes}</Prose>}
-      <Prose className="rounded-lg border-l-4 border-section bg-section/10 p-3">{revealed.answer}</Prose>
+      {notes && <Prose className="border-2 border-input p-4 text-muted-foreground">{notes}</Prose>}
+      <Prose className="border-2 border-section p-4 text-lg">{revealed.answer}</Prose>
       {revealed.rubric && (
         <fieldset className="flex flex-col" disabled={Boolean(answered)}>
-          <legend className="pb-1 text-sm text-muted-foreground">
+          <legend className="pb-1 font-bold">
             {answered ? `You covered ${ticked.length} of ${revealed.rubric.length} points.` : "Tick what your answer covered."}
           </legend>
           {revealed.rubric.map((point, i) => (
@@ -179,21 +191,24 @@ function SelfJudged({ question: q, sessionId, answered, onJudge }: Props & { ans
           ))}
         </fieldset>
       )}
-      {!answered &&
-        (isOpen ? (
-          <Button variant="section" size="lg" onClick={() => onJudge({ ticked })}>
-            Score my answer
-          </Button>
-        ) : (
-          <div className="grid grid-cols-2 gap-3">
-            <Button variant="section" size="lg" onClick={() => onJudge({ knewIt: true })}>
-              Knew it
+      {!answered && (
+        <ActionBar>
+          {isOpen ? (
+            <Button variant="section" size="lg" className="flex-1" onClick={() => onJudge({ ticked })}>
+              Score my answer
             </Button>
-            <Button variant="outline" size="lg" onClick={() => onJudge({ knewIt: false })}>
-              Missed it
-            </Button>
-          </div>
-        ))}
+          ) : (
+            <>
+              <Button variant="outline" size="lg" className="flex-1" onClick={() => onJudge({ knewIt: false })}>
+                Missed it
+              </Button>
+              <Button variant="section" size="lg" className="flex-1" onClick={() => onJudge({ knewIt: true })}>
+                Knew it
+              </Button>
+            </>
+          )}
+        </ActionBar>
+      )}
     </>
   );
 }
@@ -212,26 +227,28 @@ function After({ onNext, isMoving, ...answered }: Answered & { onNext: () => voi
   const later: FeatureId[] = [...(isDesign ? (["simplify"] as const) : []), "walkthrough", "ask"];
   return (
     <>
-      <div role="status">
-        <p className={cn("text-lg font-semibold", result.isCorrect ? "text-success" : "text-destructive")}>
+      {(phrase || result.bonus > 0 || result.returnsOn) && (
+        <p data-no-read>
+          {[
+            phrase,
+            result.bonus > 0 && `+${result.bonus} points for the finished review.`,
+            result.returnsOn && `Comes back on ${formatDay(result.returnsOn, { weekday: "long", day: "numeric", month: "long" })}.`,
+          ]
+            .filter(Boolean)
+            .join(" ")}
+        </p>
+      )}
+      <Explanation solution={result.solution} />
+      <SoonRow features={later} />
+      <ActionBar>
+        <p role="status" className={cn("min-w-0 flex-1 text-lg leading-tight font-extrabold", result.isCorrect ? "text-success" : "text-destructive")}>
           {verdict(answered)}
           {result.points > 0 && ` +${result.points} points`}
-          {result.bonus > 0 && `, +${result.bonus} for the finished review`}
         </p>
-        {phrase && (
-          <p className="text-muted-foreground" data-no-read>
-            {phrase}
-          </p>
-        )}
-        {result.returnsOn && (
-          <p className="text-muted-foreground">Comes back on {formatDay(result.returnsOn, { weekday: "long", day: "numeric", month: "long" })}.</p>
-        )}
-      </div>
-      <Explanation solution={result.solution} />
-      <Button ref={next} variant="section" size="lg" onClick={onNext} disabled={isMoving}>
-        {result.isLast ? "Finish" : "Next question"}
-      </Button>
-      <SoonRow features={later} />
+        <Button ref={next} variant="section" size="lg" onClick={onNext} disabled={isMoving}>
+          {result.isLast ? "Finish" : "Next question"}
+        </Button>
+      </ActionBar>
     </>
   );
 }

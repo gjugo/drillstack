@@ -7,7 +7,7 @@ export function GuestNote({ children }: { children: React.ReactNode }) {
   const isOpen = env().REGISTRATION === "open";
   return (
     <Card>
-      <CardContent className="flex flex-col items-start gap-3 text-base">
+      <CardContent className="flex flex-col items-start gap-3">
         <p>{children}</p>
         {isOpen ? (
           <>

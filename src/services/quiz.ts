@@ -528,7 +528,7 @@ async function finishSet(tx: Database, session: Session) {
   return { points: day?.reviewDone ? 0 : reviewBonus, done: { ...mixDone, reviewDone: true } };
 }
 
-/** How far today's sets are, from 0 to 1, for the rings on the home page. */
+/** How far today's sets are, from 0 to 1. */
 export async function getQuizShares(userId: string, db: Database = getDb()) {
   const sets = await db
     .select({ kind: quizSession.kind, required: quizSession.required, answered: count(answer.id) })
@@ -541,4 +541,12 @@ export async function getQuizShares(userId: string, db: Database = getDb()) {
     return set ? Math.min(1, set.answered / set.required) : 0;
   };
   return { review: share("daily"), mix: share("mix") };
+}
+
+/** Whether there is a set for today, or a new one would have any questions. */
+export async function hasSet(userId: string, kind: QuizKind, db: Database = getDb()) {
+  const settings = await getSettings(userId, db);
+  const today = localDay(settings.timezone);
+  if (await getSession(db, userId, kind, today)) return true;
+  return (await pickSet(db, userId, kind, await getPool(db, userId), today, settings)).length > 0;
 }

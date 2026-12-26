@@ -41,7 +41,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
               {rows.map(({ id, name, email, role, createdAt, lastActiveAt }) => (
                 <li key={id} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0">
                   <span className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium break-all">{email ?? name}</span>
+                    <span className="font-bold break-all">{email ?? name}</span>
                     {role === "admin" && <Badge variant="secondary">Admin</Badge>}
                   </span>
                   {email && name && <span className="text-sm break-words">{name}</span>}

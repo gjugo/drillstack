@@ -26,10 +26,10 @@ export function ConsentButtons({ query }: { query: string }) {
         </Alert>
       )}
       <div className="flex gap-2">
-        <Button onClick={() => answer(true)} disabled={state === "sending"}>
+        <Button variant="section" size="lg" onClick={() => answer(true)} disabled={state === "sending"}>
           Allow
         </Button>
-        <Button variant="outline" onClick={() => answer(false)} disabled={state === "sending"}>
+        <Button variant="outline" size="lg" onClick={() => answer(false)} disabled={state === "sending"}>
           Don’t allow
         </Button>
       </div>
