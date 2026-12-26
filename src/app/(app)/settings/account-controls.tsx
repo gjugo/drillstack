@@ -11,12 +11,12 @@ import { useAction } from "@/lib/use-action";
 
 import { deleteAccountAction } from "../actions";
 
-/** Asks for the address, so that nobody deletes an account by accident. */
-export function DeleteAccount({ email }: { email: string }) {
+/** Asks for the address, or the name of a guest, so that nobody deletes an account by accident. */
+export function DeleteAccount({ confirmation }: { confirmation: string }) {
   const router = useRouter();
   const { run, isPending } = useAction();
   const [typed, setTyped] = useState("");
-  const isSame = typed.trim().toLowerCase() === email.toLowerCase();
+  const isSame = typed.trim().toLowerCase() === confirmation.toLowerCase();
   return (
     <Dialog onOpenChange={() => setTyped("")}>
       <DialogTrigger render={<Button variant="destructive" />}>Delete my account</DialogTrigger>
@@ -33,7 +33,7 @@ export function DeleteAccount({ email }: { email: string }) {
           onSubmit={(event) => {
             event.preventDefault();
             run(
-              () => deleteAccountAction({ email: typed }),
+              () => deleteAccountAction({ typed }),
               () => {
                 router.push("/sign-in?deleted=1");
                 router.refresh();
@@ -41,8 +41,8 @@ export function DeleteAccount({ email }: { email: string }) {
             );
           }}
         >
-          <Label htmlFor="confirm-email">Type {email} to confirm</Label>
-          <Input id="confirm-email" autoComplete="off" value={typed} onChange={(event) => setTyped(event.target.value)} />
+          <Label htmlFor="confirm-deletion">Type {confirmation} to confirm</Label>
+          <Input id="confirm-deletion" autoComplete="off" value={typed} onChange={(event) => setTyped(event.target.value)} />
           <Button type="submit" variant="destructive" disabled={!isSame || isPending}>
             Delete everything
           </Button>

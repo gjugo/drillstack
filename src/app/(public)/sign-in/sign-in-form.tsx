@@ -3,11 +3,12 @@
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 
+import { useHumanCheck } from "@/components/human-check";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { authClient } from "@/lib/auth-client";
+import { authClient, commonErrors, failureOf } from "@/lib/auth-client";
 
 const linkErrors: Record<string, string> = {
   INVALID_TOKEN: "This link has expired or was already used. Ask for a new one.",
@@ -17,9 +18,8 @@ const linkErrors: Record<string, string> = {
   EMAIL_NOT_VERIFIED: "Google has not checked this address. Use a link by e-mail.",
 };
 
-const unreachable = 0;
 const sendErrors: Record<number, string> = {
-  [unreachable]: "The server did not answer. Check the connection, then try again.",
+  ...commonErrors,
   400: "This is not a complete e-mail address.",
   429: "Too many attempts. Try again in a few minutes, or tomorrow if that does not help.",
 };
@@ -46,11 +46,12 @@ function withoutError(params: URLSearchParams) {
 }
 
 /** `isPrinted`: this server has no e-mail service and writes the links to the terminal. */
-export function SignInForm({ hasGoogle, isPrinted }: { hasGoogle: boolean; isPrinted: boolean }) {
+export function SignInForm({ hasGoogle, isPrinted, siteKey }: { hasGoogle: boolean; isPrinted: boolean; siteKey?: string }) {
   const params = useSearchParams();
   const linkError = params.get("error");
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const [failure, setFailure] = useState<string>();
+  const { isReady, widget, spend } = useHumanCheck(siteKey);
 
   const targets = {
     callbackURL: afterSignIn(params),
@@ -59,21 +60,19 @@ export function SignInForm({ hasGoogle, isPrinted }: { hasGoogle: boolean; isPri
 
   async function continueWithGoogle() {
     setState("sending");
-    const { error } = await authClient.signIn
-      .social({ provider: "google", ...targets })
-      .catch(() => ({ error: { status: unreachable } }));
-    setFailure(error ? sendError(error.status, "Google sign-in did not start. Use a link by e-mail.") : undefined);
+    const status = await failureOf(authClient.signIn.social({ provider: "google", ...targets }));
+    setFailure(status !== undefined ? sendError(status, "Google sign-in did not start. Use a link by e-mail.") : undefined);
     // Without an error the browser is on its way to Google. "Back" shows the page as it was left, so it must stay usable.
     setState("idle");
   }
 
   async function submit(form: FormData) {
     setState("sending");
-    const { error } = await authClient.signIn
-      .magicLink({ email: String(form.get("email")), ...targets })
-      .catch(() => ({ error: { status: unreachable } }));
-    setFailure(error ? sendError(error.status) : undefined);
-    setState(error ? "idle" : "sent");
+    const status = await failureOf(
+      authClient.signIn.magicLink({ email: String(form.get("email")), ...targets }, { headers: spend() }),
+    );
+    setFailure(status !== undefined ? sendError(status) : undefined);
+    setState(status !== undefined ? "idle" : "sent");
   }
 
   if (state === "sent")
@@ -118,7 +117,8 @@ export function SignInForm({ hasGoogle, isPrinted }: { hasGoogle: boolean; isPri
           <Label htmlFor="email">E-mail</Label>
           <Input id="email" name="email" type="email" autoComplete="email" required />
         </div>
-        <Button type="submit" disabled={state === "sending"}>
+        {widget}
+        <Button type="submit" disabled={!isReady || state === "sending"}>
           {state === "sending" ? "Sending…" : "Send sign-in link"}
         </Button>
         {hasGoogle && (

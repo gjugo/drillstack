@@ -1,5 +1,4 @@
 import { eq } from "drizzle-orm";
-import { getTableConfig } from "drizzle-orm/pg-core";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import type { Database } from "@/db/client";
@@ -14,18 +13,12 @@ import { extendQuiz, getQuiz, getQuizShares, revealSolution, startQuiz, submitAn
 import { getOpenReports, reportQuestion, resolveReports } from "@/services/reports";
 import { getSettings, hasSettings, saveSettings } from "@/services/users";
 
-import { createFilledDb, dump, tables } from "./db";
+import { createFilledDb, dump, personalTables as personal } from "./db";
 
 let db: Database;
 beforeEach(async () => {
   db = await createFilledDb();
 });
-
-/** Tables with a reference to the user. */
-const personal = tables
-  .map((table) => getTableConfig(table))
-  .filter((t) => t.foreignKeys.some((key) => key.reference().foreignTable === schema.user))
-  .map((t) => t.name);
 
 /** At least one row in every table that can hold something about a user. */
 async function live(userId: string) {

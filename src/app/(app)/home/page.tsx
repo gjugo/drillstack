@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { GuestNote } from "@/components/guest-note";
 import { Page, PageTitle } from "@/components/page";
 import { BadgeArt, badgeName, StarArt } from "@/components/progress/art";
 import { Ring } from "@/components/progress/ring";
@@ -37,13 +38,14 @@ export default async function HomePage() {
   const count = sectionsDone(done, today);
   const left = sections.length - count;
 
-  const lesson = (next: { title: string } | null, empty: string) => next?.title ?? empty;
+  const lesson = ({ next, isUsedUp }: { next: { title: string } | null; isUsedUp: boolean }, empty: string) =>
+    next?.title ?? (isUsedUp ? "Done for today. A guest’s next one comes tomorrow." : empty);
   const texts: Record<SectionId, string> = {
     review: "Questions on what your tutorials taught you.",
-    tutorial: lesson(tutorials.next, "Nothing new is ready for your topics."),
+    tutorial: lesson(tutorials, "Nothing new is ready for your topics."),
     mix: "Interview practice on everything, with one open design prompt.",
-    code: lesson(code.next, "No new example is ready for your areas."),
-    design: lesson(design.next, "No new design is ready for your clouds."),
+    code: lesson(code, "No new example is ready for your areas."),
+    design: lesson(design, "No new design is ready for your clouds."),
   };
   const action = (id: SectionId) => {
     const value = share(id);
@@ -58,6 +60,13 @@ export default async function HomePage() {
           {points} points · {streak.current}-day streak (best {streak.best})
         </p>
       </header>
+
+      {user.isAnonymous && (
+        <GuestNote>
+          Hello <strong>{user.name}</strong>! As a guest you get one of everything a day. With an account you can read and practise as much as
+          you like, and choose your own name for the leaderboard.
+        </GuestNote>
+      )}
 
       <Card>
         <CardContent className="flex flex-col gap-4">

@@ -54,7 +54,7 @@ test("only an admin can cause the test error, and it is not swallowed", async ()
 });
 
 test("an account is deleted only with its own address", async () => {
-  expect(await deleteAccountAction({ email: "bob@example.com" })).toEqual({ error: "This is not the address of your account." });
+  expect(await deleteAccountAction({ typed: "bob@example.com" })).toEqual({ error: "This does not belong to your account." });
   expect(await db.$count(user)).toBe(2);
 });
 

@@ -29,6 +29,11 @@ export async function isAdmin(userId: string, db: Database = getDb()) {
   return (await db.$count(user, and(eq(user.id, userId), eq(user.role, "admin")))) > 0;
 }
 
+/** Somebody who tries the app without having registered. */
+export async function isGuest(userId: string, db: Database = getDb()) {
+  return (await db.$count(user, and(eq(user.id, userId), eq(user.isAnonymous, true)))) > 0;
+}
+
 /**
  * Runs changes of one user one after the other. Two tabs or a double click
  * would otherwise read the same state and both write.

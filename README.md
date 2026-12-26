@@ -48,6 +48,9 @@ These are in `.env.local`. Restart the app after a change.
 | Setting | Values |
 |---|---|
 | `REGISTRATION` | `closed` (default): only the admin and existing accounts can sign in. `open`: anyone can create an account |
+| `GUESTS` | `closed` (default). `open`: visitors can use the app without an account, with one of everything a day |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Both together let Cloudflare check that a person starts as a guest or asks for a link. Empty by default |
+| `PRIVACY_CONTACT` | Who is responsible for the data, as shown on the privacy page. Empty by default |
 | `NEW_CONTENT` | `live` (default): what Claude saves is visible at once. `draft`: it waits at `/admin` until the admin releases it |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Sends sign-in links by e-mail instead of printing them. Empty by default |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Both together add "Continue with Google". Empty by default |

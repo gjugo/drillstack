@@ -2,6 +2,11 @@
 
 One dated entry of 2–3 lines per implementation, newest first.
 
+## 2026-12-26: Using the app as a guest
+
+Visitors start without an account, under a name such as "Sleepy Semaphore 42", and get one of everything a day. Registering in the same browser keeps their progress. Cloudflare Turnstile checks that they are people, and there is a privacy page.
+`GUESTS`, the Turnstile keys and `PRIVACY_CONTACT` switch it on: `docs/deployment.md`. Reasons: `docs/adr/0012-guests-are-real-accounts.md`.
+
 ## 2026-12-25: How to restore the database and roll back a deployment
 
 `docs/deployment.md` has the steps for a restore in Neon and a rollback in Vercel. They were not rehearsed, by the owner's decision.

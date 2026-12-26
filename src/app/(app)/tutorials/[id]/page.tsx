@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { CodeBlock } from "@/components/code-block";
+import { GuestLimit } from "@/components/learning/guest-limit";
 import { ContentCard } from "@/components/learning/content-card";
 import { DraftNote } from "@/components/learning/draft-note";
 import { FinishButton } from "@/components/learning/finish-button";
@@ -31,7 +32,9 @@ export default async function TutorialPage({ params }: PageProps<"/tutorials/[id
   const [{ tracks, next }, { quiet }] = await Promise.all([getTutorials(user.id), getSettings(user.id)]);
   const track = tracks.find((t) => t.id === tutorial.trackId)!;
   const topic = track.topics.find((t) => t.id === tutorial.topicId)!;
-  const isDone = Boolean(topic.parts.find((p) => p.id === id)?.doneOn);
+  const part = topic.parts.find((p) => p.id === id);
+  if (user.isAnonymous && !part?.isOpen) return <GuestLimit section="tutorial" href="/tutorials" />;
+  const isDone = Boolean(part?.doneOn);
   const { body } = tutorial;
 
   return (
@@ -80,7 +83,8 @@ export default async function TutorialPage({ params }: PageProps<"/tutorials/[id
           </section>
           <div className="flex flex-wrap items-center gap-3 border-t pt-5" data-no-read>
             {!isDraft && <FinishButton kind="tutorial" id={id} isDone={isDone} quiet={quiet} />}
-            <PriorityToggle topicId={topic.id} title={topic.title} state={topic.state} />
+            {/* The star changes which tutorial is the guest's one for today, and would take away the one they are reading. */}
+            {(!user.isAnonymous || isDone) && <PriorityToggle topicId={topic.id} title={topic.title} state={topic.state} />}
           </div>
           {isDone && (
             <div className="flex flex-col gap-3" data-no-read>

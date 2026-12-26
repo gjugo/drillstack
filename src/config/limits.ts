@@ -6,6 +6,8 @@ const day = 24 * 60 * 60;
 export const limits = {
   /** Sign-in links asked for from one network, for any address. */
   network: { max: 20, window: day },
+  /** New guests from one network. A classroom or an office shares one address. */
+  guest: { max: 20, window: day },
   /**
    * Links to one mailbox. Well above `network`, or a single stranger could lock somebody out.
    * Together with `errorMail` below the 100 e-mails a day of Resend's free plan, except around the end of a window.

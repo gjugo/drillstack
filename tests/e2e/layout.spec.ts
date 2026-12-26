@@ -28,6 +28,22 @@ async function check(page: Page, name: string) {
 }
 
 for (const width of [390, 900])
+  test(`the public pages and those of a guest fit ${width} px too`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const look = async (path: string) => {
+      await page.goto(path);
+      await expect(page.locator("main h1")).toBeVisible();
+      await check(page, path);
+    };
+    for (const path of ["/", "/privacy", "/sign-in", "/try"]) await look(path);
+    await clickUntil(page, "Start as a guest", () => expect(page).toHaveURL(/\/welcome$/, { timeout: 3000 }));
+    await clickUntil(page, "Java", () => expect(page.getByRole("button", { name: "Start with my first tutorial" })).toBeEnabled({ timeout: 1000 }));
+    await page.getByRole("button", { name: "Start with my first tutorial" }).click();
+    await expect(page).toHaveURL(/java-01$/);
+    for (const path of ["/home", "/tutorials", "/tutorials/java-01-p2", "/coding", "/settings", "/leaderboard", "/sign-in"]) await look(path);
+  });
+
+for (const width of [390, 900])
   test(`every screen fits ${width} px and has large touch targets`, async ({ signedInPage: page, newcomer }) => {
     test.setTimeout(60_000);
       await page.setViewportSize({ width, height: 844 });

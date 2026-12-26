@@ -31,7 +31,7 @@ import { Explanation } from "./solution";
 /** Its questions are design questions, whatever the track is called. */
 const designTrack = "design";
 
-type Props = Extract<Quiz, { status: "question" }>;
+type Props = Extract<Quiz, { status: "question" }> & { canReport: boolean };
 type Answered = { shown: Props; result: AnswerResult; given: GivenAnswer; phrase: string };
 
 /**
@@ -102,7 +102,7 @@ export function QuizPlayer(props: Props) {
           {isAnswered && (
             <After {...answered} onNext={next} isMoving={hasMovedOn} />
           )}
-          <ReportButton questionId={q.id} />
+          {props.canReport && <ReportButton questionId={q.id} />}
         </CardContent>
       </Card>
       {dialog}

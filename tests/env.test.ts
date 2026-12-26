@@ -83,6 +83,16 @@ describe("settings", () => {
     expect(readEnv({ ...base, GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "s" }).google).toEqual({ clientId: "id", clientSecret: "s" });
   });
 
+  test("guests at a public address need the check for bots and somebody who answers for the data", () => {
+    expect(readEnv(base)).toMatchObject({ GUESTS: "closed", turnstile: undefined });
+    expect(readEnv({ ...base, GUESTS: "open" }).GUESTS).toBe("open");
+    const ready = { ...online, GUESTS: "open", TURNSTILE_SITE_KEY: "site", TURNSTILE_SECRET_KEY: "secret", PRIVACY_CONTACT: "Ann" };
+    expect(readEnv(ready).turnstile).toEqual({ siteKey: "site", secretKey: "secret" });
+    expect(() => readEnv({ ...ready, TURNSTILE_SITE_KEY: "", TURNSTILE_SECRET_KEY: "" })).toThrow("TURNSTILE_SECRET_KEY");
+    expect(() => readEnv({ ...ready, PRIVACY_CONTACT: "" })).toThrow("PRIVACY_CONTACT");
+    expect(() => readEnv({ ...base, TURNSTILE_SITE_KEY: "site" })).toThrow("together");
+  });
+
   test("a preview uses the address of its branch, production never does", () => {
     const branch = { ...online, VERCEL_BRANCH_URL: "branch.vercel.app" };
     expect(readEnv({ ...branch, VERCEL_ENV: "preview" }).BETTER_AUTH_URL).toBe("https://branch.vercel.app");

@@ -163,6 +163,7 @@ export const answer = pgTable(
     uniqueIndex("answer_ranked_once")
       .on(t.userId, t.questionId)
       .where(sql`ranked`),
+    index("answer_user").on(t.userId), // for deleting an account and for a guest who registers
     // INCLUDE (user_id, points) is added by hand in the migration.
     index("answer_ranked_time").on(t.answeredAt).where(sql`ranked`),
   ],

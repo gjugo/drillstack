@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { GuestNote } from "@/components/guest-note";
 import { ContentCard } from "@/components/learning/content-card";
+import { StatusBadge } from "@/components/learning/status-badge";
 import { LevelSwitch, TopicControls } from "@/components/learning/topic-controls";
 import { TrackChips } from "@/components/learning/track-chips";
 import { Page } from "@/components/page";
 import { SoonRow } from "@/components/soon-row";
 import { TextLink } from "@/components/text";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { topicLevelNames } from "@/config/labels";
 import { maxTutorialParts, topicLevels } from "@/content/common";
@@ -21,7 +22,7 @@ const isRead = (topic: TopicItem) => Boolean(topic.parts.find((p) => p.part === 
 
 export default async function TutorialsPage({ searchParams }: PageProps<"/tutorials">) {
   const user = await requireUser();
-  const { tracks, doneToday, next } = await getTutorials(user.id);
+  const { tracks, doneToday, next, isUsedUp } = await getTutorials(user.id);
   const { track: wanted } = await searchParams;
   const shown = tracks.find((t) => t.id === wanted) ?? tracks.find((t) => t.isChosen) ?? tracks[0];
 
@@ -44,7 +45,7 @@ export default async function TutorialsPage({ searchParams }: PageProps<"/tutori
           {next ? (
             <ContentCard href={`/tutorials/${next.id}`} title={next.title} meta={meta(next)} status="New" />
           ) : (
-            <p className="text-muted-foreground">No new tutorial is ready for the topics you’ve checked.</p>
+            !isUsedUp && <p className="text-muted-foreground">No new tutorial is ready for the topics you’ve checked.</p>
           )}
           <h2 className="pt-2 text-sm font-semibold text-section">Areas</h2>
           <TrackChips
@@ -56,6 +57,8 @@ export default async function TutorialsPage({ searchParams }: PageProps<"/tutori
           />
         </CardContent>
       </Card>
+
+      {user.isAnonymous && <GuestNote>Guests open one tutorial a day. With an account you can open all of them.</GuestNote>}
 
       {shown && (
         <Card>
@@ -129,17 +132,17 @@ function Topic({ topic: { title, focus, parts } }: { topic: TopicItem }) {
   return (
     <>
       <span className="flex flex-wrap items-center gap-x-3">
-        {first ? (
+        {first?.isOpen ? (
           <TextLink quiet href={`/tutorials/${first.id}`} className="text-base font-medium">
             {title}
           </TextLink>
         ) : (
           <span className="inline-flex min-h-11 items-center text-base">{title}</span>
         )}
-        {first ? <Badge variant={first.doneOn ? "outline" : "section"}>{first.doneOn ? "Read" : "Ready"}</Badge> : <Badge variant="secondary">Not written yet</Badge>}
+        <StatusBadge done="Read" isDone={Boolean(first?.doneOn)} isWritten={Boolean(first)} isOpen={Boolean(first?.isOpen)} />
       </span>
       {focus && <span className="block text-muted-foreground">{focus}</span>}
-      {extra.map((p) => (
+      {extra.filter((p) => p.isOpen).map((p) => (
         <TextLink quiet key={p.id} href={`/tutorials/${p.id}`} className="mr-4">
           Part {p.part}: {p.title}
           {p.doneOn && " (read)"}

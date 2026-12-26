@@ -30,8 +30,9 @@ import { choicePoints, reviewBonus, scoreOpen, type QuestionLevel } from "@/doma
 
 import { getChosenTracks, getTopicStates } from "./choices";
 import { UserError } from "./errors";
+import { refuseGuest } from "./guests";
 import { celebrate, getDone, getTotals, type Celebration } from "./progress";
-import { asUser, getSettings, getToday, type Settings } from "./users";
+import { asUser, getSettings, getToday, isGuest, type Settings } from "./users";
 
 export type QuizKind = (typeof quizSession.$inferSelect)["kind"];
 type Session = typeof quizSession.$inferSelect;
@@ -227,6 +228,7 @@ export const startQuiz = (userId: string, kind: QuizKind, db: Database = getDb()
 /** Adds five questions to a set that has been answered completely. */
 export const extendQuiz = (userId: string, kind: QuizKind, db: Database = getDb()) =>
   asUser(db, userId, async (tx) => {
+    await refuseGuest(userId, "Guests get one set a day. The next one is ready tomorrow.", tx);
     const settings = await getSettings(userId, tx);
     const session = await getSession(tx, userId, kind, localDay(settings.timezone));
     if (!session) throw new UserError("This set belongs to another day. Start a new one.");
@@ -334,6 +336,7 @@ export async function getQuiz(userId: string, kind: QuizKind, db: Database = get
   if (!session.completedAt) await closeSet(db, userId, kind, today);
   const answered = items.filter((i) => i.isCorrect !== null);
   const { streak, pointsToday } = await getTotals(db, userId, today);
+  const isLimited = await isGuest(userId, db);
   return {
     status: "finished" as const,
     settings,
@@ -342,7 +345,9 @@ export async function getQuiz(userId: string, kind: QuizKind, db: Database = get
     missed: answered.filter((i) => !i.isCorrect && i.type === "choice").length,
     pointsToday,
     streak: streak.current,
-    more: (await pickMore(db, userId, session, settings)).length,
+    /** Guests get one set a day, whatever is left. */
+    isLimited,
+    more: isLimited ? 0 : (await pickMore(db, userId, session, settings)).length,
   };
 }
 

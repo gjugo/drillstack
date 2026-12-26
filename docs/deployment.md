@@ -13,10 +13,19 @@ A merge to `main` goes to production, a pull request gets a preview with a datab
 | `RESEND_API_KEY` | the key | the key |
 | `EMAIL_FROM` | not set until there is a domain | not set |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | from the Google Cloud console | not set: Google knows only the production address |
+| `GUESTS` | `open` | not set |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | from Cloudflare | not set |
+| `PRIVACY_CONTACT` | name and e-mail address for the privacy page; everybody can read them | not set |
 
 Never put these values into the repository or a chat. A change needs a new deployment.
 
 In the Google Cloud console the redirect address is `https://<address>/api/auth/callback/google`.
+
+## Guests
+
+`GUESTS=open` lets visitors use the app without an account ([ADR 0012](adr/0012-guests-are-real-accounts.md)). At a public address the app does not start without the Turnstile keys and `PRIVACY_CONTACT`, so set all four, then deploy.
+
+The keys come from the Cloudflare dashboard under Turnstile: add a widget in "Managed" mode for the host name of the app, without `https://`. After a change of the address add the new host name there. If Cloudflare has a problem and nobody can sign in, set `GUESTS=closed`, remove both keys and deploy.
 
 ## Protecting previews
 

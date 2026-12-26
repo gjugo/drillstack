@@ -1,9 +1,10 @@
+import { GuestNote } from "@/components/guest-note";
 import { ContentCard } from "@/components/learning/content-card";
+import { StatusBadge } from "@/components/learning/status-badge";
 import { TrackChips } from "@/components/learning/track-chips";
 import { Page } from "@/components/page";
 import { SoonRow } from "@/components/soon-row";
 import { TextLink } from "@/components/text";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { categoryNames, topicLevelNames } from "@/config/labels";
 import { requireUser } from "@/lib/session";
@@ -35,7 +36,7 @@ export const lessonMeta = (l: Pick<Lesson, "category" | "level" | "minutes"> & {
 
 export async function LessonsScreen({ kind }: { kind: LessonKind }) {
   const user = await requireUser();
-  const { doneToday, next, tracks } = await getLessons(user.id, kind);
+  const { doneToday, next, isUsedUp, tracks } = await getLessons(user.id, kind);
   const { href, today, about, empty, all, areas } = lessonTexts[kind];
   const card = (l: Lesson) => <ContentCard key={l.id} href={`${href}/${l.id}`} title={l.title} meta={lessonMeta(l)} status={l.doneOn ? "Done" : "New"} />;
   return (
@@ -50,7 +51,8 @@ export async function LessonsScreen({ kind }: { kind: LessonKind }) {
         <CardContent className="flex flex-col gap-3">
           {doneToday.map(card)}
           {doneToday.length > 0 && <p>{next ? "Done for today. Want another one?" : "Done for today."}</p>}
-          {next ? card(next) : <p className="text-muted-foreground">{empty}</p>}
+          {next && card(next)}
+          {!next && !isUsedUp && <p className="text-muted-foreground">{empty}</p>}
           <h2 className="pt-2 text-sm font-semibold text-section">{areas}</h2>
           <TrackChips
             area={kind}
@@ -64,6 +66,8 @@ export async function LessonsScreen({ kind }: { kind: LessonKind }) {
           />
         </CardContent>
       </Card>
+
+      {user.isAnonymous && <GuestNote>Guests open one of these a day. With an account you can open all of them.</GuestNote>}
 
       <Card>
         <CardHeader>
@@ -79,14 +83,14 @@ export async function LessonsScreen({ kind }: { kind: LessonKind }) {
                 {lessons.map((l) => (
                   <li key={l.id} className="py-2">
                     <span className="flex flex-wrap items-center gap-x-3">
-                      {l.isWritten ? (
+                      {l.isOpen ? (
                         <TextLink quiet href={`${href}/${l.id}`} className="text-base font-medium">
                           {l.title}
                         </TextLink>
                       ) : (
                         <span className="text-base">{l.title}</span>
                       )}
-                      <Badge variant={l.doneOn ? "outline" : l.isWritten ? "section" : "secondary"}>{l.doneOn ? "Done" : l.isWritten ? "Ready" : "Not written yet"}</Badge>
+                      <StatusBadge done="Done" isDone={Boolean(l.doneOn)} isWritten={l.isWritten} isOpen={l.isOpen} />
                     </span>
                     <span className="block text-muted-foreground">
                       {[l.category && categoryNames[l.category], topicLevelNames[l.level], l.focus].filter(Boolean).join(" · ")}

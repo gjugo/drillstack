@@ -81,6 +81,9 @@ export async function exportAccount(userId: string, db: Database = getDb()) {
   };
 }
 
+/** What somebody types to confirm it. The address of a guest is made up, and they never see it. */
+export const deletionPhrase = (user: { name: string; email: string; isAnonymous?: boolean | null }) => (user.isAnonymous ? user.name : user.email);
+
 /**
  * Deletes the account and all that belongs to it. Most tables follow the
  * `user` row by themselves. Unused sign-in links do not: one of them would

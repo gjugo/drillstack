@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { GuestNote } from "@/components/guest-note";
 import { LinkButton } from "@/components/link-button";
 import { LinkTabs } from "@/components/link-tabs";
 import { Page, PageTitle } from "@/components/page";
@@ -26,7 +27,11 @@ export default async function LeaderboardPage({ searchParams }: PageProps<"/lead
         label="Period"
         items={boardPeriods.map((p) => ({ href: `/leaderboard?period=${p}`, label: labels[p], isCurrent: p === period }))}
       />
-      <OwnPlace nickname={nickname} own={rows.find((row) => row.isOwn)} />
+      {user.isAnonymous ? (
+        <GuestNote>Guests can look at the board. With an account you choose a nickname and get a place of your own.</GuestNote>
+      ) : (
+        <OwnPlace nickname={nickname} own={rows.find((row) => row.isOwn)} />
+      )}
       {rows.length ? <Board rows={rows} /> : <p className="text-muted-foreground">Nobody has points here yet.</p>}
       <p className="text-sm text-muted-foreground">
         Only your first answer to a multiple-choice question counts. Repeated questions, flashcards and open prompts earn personal points

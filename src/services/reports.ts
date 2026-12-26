@@ -4,9 +4,12 @@ import { getDb, type Database } from "@/db/client";
 import { question, questionReport, quizSession, sessionItem } from "@/db/schema";
 
 import { UserError } from "./errors";
+import { refuseGuest } from "./guests";
 
 /** Tells the admin what is wrong with a question. Only for questions the user was asked. */
 export async function reportQuestion(userId: string, questionId: string, text: string, db: Database = getDb()) {
+  // Claude reads the reports, so they do not come from just anyone.
+  await refuseGuest(userId, "Reports are for people with an account.", db);
   const [asked] = await db
     .select({ id: sessionItem.questionId })
     .from(sessionItem)
