@@ -2,6 +2,11 @@
 
 One dated entry of 2–3 lines per implementation, newest first.
 
+## 2026-12-26: Invitations while registration is closed
+
+The admin enters an address at `/admin/users`, and its owner can register within 30 days. The app sends them nothing. Reasons: `docs/adr/0013-invitations-by-address.md`.
+Visitors of `drillstack-app.vercel.app` are sent on to the same page at the new address.
+
 ## 2026-12-26: A landing page
 
 The start page explains Drillstack on one construction grid: DRILL in letters built from cells, a sample question with a calendar of its returns, the five parts of a day, the tracks and a way to start as a guest.

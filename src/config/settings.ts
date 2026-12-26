@@ -13,3 +13,6 @@ export const defaultTimezone = "Europe/Zagreb";
 export type ContentType = (typeof contentTypes)[number];
 export type Level = (typeof levels)[number];
 export type Mode = (typeof modes)[number];
+
+/** How long an invited person can take to register. */
+export const invitationDays = 30;

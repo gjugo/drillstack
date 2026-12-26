@@ -6,6 +6,14 @@ test("home needs a login", async ({ page }) => {
   await expect(page.getByRole("heading", { name: /Sign in/ })).toBeVisible();
 });
 
+test("the old address leads to the same page at the new one, others do not", async ({ request }) => {
+  const visit = (host: string) => request.get("/sign-in?error=INVALID_TOKEN", { headers: { host }, maxRedirects: 0 });
+  const old = await visit("drillstack-app.vercel.app");
+  expect(old.status()).toBe(308);
+  expect(old.headers().location).toBe("https://drillstack.eonideas.hr/sign-in?error=INVALID_TOKEN");
+  for (const host of ["drillstack-app-git-main.vercel.app", "drillstack.eonideas.hr"]) expect((await visit(host)).status()).toBe(200);
+});
+
 test("asking for a link gives an answer that reveals nothing", async ({ page }) => {
   await page.goto("/sign-in");
   await expect(async () => {

@@ -15,17 +15,10 @@ const connect = () => drizzle(databaseUrl, { schema });
 /** Every test comes from an address of its own, so that they do not use up each other's limit. */
 const someAddress = () => `10.${Array.from({ length: 3 }, () => Math.floor(Math.random() * 256)).join(".")}`;
 
-/** Creates an account through a real sign-in link and signs the browser in. */
-async function signIn(db: Db, context: BrowserContext, role: "admin" | "user") {
-  const email = `${randomUUID()}@example.com`;
+/** Asks for a sign-in link as the page does. The server prints it, so an app with the same database and secret takes its place. */
+export async function linkFor(db: Db, email: string, { adminEmail = "nobody@example.com", isOpen = false } = {}) {
   let link = "";
-  const auth = createAuth(db, {
-    baseURL,
-    secret: authSecret,
-    adminEmail: role === "admin" ? email : "nobody@example.com",
-    isOpen: true,
-    sendLink: ({ url }) => void (link = url),
-  });
+  const auth = createAuth(db, { baseURL, secret: authSecret, adminEmail, isOpen, sendLink: ({ url }) => void (link = url) });
   const headers = { "content-type": "application/json", origin: baseURL, "x-forwarded-for": someAddress() };
   await auth.handler(
     new Request(`${baseURL}/api/auth/sign-in/magic-link`, {
@@ -34,7 +27,14 @@ async function signIn(db: Db, context: BrowserContext, role: "admin" | "user") {
       body: JSON.stringify({ email, callbackURL: "/home" }),
     }),
   );
-  const response = await auth.handler(new Request(link, { headers }));
+  return { link, open: () => auth.handler(new Request(link, { headers })) };
+}
+
+/** Creates an account through a real sign-in link and signs the browser in. */
+async function signIn(db: Db, context: BrowserContext, role: "admin" | "user") {
+  const email = `${randomUUID()}@example.com`;
+  const { open } = await linkFor(db, email, { isOpen: true, ...(role === "admin" && { adminEmail: email }) });
+  const response = await open();
   await context.addCookies(
     response.headers.getSetCookie().map((cookie) => {
       const [pair] = cookie.split(";");

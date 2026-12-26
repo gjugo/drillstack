@@ -56,8 +56,8 @@ async function Registration() {
   const isOpen = REGISTRATION === "open";
   return (
     <div className="text-sm text-muted-foreground">
-      <p>{isOpen ? "New here? The same link creates your account." : "New accounts are closed for now."}</p>
-      {user?.isAnonymous && isOpen && <p>Open the link in this browser, {user.name}, or your progress as a guest stays behind.</p>}
+      <p>{isOpen ? "New here? The same link creates your account." : "New accounts need an invitation for now. If you have one, the same link creates your account."}</p>
+      {user?.isAnonymous && <p>Open the link in this browser, {user.name}, or your progress as a guest stays behind.</p>}
       {!user && GUESTS === "open" && <TextLink href="/try">Try it without an account</TextLink>}
       <TextLink href="/privacy" className="ml-auto block">
         Privacy

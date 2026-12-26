@@ -2,9 +2,10 @@ import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import type { Database } from "@/db/client";
-import { account, rateLimit, user, verification } from "@/db/schema";
+import { account, invitation, rateLimit, user, verification } from "@/db/schema";
 import { countUse } from "@/services/limits";
 import { createAuth } from "@/services/auth";
+import { invite, isInvited, removeInvitation } from "@/services/invitations";
 import { ensureAdmin } from "@/services/users";
 
 import { createTestDb } from "./db";
@@ -174,6 +175,71 @@ describe("with open registration", () => {
   });
 });
 
+describe("with an invitation", () => {
+  const signIn = async (email: string) => {
+    const before = sent.length;
+    await requestLink(email);
+    if (sent.length === before) return "no link";
+    const response = await open(sent.at(-1)!.url);
+    const session = await auth.api.getSession({ headers: new Headers({ cookie: cookieOf(response) }) });
+    return session?.user ?? response.headers.get("location");
+  };
+  const long = new Date("2026-01-01");
+
+  test("its owner registers as a normal user, is reported, and everybody else stays out", async () => {
+    const registered: string[] = [];
+    auth = makeAuth((link) => void sent.push(link), { onRegistered: async (email) => void registered.push(email) });
+    await invite("Eve@example.com", db);
+    expect(await signIn("eve@Example.com")).toMatchObject({ email: "eve@example.com", role: "user", emailVerified: true });
+    expect(registered).toEqual(["eve@example.com"]);
+    expect(await signIn("bob@example.com")).toBe("no link");
+  });
+
+  test("it is good for one account, which can sign in again", async () => {
+    await invite("eve@example.com", db);
+    await signIn("eve@example.com");
+    expect(await isInvited("eve@example.com", db)).toBe(false);
+    expect(await signIn("eve@example.com")).toMatchObject({ email: "eve@example.com" });
+    await db.delete(user);
+    expect(await signIn("eve@example.com")).toBe("no link");
+  });
+
+  test("it does not count after its end or without it, even with a link from before", async () => {
+    await invite("eve@example.com", db, long);
+    expect(await signIn("eve@example.com")).toBe("no link");
+
+    await invite("eve@example.com", db);
+    await requestLink("eve@example.com");
+    await removeInvitation("eve@example.com", db);
+    expect((await open(sent.at(-1)!.url)).headers.get("location")).toContain("error=REGISTRATION_CLOSED");
+    expect(await db.select().from(user)).toEqual([]);
+  });
+
+  test("the answer does not say who is invited", async () => {
+    await invite("eve@example.com", db);
+    const [invited, stranger] = [await requestLink("eve@example.com"), await requestLink("bob@example.com")];
+    expect(invited.status).toBe(stranger.status);
+    expect(await invited.json()).toEqual(await stranger.json());
+  });
+
+  test("a request for a link deletes the ones that have ended", async () => {
+    await invite("eve@example.com", db, long);
+    await requestLink("bob@example.com");
+    await vi.waitFor(async () => expect(await db.select().from(invitation)).toEqual([]));
+  });
+
+  test("a registration goes through when the invitation cannot be deleted", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    await invite("eve@example.com", db);
+    await db.execute(sql`create function no() returns trigger language plpgsql as $$ begin raise 'no'; end $$`);
+    await db.execute(sql`create trigger no before delete on invitation for each row execute function no()`);
+    expect(await signIn("eve@example.com")).toMatchObject({ email: "eve@example.com" });
+    expect(log).toHaveBeenCalled();
+    expect(log.mock.calls.flat().map(String).join()).not.toContain("eve@example.com");
+    log.mockRestore();
+  });
+});
+
 describe("limits", () => {
   test("one network address gets five links a minute", async () => {
     const statuses = [];
@@ -289,6 +355,16 @@ describe("Google", () => {
     await requestLink("admin@example.com");
     await open(sent[0].url);
     expect(errorOf(await signIn({ email: "admin@example.com", email_verified: false }))).toBe("account_not_linked");
+  });
+
+  test("an invited address registers, but only if Google has checked it", async () => {
+    await invite("eve@example.com", db);
+    // The same answer as for a stranger, so that it does not tell who is invited.
+    for (const email of ["eve@example.com", "bob@example.com"])
+      expect(errorOf(await signIn({ email, email_verified: false }))).toBe("EMAIL_NOT_VERIFIED");
+    expect(await db.select().from(user)).toEqual([]);
+    expect((await signIn({ email: "eve@example.com", email_verified: true })).headers.get("location")).toBe("/home");
+    expect(await db.select().from(user)).toMatchObject([{ email: "eve@example.com", role: "user" }]);
   });
 
   test("with open registration, an unchecked address creates no account that would keep the admin out", async () => {

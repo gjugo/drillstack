@@ -35,6 +35,15 @@ const nextConfig: NextConfig = {
   headers: async () => [
     { source: "/:path*", headers: Object.entries(securityHeaders).map(([key, value]) => ({ key, value })) },
   ],
+  // The first address of the app. Nobody can sign in there any more, because the cookies and links belong to the new one.
+  redirects: async () => [
+    {
+      source: "/:path*",
+      has: [{ type: "host", value: "drillstack-app\\.vercel\\.app" }],
+      destination: "https://drillstack.eonideas.hr/:path*",
+      permanent: true,
+    },
+  ],
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

@@ -34,7 +34,7 @@ Node 24 (`nvm use`), pnpm and Docker.
 
 ## Good to know
 
-- Sign-in links are printed in the terminal of `pnpm dev` as long as `RESEND_API_KEY` is empty. `ADMIN_EMAIL` becomes the admin; other new addresses get a link only with `REGISTRATION=open`.
+- Sign-in links are printed in the terminal of `pnpm dev` as long as `RESEND_API_KEY` is empty. `ADMIN_EMAIL` becomes the admin; other new addresses get a link only with `REGISTRATION=open` or an invitation from `/admin/users` (ADR 0013).
 - Production: `docs/deployment.md`. A merge to `main` deploys and migrates. The old version still runs for a moment, so a migration must not remove what it uses.
 - `src/db/migrations/0000_init.sql` has two parts written by hand (index `INCLUDE`, role check). Drizzle does not know them.
 - Tests use PGlite, a newer Postgres than the 17 in Docker. Avoid SQL that 17 does not have; CI migrates both.

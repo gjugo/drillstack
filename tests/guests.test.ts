@@ -8,6 +8,7 @@ import { deletionPhrase } from "@/services/account";
 import { setTopicState, startAccount } from "@/services/choices";
 import { getContentStatus } from "@/services/content-status";
 import { deleteLostGuests } from "@/services/guests";
+import { invite } from "@/services/invitations";
 import { getNickname, joinBoard } from "@/services/leaderboard";
 import { countUse } from "@/services/limits";
 import { finishContent, getLessons, getTutorials } from "@/services/learning";
@@ -257,6 +258,17 @@ describe("registering", () => {
     const account = await signIn("eve@example.com");
     expect((await getProgress(account.id, db)).points).toBe(0);
     expect((await userOf(guest.cookie))?.id).toBe(guest.id);
+  });
+
+  test("an invited guest keeps everything while registration is closed", async () => {
+    auth = makeAuth({ isOpen: false });
+    const guest = await busyGuest();
+    const { points } = await getProgress(guest.id, db);
+    await invite("eve@example.com", db);
+    const account = await signIn("eve@example.com", guest.cookie);
+    expect(account).toMatchObject({ email: "eve@example.com", role: "user" });
+    expect(points).toBeGreaterThan(0);
+    expect((await getProgress(account.id, db)).points).toBe(points);
   });
 
   test("a closed registration stays closed for guests", async () => {

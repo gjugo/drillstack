@@ -34,12 +34,22 @@ In the Google Cloud console the redirect address is `https://<address>/api/auth/
 
 The keys come from the Cloudflare dashboard under Turnstile: add a widget in "Managed" mode for the host name of the app, without `https://`. After a change of the address add the new host name there. If Cloudflare has a problem and nobody can sign in, set `GUESTS=closed`, remove both keys and deploy.
 
+## Inviting people
+
+While `REGISTRATION` is closed, only invited people can create an account ([ADR 0013](adr/0013-invitations-by-address.md)). Enter the address at `/admin/users` under "Invited", then tell the person to ask for a sign-in link with it: the app sends them nothing. Somebody who has tried the app as a guest opens the link in the same browser and keeps their progress.
+
 ## Protecting previews
 
 The database branch of a preview may hold a copy of the real data, and this repository is public. Before the first pull request gets a preview, check in the project settings under Deployment Protection:
 
 - **Vercel Authentication** is on for previews, so that only the team can open them.
 - **Git Fork Protection** is on, so that a pull request from a stranger's fork is not built without approval.
+
+## Databases of previews
+
+Every pull request with a preview gets its own Neon branch, `preview/<git branch>`. It stays after the merge, and the free plan allows 10 branches with production. When they are used up, the preview fails with "Resource provisioning failed".
+
+Check before a pull request, in the Neon console under Branches or with `neon branches list --project-id <id>`. Delete only `preview/` branches whose pull request is merged or closed: never `main`, and never one with `_old_` in its name, which is a backup from a restore. Then deploy the failed preview again.
 
 ## Watching
 
