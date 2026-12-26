@@ -111,6 +111,42 @@ describe("with open registration", () => {
     expect(await db.select().from(user)).toHaveLength(2);
   });
 
+  test("a registration is reported once, and that of the admin not at all", async () => {
+    const registered: string[] = [];
+    auth = makeAuth((link) => void sent.push(link), { isOpen: true, onRegistered: async (email) => void registered.push(email) });
+    await signIn("eve@example.com");
+    await signIn("eve@example.com");
+    await signIn("admin@example.com");
+    expect(registered).toEqual(["eve@example.com"]);
+  });
+
+  test("a report that fails or never ends does not disturb the registration", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    auth = makeAuth((link) => void sent.push(link), { isOpen: true, onRegistered: (email) => Promise.reject(new Error(`no mail about ${email}`)) });
+    expect((await signIn("eve@example.com"))?.user.email).toBe("eve@example.com");
+    await vi.waitFor(() => expect(log).toHaveBeenCalledOnce());
+    expect(log.mock.calls.flat().map(String).join()).not.toContain("eve@example.com");
+    log.mockRestore();
+
+    auth = makeAuth((link) => void sent.push(link), { isOpen: true, onRegistered: () => new Promise(() => {}) });
+    expect((await signIn("bob@example.com"))?.user.email).toBe("bob@example.com");
+  }, 5_000);
+
+  test("a registration goes through where nothing can run in the background", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const registered: string[] = [];
+    auth = makeAuth((link) => void sent.push(link), {
+      isOpen: true,
+      onRegistered: async (email) => void registered.push(email),
+      runInBackground: () => {
+        throw new Error("outside a request"); // as `after` of Next.js does
+      },
+    });
+    expect((await signIn("eve@example.com"))?.user.email).toBe("eve@example.com");
+    expect(registered).toEqual(["eve@example.com"]);
+    log.mockRestore();
+  });
+
   test("a registered user can still sign in after it was closed again", async () => {
     await signIn("eve@example.com");
     auth = makeAuth((link) => void sent.push(link));

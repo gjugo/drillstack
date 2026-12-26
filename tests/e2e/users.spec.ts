@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { answer, question, questionReport, session, tutorial, user as users, userSettings } from "@/db/schema";
 import { countUse } from "@/services/limits";
 
-import { clickUntil, expect, test } from "./fixtures";
+import { clickUntil, expect, startAsGuest, test } from "./fixtures";
 
 test("a new user chooses areas and level, then reads the first tutorial", async ({ newcomer: { page } }) => {
   await page.goto("/home");
@@ -19,11 +19,13 @@ test("a new user chooses areas and level, then reads the first tutorial", async 
 
   await page.goto("/settings");
   await expect(page.getByRole("button", { name: "Junior" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("heading", { name: "Content" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Admin" })).toHaveCount(0);
   await page.goto("/welcome"); // only once
   await expect(page).toHaveURL(/\/home$/);
-  await page.goto("/admin");
-  await expect(page.getByRole("heading", { name: "Not found" })).toBeVisible();
+  for (const path of ["/admin", "/admin/users"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: "Not found" })).toBeVisible();
+  }
 });
 
 test("two users side by side see only their own progress", async ({ signedInPage: ann, newcomer: { page: bob } }) => {
@@ -122,6 +124,29 @@ test("a draft is visible to the admin only, until it is released", async ({ sign
   await clickUntil(admin, `Release ${id}`, () => expect(admin.getByRole("link", { name: title })).toBeHidden({ timeout: 2000 }));
   await page.reload(); // "not found" was in the cache
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
+});
+
+test("the admin sees registered users and guests, each in their own list", async ({ signedInPage: admin, newcomer: { email }, browser, contextOptions, baseURL, db }) => {
+  const context = await browser.newContext({ ...contextOptions, baseURL });
+  const guest = await context.newPage();
+  await guest.goto("/try");
+  await startAsGuest(guest);
+  const { user } = await (await guest.request.get("/api/auth/get-session")).json();
+  await guest.goto("/admin/users");
+  await expect(guest.getByRole("heading", { name: "Not found" })).toBeVisible();
+  await context.close();
+  // First in the list, whatever the other tests do at the same time.
+  await db.update(session).set({ updatedAt: new Date(Date.now() + 60_000) }).where(eq(session.userId, user.id));
+
+  await admin.goto("/settings");
+  await admin.getByRole("link", { name: "Users" }).click();
+  const row = (text: string) => admin.getByRole("listitem").filter({ hasText: text });
+  await expect(row(email)).toContainText(/Registered \d.*Last active \d/);
+  await expect(row(user.name)).toHaveCount(0);
+  await admin.getByRole("link", { name: /^Guests/ }).click();
+  await expect(row(user.name).first()).toContainText(/Started \d.*Last active \d/);
+  await expect(admin.getByText(user.email)).toHaveCount(0);
+  await expect(row(email)).toHaveCount(0);
 });
 
 test("the admin can cause an error on purpose", async ({ signedInPage: admin }) => {

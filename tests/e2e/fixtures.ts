@@ -88,3 +88,7 @@ export async function clickUntil(page: Page, name: string | RegExp, result: () =
     await result();
   }).toPass({ timeout: 15_000 });
 }
+
+/** From the page where visitors become guests to the first steps. */
+export const startAsGuest = (page: Page) =>
+  clickUntil(page, "Start as a guest", () => expect(page).toHaveURL(/\/welcome$/, { timeout: 3000 }));

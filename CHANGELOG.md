@@ -2,6 +2,14 @@
 
 One dated entry of 2–3 lines per implementation, newest first.
 
+## 2026-12-26: The admin gets an e-mail when somebody registers
+
+It names the address and links to `/admin/users`, at most 20 a day. Guests are not reported until they register. The privacy page says so.
+
+## 2026-12-26: Overview of users for the admin
+
+`/admin/users` lists registered users and guests with the start and the last activity. The activity comes from sessions, answers and finished items, so nothing new is stored; the privacy page says who sees it.
+
 ## 2026-12-26: The app moved to drillstack.eonideas.hr, and guests are switched on
 
 Sign-in, e-mail, Claude's connection, the daily tasks and the uptime check use the new address. `docs/deployment.md` has the steps for such a move. Visitors can now use the live app without an account.

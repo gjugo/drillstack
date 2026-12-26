@@ -48,9 +48,12 @@ export default async function SettingsPage() {
         </LinkButton>
       </Panel>
       {user.role === "admin" && (
-        <Panel title="Content" about="Drafts, reported questions, and what the daily refill saved.">
+        <Panel title="Admin" about="Drafts, reported questions, what the daily refill saved, and who uses the app.">
           <LinkButton href="/admin" variant="outline">
             New content
+          </LinkButton>
+          <LinkButton href="/admin/users" variant="outline">
+            Users
           </LinkButton>
         </Panel>
       )}
@@ -63,7 +66,13 @@ export default async function SettingsPage() {
           <SignOutButton />
         </Panel>
       )}
-      <Panel title="Your data" about="Everything stored about you, as a JSON file. Deleting your account removes it for good.">
+      <Panel
+        title="Your data"
+        about={`Everything the app stores about you, as a JSON file. Deleting your account removes it for good.${
+          // The same people as in the hook in services/auth.ts.
+          user.isAnonymous || user.role === "admin" ? "" : " Only the e-mail that told the admin about your registration stays, until you ask us to delete it."
+        }`}
+      >
         {/* Not a LinkButton: Next.js would load the file ahead of the click. The server names the file; `download` would hide a refusal. */}
         <a href="/api/export" className={buttonVariants({ variant: "outline" })}>
           Download my data

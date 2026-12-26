@@ -10,7 +10,7 @@ export const limits = {
   guest: { max: 20, window: day },
   /**
    * Links to one mailbox. Well above `network`, or a single stranger could lock somebody out.
-   * Together with `errorMail` below the 100 e-mails a day of Resend's free plan, except around the end of a window.
+   * Together with `errorMail` and `registrationMail` below the 100 e-mails a day of Resend's free plan, except around the end of a window.
    */
   link: { max: 60, window: day },
   /** Everything the pages save. */
@@ -20,4 +20,6 @@ export const limits = {
   /** E-mails to the admin about one error, and about all of them. */
   sameError: { max: 1, window: 60 * 60 },
   errorMail: { max: 10, window: day },
+  /** E-mails to the admin about new accounts. */
+  registrationMail: { max: 20, window: day },
 } satisfies Record<string, Limit>;

@@ -38,6 +38,17 @@ export default function PrivacyPage() {
           no advertising and no tracking, and we do not sell data.
         </p>
       </Part>
+      <Part title="Who sees it">
+        <p>
+          The admin of the app sees a list of guests and accounts: the name, the e-mail address of an account, when somebody started, and when
+          they were last active. It shows how much the app is used and whether something is wrong, which is our legitimate interest too. Other
+          users see nothing of you unless you join the leaderboard.
+        </p>
+        <p>
+          When you create an account, the admin also gets an e-mail with your address. It is not deleted together with your account; ask us if
+          you want that too.
+        </p>
+      </Part>
       <Part title="Cookies">
         <p>One cookie keeps you signed in. It is needed for the app to work. Your choice of light or dark stays in your browser.</p>
       </Part>
@@ -45,7 +56,7 @@ export default function PrivacyPage() {
         <ul className="list-disc pl-5">
           <li>Vercel runs the app, in Frankfurt</li>
           <li>Neon keeps the database, in Frankfurt</li>
-          <li>Resend sends the e-mails with sign-in links</li>
+          <li>Resend sends the e-mails: the sign-in links, and the message to the admin about a new account</li>
           <li>Cloudflare Turnstile checks that a person starts as a guest or asks for a link. It sees your network address and details of your browser</li>
           <li>Google, only if you sign in with it</li>
         </ul>
@@ -59,7 +70,7 @@ export default function PrivacyPage() {
       </Part>
       <Part title="Your rights">
         <p>
-          In the settings you can download everything we store about you and delete it, also as a guest. You can also ask us for access,
+          In the settings you can download everything the app stores about you and delete it, also as a guest. You can also ask us for access,
           correction, deletion or a limit on the use of your data, object to it, and complain to the data protection authority of your country.
         </p>
       </Part>
