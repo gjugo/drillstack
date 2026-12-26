@@ -52,6 +52,16 @@ test("a visitor starts without an account and gets one of everything", async ({ 
   expect(await db.$count(users, eq(users.name, name))).toBe(before.length - 1);
 });
 
+test("the start page shows when a question comes back", async ({ page }) => {
+  await page.goto("/");
+  const waits = page.getByRole("heading", { name: /^After a/ }).locator("..").getByRole("listitem");
+  await expect(waits).toHaveText(["7 days later", "21 days later", "60 days later"]);
+  await clickUntil(page, "Always the new value", () => expect(waits).toHaveText(["Tomorrow", "3 days later", "7 days later", "21 days later", "60 days later"], { timeout: 1000 }));
+  await expect(page.getByText("Not today. It’ll be back tomorrow.")).toBeVisible();
+  await page.getByRole("button", { name: "The old value, for a moment" }).click();
+  await expect(waits).toHaveText(["7 days later", "21 days later", "60 days later"]);
+});
+
 test("the privacy page says who is responsible, and every public page leads to it", async ({ page }) => {
   for (const path of ["/", "/try", "/sign-in"]) {
     await page.goto(path);
@@ -99,8 +109,10 @@ test("a star cannot take away the tutorial that a guest is still reading", async
   await expect(page.getByRole("button", { name: "Mark as read" })).toBeVisible();
   await expect(star).toHaveCount(0);
   await clickUntil(page, "Mark as read", () => expect(star).toBeVisible({ timeout: 2000 }));
+  const saved = page.waitForResponse((r) => r.request().method() === "POST"); // the star shows before it is saved
   await star.click();
   await expect(star).toHaveAttribute("aria-pressed", "false");
+  await saved;
   await page.reload();
   await expect(star).toHaveAttribute("aria-pressed", "false");
 });

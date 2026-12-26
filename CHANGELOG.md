@@ -2,6 +2,11 @@
 
 One dated entry of 2–3 lines per implementation, newest first.
 
+## 2026-12-26: A landing page
+
+The start page explains Drillstack: a tower of five blocks in the section colours, a sample question that shows when it returns, the five parts of a day, the tracks and a way to start as a guest.
+`PRODUCT.md` and `DESIGN.md` describe the product and the look. The images were made with OpenAI; each has its prompt in a `.json` file next to it.
+
 ## 2026-12-26: The app moved to drillstack.eonideas.hr, and guests are switched on
 
 Sign-in, e-mail, Claude's connection, the daily tasks and the uptime check use the new address. `docs/deployment.md` has the steps for such a move. Visitors can now use the live app without an account.
