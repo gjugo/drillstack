@@ -11,7 +11,7 @@ export function LinkTabs({ label, items }: { label: string; items: { href: strin
           key={href}
           href={href}
           aria-current={isCurrent ? "page" : undefined}
-          className={cn("flex min-h-12 flex-1 items-center justify-center px-2 text-center leading-tight font-bold outline-current -outline-offset-4", isCurrent ? "bg-foreground text-background" : "hover:bg-muted")}
+          className={cn("flex min-h-12 flex-1 items-center justify-center px-2 text-center leading-tight font-bold outline-current -outline-offset-4", isCurrent ? "bg-foreground text-background" : "hover:bg-muted active:bg-press")}
         >
           {label}
         </Link>

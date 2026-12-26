@@ -44,7 +44,7 @@ export function LibraryPage({ kind, word, next, doneToday, isUsedUp, empty, chil
               key={tab.href}
               href={tab.href}
               aria-current={tab.section === kind ? "page" : undefined}
-              className="inline-flex min-h-11 flex-1 items-center justify-center px-3 text-lg font-bold underline-offset-4 hover:underline aria-[current=page]:bg-white aria-[current=page]:text-ink"
+              className="inline-flex min-h-11 flex-1 items-center justify-center px-3 text-lg font-bold underline-offset-4 hover:underline active:bg-press aria-[current=page]:bg-white aria-[current=page]:text-ink"
             >
               {tab.label}
             </Link>
@@ -105,7 +105,7 @@ export function Areas({ area, title, about, tracks, open, children }: { area: Ki
                 >
                   <Sign aria-hidden className="size-5 shrink-0 stroke-3 text-section" />
                   <span className="min-w-0 leading-tight">
-                    <span className="block text-xl font-extrabold tracking-[-0.03em] underline-offset-4 group-hover:underline">{title}</span>
+                    <span className="block text-xl font-extrabold tracking-[-0.03em] underline-offset-4 group-hover:underline group-active:underline">{title}</span>
                     <span className="block text-sm text-muted-foreground tabular-nums">{note}</span>
                   </span>
                 </Link>

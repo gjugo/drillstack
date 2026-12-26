@@ -2,6 +2,11 @@
 
 One dated entry of 2–3 lines per implementation, newest first.
 
+## 2026-12-26: The app answers every tap
+
+The chosen answer is marked while the server checks it, and buttons, fields and tabs show that they are pressed, also on a phone.
+On Today a letter of DRILL rises when its part has progressed. Transitions share one curve; `DESIGN.md` has the rules.
+
 ## 2026-12-26: Terms, as a first draft
 
 `/terms` says what guests and people with an account can expect and what is not allowed. The start as a guest, the sign-in page, the settings and the start page link to it.

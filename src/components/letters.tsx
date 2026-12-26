@@ -1,6 +1,8 @@
 import { sections, type SectionId } from "@/config/sections";
 import { cn } from "@/lib/utils";
 
+import { LetterFill } from "./letter-fill";
+
 /** DRILL on a grid of 22 x 7 cells: strokes 1.5 cells wide, corners cut once. */
 const word = [
   { x: 0, path: "M0 0H3.5L5 1.5V5.5L3.5 7H0ZM1.5 1.5V5.5H2.9L3.5 4.9V2.1L2.9 1.5Z" },
@@ -66,16 +68,11 @@ export function DayWord({ shares }: { shares: Record<SectionId, number> }) {
     <Drawing width={22} height={7} className="[--unit:calc(var(--cell)/2)]">
       {sections.map(({ id }, i) => {
         const { x, path } = word[i];
-        const height = 7 * shares[id];
-        const letter = <path d={path} fillRule="evenodd" transform={`translate(${x})`} />;
+        const letter = { d: path, fillRule: "evenodd", transform: `translate(${x})` } as const;
         return (
           <g key={id} data-section={id}>
-            <g className="fill-foreground/12">{letter}</g>
-            {height > 0 && (
-              <svg y={7 - height} width={22} height={height} viewBox={`0 ${7 - height} 22 ${height}`} className="fill-band">
-                {letter}
-              </svg>
-            )}
+            <path {...letter} className="fill-foreground/12" />
+            <LetterFill {...letter} id={id} share={shares[id]} className="fill-band" />
           </g>
         );
       })}

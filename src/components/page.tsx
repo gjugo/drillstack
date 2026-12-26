@@ -52,7 +52,7 @@ export function SectionPage({ section, top, corner, band, hasLetter, children, .
         <div className="sheet-columns flex flex-col gap-3 px-margin pt-1 pb-5 lg:sticky lg:top-0 lg:min-h-[calc(100svh-4rem)] lg:gap-6 lg:pt-4 lg:pr-cell lg:pb-cell">
           {top ?? (
             <div className="flex min-h-11 items-center justify-between gap-4 font-bold" data-no-read>
-              <Link href="/home" className="inline-flex min-h-11 items-center gap-2 underline-offset-4 hover:underline">
+              <Link href="/home" className="inline-flex min-h-11 items-center gap-2 underline-offset-4 hover:underline active:underline">
                 <ArrowLeft aria-hidden className="size-5" />
                 Today
               </Link>

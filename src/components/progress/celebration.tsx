@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { phrases, type PhraseKind } from "@/config/phrases";
 import { sections } from "@/config/sections";
 import type { NewReward } from "@/domain/rewards";
+import { prefersLessMotion } from "@/lib/motion";
 import type { Celebration } from "@/services/progress";
 
 import { BadgeArt, badgeName, MedalArt, TrophyArt } from "./art";
@@ -23,7 +24,7 @@ const starColors = ["bg-gold", "bg-gold", "bg-band", "bg-success", "bg-design"];
 
 /** Throws stars from the middle of an element. Nothing for users who prefer less motion. */
 export function throwStars(from: Element | null, count: number, reach: number) {
-  if (!from || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (!from || prefersLessMotion()) return;
   const { left, top, width, height } = from.getBoundingClientRect();
   const layer = document.createElement("div");
   layer.className = "pointer-events-none fixed inset-0 z-50 overflow-hidden";

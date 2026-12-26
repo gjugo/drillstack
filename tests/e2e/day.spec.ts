@@ -9,6 +9,9 @@ import { clickUntil, expect, test } from "./fixtures";
 
 const card = (page: Page) => page.locator("[data-question]");
 
+const markAsRead = (page: Page) =>
+  clickUntil(page, "Mark as read", () => expect(page.getByRole("status")).toHaveText("Read", { timeout: 2000 }));
+
 async function readTutorial(page: Page) {
   await page.goto("/tutorials/java-01");
   await clickUntil(page, "Mark as read", () => expect(page.getByText("Its questions are part of your daily review.")).toBeVisible({ timeout: 2000 }));
@@ -89,7 +92,7 @@ test("the day leads from one part to the next", async ({ signedInPage: page }) =
   await expect(next).toContainText("Tutorials");
   await next.getByRole("link").click();
   await expect(page).toHaveURL(/\/tutorials\/.+/);
-  await clickUntil(page, "Mark as read", () => expect(page.getByRole("status")).toHaveText("Read", { timeout: 2000 }));
+  await markAsRead(page);
   await page.locator("main").getByRole("link", { name: "Daily review" }).click();
   await clickUntil(page, "Start today’s review", () => expect(card(page)).toBeVisible({ timeout: 2000 }));
 });
@@ -134,6 +137,52 @@ test("the same answer sent several times at once scores once", async ({ signedIn
   expect(await db.select().from(answers).where(eq(answers.userId, user.id))).toHaveLength(1);
   await page.goto("/home");
   await expect(page.getByText(new RegExp(`^${shown} points`))).toBeVisible();
+});
+
+test("the chosen answer is marked while the server checks it", async ({ signedInPage: page }) => {
+  await startReview(page);
+  let letGo = () => {};
+  const held = new Promise<void>((resolve) => (letGo = resolve));
+  await page.route("**/review", async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.continue();
+  });
+  const chosen = page.getByRole("button", { name: "Right" });
+  await chosen.click();
+  await expect(chosen).toHaveAttribute("aria-busy", "true");
+  await expect(page.getByRole("group", { name: "Answers" }).locator("[aria-busy]")).toHaveCount(1);
+  letGo();
+  await expect(page.getByText(/^Correct \+\d+ points$/)).toBeVisible();
+  await expect(page.locator("button[aria-busy]")).toHaveCount(0);
+});
+
+test("a letter of the day rises once, when its part has progressed", async ({ signedInPage: page }) => {
+  await page.addInitScript(() => {
+    const rises: unknown[] = [];
+    Object.assign(window, { rises });
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (frames, options) {
+      if (this instanceof SVGPathElement) rises.push((frames as Keyframe[]).map((f) => f.clipPath));
+      return animate.call(this, frames, options);
+    };
+  });
+  const rises = () => page.evaluate(() => (window as unknown as { rises: unknown[] }).rises);
+  const today = page.getByRole("heading", { name: "Today", exact: true });
+  await page.goto("/home");
+  await expect(today).toBeVisible();
+  const next = page.getByRole("listitem").filter({ hasText: "Start" }).getByRole("link");
+  await next.click();
+  await markAsRead(page);
+  await page.locator("main").getByRole("link", { name: "Today", exact: true }).click();
+  await expect(page.getByText("1 of 5 done")).toBeVisible();
+  const once = [["inset(100% 0 0)", "inset(0% 0 0)"]];
+  await expect.poll(rises).toEqual(once);
+  // Only a visit: nothing has progressed.
+  await page.getByRole("link", { name: "Library" }).click();
+  await expect(today).toBeHidden();
+  await page.getByRole("link", { name: "Today", exact: true }).last().click();
+  await expect(today).toBeVisible();
+  expect(await rises()).toEqual(once);
 });
 
 test("nothing that is sent for an unanswered question gives the answer away", async ({ signedInPage: page, db }) => {

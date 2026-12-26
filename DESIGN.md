@@ -230,7 +230,7 @@ Large, flat and square, with one main action per section.
 - **Section:** the colour of the section with white text. The main action in the first screen, where `data-section="design"` makes it magenta.
 - **Paper:** white with ink text, for the action on a coloured section.
 - **Hover:** Section is mixed with 15% black; Paper goes to 85% white.
-- **Focus / Active:** a 2px outline with a gap of 2px or 4px, in the foreground colour for Section and in white for Paper. A pressed button moves down by 1px.
+- **Focus / Active:** a 2px outline with a gap of 2px or 4px, in the foreground colour for Section and in white for Paper. A pressed button shrinks to 98% (120ms).
 
 ### Navigation
 - **Style:** two cells high, on the paper with vertical lines, with no line of its own below. The name is weight 800 at the left; the links are bold at the right.
@@ -250,6 +250,7 @@ Five flat fields in the section colours with the names in white, 4px apart. From
 One answer of a quiz question, the same on the landing page and in the app.
 - **Style:** card colour, a 2px border (none on a band), 12px of padding, with a small outlined number box at the left.
 - **Hover / Focus:** on hover a border in the section colour and a slightly darker, solid background; a 2px outline on focus, white on a band.
+- **Chosen:** while the server checks the answer, a border and a filled number box in the section colour.
 - **Right / Wrong:** a border and a 10% tint of success or destructive, and a check or a cross in place of the number. Text for screen readers says which is which. The other answers get muted text.
 
 ### Calendar
@@ -269,7 +270,7 @@ Phone first. Every screen answers one question: what do I do now?
 
 - **Type:** fixed sizes in rem. Page title 2.25rem (3rem from 768px), title on a band 1.875rem (3rem from 1024px), a question 1.5rem, part of a page 1.25rem, text 1rem, notes 0.875rem. Titles are 800 and tight, buttons and names 700.
 - **Navigation:** Today, Library, Progress, Settings. On phones a bar at the bottom with icons and names, 60px high; from 768px in the header. The current one is a block in the foreground colour. On screens with a task (a question, a tutorial, a lesson) the bar makes room for the action, and "← Today" leads back.
-- **Today:** the word DRILL, where each letter stands for a part of the day and fills with its colour as that part gets done. Below it the five parts as coloured fields. Only the next one is large and has a button. A part that is done, or has nothing to do, is paper with a border in its colour.
+- **Today:** the word DRILL, where each letter stands for a part of the day and fills with its colour as that part gets done. When there is more than on the last look, the colour rises (600ms). Below it the five parts as coloured fields. Only the next one is large and has a button. A part that is done, or has nothing to do, is paper with a border in its colour.
 - **Section page** (`SectionPage`): a band in the colour of the part with the title in white. On phones above the content, from 1024px 8 cells wide at the left, with the letter of the part. Text and lists stand on plain paper.
 - **Action bar** (`ActionBar`): the main action, at the lower edge of the screen however long the page is, below a strong line. After an answer it also says whether the answer was right.
 - **After a part:** the button leads to the next part of the day, in the colour of that part.
@@ -278,6 +279,8 @@ Phone first. Every screen answers one question: what do I do now?
 - **Progress as cells:** steps, days and weeks are square cells in the section colours. A full day is gold. There are no rings.
 - **Parts of a page:** `Card` has no box, only a strong line above.
 - **Controls:** 44px high or more, 2px borders. A chosen toggle or switch is filled with the band colour.
+- **Press:** what is tapped shows it at once, because a phone has no hover. Buttons shrink; fields, answers, toggles and tabs get darker and keep their size, so they stay on the grid. The colours are `bg-press` and, on a field in colour, `bg-band-press`.
+- **Motion:** one curve, `--ease-out`, for everything except the flight of the stars. Name the properties of a transition, never `transition-all`. Lesson steps, navigation and tabs change without animation. With reduced motion nothing moves; animations started by code ask `prefersLessMotion`.
 - **Public pages** (`Gate`): sign-in, the start as a guest and the consent page show the word DRILL above one task, with a magenta action.
 
 ## Do's and Don'ts
