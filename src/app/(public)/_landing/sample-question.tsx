@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { AnswerOption } from "@/components/quiz/answer-option";
 import { nextCard, type Card } from "@/domain/questions";
+import { cn } from "@/lib/utils";
 
 /** Written for this page. The real questions leave the server without their answers. */
 const options = ["An error, until both copies agree", "The old value, for a moment", "Always the new value"];
@@ -22,13 +23,23 @@ function waits(isFirstRight: boolean) {
   return days;
 }
 const paths = { right: waits(true), wrong: waits(false) };
-const longest = Math.max(...paths.right);
+
+/** 14 weeks of 7 days, enough for the longer path. */
+const calendar = Array.from({ length: 98 }, (_, day) => day);
+
+/** The days of the calendar on which the question is asked, with the wait before each. */
+function dueDays(path: number[]) {
+  let day = 0;
+  return new Map(path.map((wait) => [(day += wait), wait]));
+}
+const due = { right: dueDays(paths.right), wrong: dueDays(paths.wrong) };
 
 export function SampleQuestion() {
   const [picked, setPicked] = useState<number>();
   const isWrong = picked !== undefined && picked !== right;
+  const path = isWrong ? "wrong" : "right";
   return (
-    <div className="grid gap-x-16 gap-y-12 [--section:white] lg:grid-cols-2">
+    <div className="grid gap-x-(--cell) gap-y-12 [--section:white] lg:grid-cols-[minmax(0,1fr)_calc(var(--cell)*14)]">
       <div>
         <h3 className="max-w-[26em] text-xl leading-snug font-bold md:text-2xl">
           You write to the primary database and read from a replica right after. What can you get?
@@ -53,20 +64,32 @@ export function SampleQuestion() {
       </div>
       <div>
         <h3 className="text-xl leading-snug font-bold md:text-2xl">{isWrong ? "After a wrong answer" : "After a right answer"}</h3>
-        <ol className="mt-6 flex flex-col gap-1.5">
-          {paths[isWrong ? "wrong" : "right"].map((days, i) => (
-            <li key={i} className="flex items-center gap-4">
-              <span
-                aria-hidden
-                className="h-11 shrink-0 bg-white transition-[width] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]"
-                style={{ width: `calc((100% - 9rem) * ${days / longest} + 0.5rem)` }}
-              />
-              <span className="text-lg font-bold whitespace-nowrap tabular-nums">{days === 1 ? "Tomorrow" : `${days} days later`}</span>
-            </li>
-          ))}
-        </ol>
+        <div className="mt-4 flex gap-4 md:block">
+          <div aria-hidden className="grid w-max grid-cols-7 border-r border-b border-white/40 md:grid-flow-col md:grid-cols-none md:grid-rows-7">
+            {calendar.map((day) => {
+              const wait = due[path].get(day);
+              return (
+                <span
+                  key={day}
+                  className={cn(
+                    "grid size-(--cell) place-items-center border-t border-l border-white/40 text-sm font-extrabold tabular-nums transition-colors duration-300 md:text-[length:calc(var(--cell)*0.4)]",
+                    wait && "bg-white text-band",
+                    day === 0 && "bg-gold text-ink",
+                  )}
+                >
+                  {wait}
+                </span>
+              );
+            })}
+          </div>
+          <ol className="flex flex-col gap-x-6 gap-y-2 leading-tight font-bold whitespace-nowrap tabular-nums md:mt-4 md:flex-row md:text-lg">
+            {paths[path].map((days, i) => (
+              <li key={i}>{days === 1 ? "Tomorrow" : `${days} days later`}</li>
+            ))}
+          </ol>
+        </div>
         <p className="mt-5 max-w-[60ch] text-lg leading-normal">
-          Each right answer makes the wait longer. A wrong one starts it again, so your time goes to what you don’t know yet.
+          One square is a day, the yellow one is today. Each right answer makes the wait longer. A wrong one starts it again, so your time goes to what you don’t know yet.
         </p>
       </div>
     </div>

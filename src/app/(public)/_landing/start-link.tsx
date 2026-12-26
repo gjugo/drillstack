@@ -10,12 +10,13 @@ async function guestsAreWelcome() {
   return env().GUESTS === "open";
 }
 
-type Props = { label: string; variant: "gold" | "ink" };
+type Props = { label: string; variant: "band" | "paper" };
 
 /** Leads to the guest start, or to the sign-in page while that is closed. */
 export function StartLink(props: Props) {
   return (
-    <div className="h-14">
+    // as high as a button of size "cell", so that nothing moves when it arrives
+    <div className="min-h-14 lg:min-h-[max(3.5rem,calc(var(--cell)*1.5))]">
       <Suspense>
         <Start {...props} />
       </Suspense>
@@ -26,7 +27,7 @@ export function StartLink(props: Props) {
 async function Start({ label, variant }: Props) {
   const isOpen = await guestsAreWelcome();
   return (
-    <LinkButton href={isOpen ? "/try" : "/sign-in"} variant={variant} size="xl">
+    <LinkButton href={isOpen ? "/try" : "/sign-in"} variant={variant} size="cell">
       {isOpen ? label : "Sign in to start"}
     </LinkButton>
   );

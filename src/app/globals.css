@@ -27,7 +27,7 @@
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-sans);
   --font-display: var(--font-figtree);
-  --animate-settle: settle 1.1s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  --animate-slide: slide 0.9s cubic-bezier(0.16, 1, 0.3, 1) backwards;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -65,15 +65,16 @@
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
 
-  /* A block of the tower on the start page closes the gap to the one below it. */
-  @keyframes settle {
+  /* A cell slides along the grid to its place in the word on the start page. */
+  @keyframes slide {
     from {
-      translate: 0 calc(-1 * var(--gap));
+      translate: var(--from);
     }
   }
 }
 
-:root {
+:root,
+.light {
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -115,6 +116,9 @@
   --band-design: #a3215c;
   /* text on gold */
   --ink: #1b1a16;
+  /* the construction grid of the start page */
+  --line: rgb(35 70 200 / 0.17);
+  --line-band: rgb(255 255 255 / 0.14);
 
   /* section colours; see data-section below */
   --review: var(--band-review);
@@ -140,6 +144,8 @@
 }
 
 .dark {
+  --line: rgb(142 167 255 / 0.16);
+
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
@@ -183,6 +189,28 @@
   --success: #5fd39b;
   --design: #ff8cb8;
   --design-foreground: #3a0a20;
+}
+
+/* The construction grid of the start page, 11 cells wide on a phone and 22 on larger screens; the rest becomes --margin.
+   A cell is a whole number of pixels, so that the lines stay sharp. It needs a parent with @container. */
+@utility grid-of-cells {
+  --cell: round(down, 100cqw / 12, 1px);
+  --margin: calc((100cqw - 11 * var(--cell)) / 2);
+  @variant md {
+    --cell: max(2rem, round(down, min(100cqw / 24, 100svh / 15.5), 1px));
+    --margin: calc((100cqw - 22 * var(--cell)) / 2);
+  }
+}
+/* Paper with the lines of that grid, and with the vertical ones only, for a part with much text. */
+@utility sheet {
+  background-image: linear-gradient(to right, var(--line) 1px, transparent 1px), linear-gradient(var(--line) 1px, transparent 1px);
+  background-size: var(--cell) var(--cell);
+  background-position: var(--margin) 0;
+}
+@utility sheet-columns {
+  background-image: linear-gradient(to right, var(--line) 1px, transparent 1px);
+  background-size: var(--cell) 100%;
+  background-position: var(--margin) 0;
 }
 
 @layer base {
