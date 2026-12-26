@@ -27,10 +27,10 @@ const paths = { right: waits(true), wrong: waits(false) };
 /** 14 weeks of 7 days, enough for the longer path. */
 const calendar = Array.from({ length: 98 }, (_, day) => day);
 
-/** The days of the calendar on which the question is asked, with the wait before each. */
+/** The days of the calendar on which the question is asked, with the wait before each and its place in the order. */
 function dueDays(path: number[]) {
   let day = 0;
-  return new Map(path.map((wait) => [(day += wait), wait]));
+  return new Map(path.map((wait, nth) => [(day += wait), { wait, nth }]));
 }
 const due = { right: dueDays(paths.right), wrong: dueDays(paths.wrong) };
 
@@ -67,17 +67,28 @@ export function SampleQuestion() {
         <div className="mt-4 flex gap-4 md:block">
           <div aria-hidden className="grid w-max grid-cols-7 border-r border-b border-white/40 md:grid-flow-col md:grid-cols-none md:grid-rows-7">
             {calendar.map((day) => {
-              const wait = due[path].get(day);
+              const visit = due[path].get(day);
               return (
                 <span
                   key={day}
                   className={cn(
-                    "grid size-(--cell) place-items-center border-t border-l border-white/40 text-sm font-extrabold tabular-nums transition-colors duration-300 md:text-[length:calc(var(--cell)*0.4)]",
-                    wait && "bg-white text-band",
+                    "grid size-(--cell) place-items-center border-t border-l border-white/40 text-sm font-extrabold tabular-nums md:text-[length:calc(var(--cell)*0.4)]",
                     day === 0 && "bg-gold text-ink",
                   )}
                 >
-                  {wait}
+                  {visit && (
+                    // Another key for another answer, so that the days light up again, one after the other.
+                    <span
+                      key={picked}
+                      className={cn(
+                        "grid size-full place-items-center bg-white text-band",
+                        picked !== undefined && "animate-appear duration-300",
+                      )}
+                      style={{ animationDelay: `${visit.nth * 70}ms` }}
+                    >
+                      {visit.wait}
+                    </span>
+                  )}
                 </span>
               );
             })}

@@ -5,14 +5,14 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
 const toggleVariants = cva(
-  "group/toggle inline-flex items-center justify-center gap-1 rounded-lg text-base font-bold whitespace-nowrap transition-all hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 aria-pressed:bg-muted data-[state=on]:bg-muted dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/toggle inline-flex items-center justify-center gap-1 rounded-lg text-base font-bold whitespace-nowrap transition-colors hover:bg-muted hover:text-foreground active:bg-press active:duration-0 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 aria-pressed:bg-muted data-[state=on]:bg-muted dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
         default: "bg-transparent",
         outline: "border-2 border-input bg-background aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background",
         section:
-          "border-2 border-input bg-background aria-pressed:border-band aria-pressed:bg-band aria-pressed:text-white hover:aria-pressed:bg-band-hover",
+          "border-2 border-input bg-background aria-pressed:border-band aria-pressed:bg-band aria-pressed:text-white hover:aria-pressed:bg-band-hover active:aria-pressed:bg-band-press",
       },
       size: {
         default:

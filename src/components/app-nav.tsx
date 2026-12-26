@@ -47,7 +47,7 @@ function Nav({ current = "", isTask }: Props) {
           key={label}
           href={`/${pages[0]}`}
           aria-current={pages.includes(current) ? "page" : undefined}
-          className="flex items-center justify-center font-bold aria-[current=page]:bg-foreground aria-[current=page]:text-background max-md:h-15 max-md:flex-1 max-md:flex-col max-md:gap-0.5 max-md:text-sm max-md:outline-current max-md:-outline-offset-4 md:min-h-11 md:px-3 md:text-lg md:outline-offset-4"
+          className="flex items-center justify-center font-bold active:bg-press aria-[current=page]:bg-foreground aria-[current=page]:text-background max-md:h-15 max-md:flex-1 max-md:flex-col max-md:gap-0.5 max-md:text-sm max-md:outline-current max-md:-outline-offset-4 md:min-h-11 md:px-3 md:text-lg md:outline-offset-4"
         >
           <Icon aria-hidden className="size-5 md:hidden" />
           {label}

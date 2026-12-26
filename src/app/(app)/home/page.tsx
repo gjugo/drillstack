@@ -71,8 +71,8 @@ export default async function HomePage() {
                 <Link
                   href={isDone ? href : partHref({ href }, item)}
                   className={cn(
-                    "flex min-h-16 items-center gap-4 border-2 border-band px-4 py-2",
-                    hasColour ? "bg-band text-white transition-colors hover:bg-band-hover" : "bg-background hover:bg-muted",
+                    "flex min-h-16 items-center gap-4 border-2 border-band px-4 py-2 transition-colors active:duration-0",
+                    hasColour ? "bg-band text-white hover:bg-band-hover active:bg-band-press" : "bg-background hover:bg-muted active:bg-press",
                     isNext && "min-h-28 py-4 lg:min-h-36",
                   )}
                 >

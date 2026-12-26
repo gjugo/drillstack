@@ -1,10 +1,11 @@
-import { ArrowRight, Minus, Plus } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 
 import { LinkButton } from "@/components/link-button";
 import { BandTitle, Heading, SectionPage } from "@/components/page";
 import { plural } from "@/lib/plural";
 
+import { AreaSign } from "./area-sign";
 import { TrackSwitch } from "./track-chips";
 
 const tabs = [
@@ -44,7 +45,7 @@ export function LibraryPage({ kind, word, next, doneToday, isUsedUp, empty, chil
               key={tab.href}
               href={tab.href}
               aria-current={tab.section === kind ? "page" : undefined}
-              className="inline-flex min-h-11 flex-1 items-center justify-center px-3 text-lg font-bold underline-offset-4 hover:underline aria-[current=page]:bg-white aria-[current=page]:text-ink"
+              className="inline-flex min-h-11 flex-1 items-center justify-center px-3 text-lg font-bold underline-offset-4 hover:underline active:bg-press aria-[current=page]:bg-white aria-[current=page]:text-ink"
             >
               {tab.label}
             </Link>
@@ -93,7 +94,6 @@ export function Areas({ area, title, about, tracks, open, children }: { area: Ki
       <ul className="border-b-2 border-foreground">
         {tracks.map(({ id, title, note, isChosen }) => {
           const isOpen = id === open;
-          const Sign = isOpen ? Minus : Plus;
           return (
             <li key={id} className="border-t-2 border-foreground">
               <div className="flex items-center gap-4">
@@ -103,15 +103,15 @@ export function Areas({ area, title, about, tracks, open, children }: { area: Ki
                   aria-expanded={isOpen}
                   className="group flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2"
                 >
-                  <Sign aria-hidden className="size-5 shrink-0 stroke-3 text-section" />
+                  <AreaSign isOpen={isOpen} />
                   <span className="min-w-0 leading-tight">
-                    <span className="block text-xl font-extrabold tracking-[-0.03em] underline-offset-4 group-hover:underline">{title}</span>
+                    <span className="block text-xl font-extrabold tracking-[-0.03em] underline-offset-4 group-hover:underline group-active:underline">{title}</span>
                     <span className="block text-sm text-muted-foreground tabular-nums">{note}</span>
                   </span>
                 </Link>
                 <TrackSwitch area={area} id={id} title={title} isChosen={isChosen} />
               </div>
-              {isOpen && <div className="flex flex-col gap-3 pb-5 pl-8">{children}</div>}
+              {isOpen && <div className="flex animate-appear flex-col gap-3 pb-5 pl-8">{children}</div>}
             </li>
           );
         })}
