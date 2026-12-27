@@ -7,7 +7,7 @@ import { ActionBar, Heading } from "@/components/page";
 import { StepsBar } from "@/components/progress/steps-bar";
 import { ReadAloud } from "@/components/read-aloud";
 import { Button } from "@/components/ui/button";
-import { usePageKeys } from "@/lib/use-page-keys";
+import { scrollAreas, usePageKeys } from "@/lib/use-page-keys";
 
 type Props = {
   steps: { title: string; content: React.ReactNode }[];
@@ -45,12 +45,11 @@ export function Steps({ steps, views, finish, children }: Props) {
     top.current?.scrollIntoView({ block: "start" });
   }
 
-  // Areas that scroll sideways keep their arrow keys. Buttons have a tabindex too, but do not need them.
   usePageKeys((key) => {
     if (view !== undefined) return;
     if (key === "ArrowRight") show(index + 1);
     if (key === "ArrowLeft") show(index - 1);
-  }, "pre, div[tabindex='0']");
+  }, scrollAreas);
 
   return (
     <div ref={top} className="flex flex-1 scroll-mt-4 flex-col gap-5" data-read-area>

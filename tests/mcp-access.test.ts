@@ -80,7 +80,7 @@ test("the admin allows Claude Code and gets a token that works, also for the old
 
   const tokens = await getTokens(cookie);
   const { client } = await connect(tokens.access_token);
-  expect((await client.listTools()).tools).toHaveLength(8);
+  expect((await client.listTools()).tools).toHaveLength(10);
   expect((await rawCall(tokens.access_token)).status).toBe(200);
 
   const renewed = await (await askToken({ grant_type: "refresh_token", refresh_token: tokens.refresh_token })).json();
@@ -125,7 +125,7 @@ test("the role is checked on every call, not only at sign-in", async () => {
 
   await db.update(user).set({ role: "user" }).where(eq(user.email, admin));
   const { tools } = await client.listTools();
-  const input = { type: "question", id: "java-001", reason: "x", topicId: "java-01", questions: [{}], tutorial: {}, example: {}, design: {} };
+  const input = { type: "question", id: "java-001", reason: "x", topicId: "java-01", questions: [{}], tutorial: {}, example: {}, design: {}, explanations: [{}] };
   for (const { name } of tools)
     expect(await call(name, input), name).toMatchObject({ isError: true, text: expect.stringContaining("Only an admin") });
 });

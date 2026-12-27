@@ -1,6 +1,7 @@
 import { and, asc, count, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 
 import type { Mode } from "@/config/settings";
+import type { Walkthrough } from "@/content/explanation";
 import type { QuestionBody } from "@/content/question";
 import { getDb, type Database } from "@/db/client";
 import {
@@ -31,6 +32,7 @@ import { choicePoints, reviewBonus, scoreOpen, type QuestionLevel } from "@/doma
 
 import { getChosenTracks, getTopicStates } from "./choices";
 import { UserError } from "./errors";
+import { getTexts, hashOf, type Texts } from "./explanations";
 import { refuseGuest } from "./guests";
 import { getDone, getTotals, newPart, type FinishedPart } from "./progress";
 import { asUser, getSettings, getToday, isGuest, type Settings } from "./users";
@@ -68,6 +70,9 @@ export type Solution = {
   rubric?: string[];
   /** The tutorial behind the question, if the user has read it. */
   tutorial: { id: string; title: string } | null;
+  /** Written in advance for some questions. */
+  simple?: string;
+  walkthrough?: Walkthrough;
 };
 
 export type ScoredAnswer = {
@@ -251,7 +256,15 @@ const getReadTutorials = (db: Database, userId: string) =>
     .where(and(eq(contentDone.userId, userId), eq(tutorial.status, "live")))
     .orderBy(tutorial.part);
 
-function toSolution(q: Question, read: Awaited<ReturnType<typeof getReadTutorials>>): Solution {
+type ReadTutorials = Awaited<ReturnType<typeof getReadTutorials>>;
+
+/** The answers of these questions with everything that explains them, by id. */
+async function getSolutions(db: Database, read: ReadTutorials, questions: Question[]) {
+  const texts = await getTexts(db, "question", questions.map((q) => ({ id: q.id, hash: hashOf.question(q) })));
+  return new Map(questions.map((q) => [q.id, toSolution(q, read, texts.get(q.id)!)]));
+}
+
+function toSolution(q: Question, read: ReadTutorials, { simple, walkthrough }: Texts = {}): Solution {
   const { answer: text, why, about, example, doc } = q.body;
   const source = read.find((t) => covers(t, q));
   return {
@@ -262,10 +275,13 @@ function toSolution(q: Question, read: Awaited<ReturnType<typeof getReadTutorial
     doc,
     rubric: "rubric" in q.body ? q.body.rubric : undefined,
     tutorial: source ? { id: source.id, title: source.title } : null,
+    simple,
+    walkthrough,
   };
 }
 
-const getSolution = async (db: Database, userId: string, q: Question) => toSolution(q, await getReadTutorials(db, userId));
+/** The answer before the user has judged it. What explains it comes with the score. */
+const getRevealed = async (db: Database, userId: string, q: Question) => toSolution(q, await getReadTutorials(db, userId));
 
 /**
  * The options as stored. If the question was corrected after the set had been
@@ -287,8 +303,9 @@ async function getOptions(db: Database, sessionId: string, item: { position: num
 async function getMisses(db: Database, userId: string, ids: string[]) {
   if (!ids.length) return [];
   const [rows, read] = await Promise.all([db.select().from(question).where(inArray(question.id, ids)), getReadTutorials(db, userId)]);
+  const solutions = await getSolutions(db, read, rows);
   const inOrder = ids.flatMap((id) => rows.find((q) => q.id === id) ?? []);
-  return inOrder.map((q) => ({ id: q.id, prompt: q.prompt, code: q.body.code, solution: toSolution(q, read) }));
+  return inOrder.map((q) => ({ id: q.id, prompt: q.prompt, code: q.body.code, solution: solutions.get(q.id)! }));
 }
 
 /** Where the user stands today: before, during or after the set. */
@@ -325,7 +342,7 @@ export async function getQuiz(userId: string, kind: QuizKind, db: Database = get
       prompt: q.prompt,
       code: q.body.code,
       options: session.mode === "quiz" ? await getOptions(db, session.id, current, q) : null,
-      solution: current.revealedAt ? await getSolution(db, userId, q) : null,
+      solution: current.revealedAt ? await getRevealed(db, userId, q) : null,
     };
     return {
       status: "question" as const,
@@ -394,7 +411,7 @@ export const revealSolution = (userId: string, sessionId: string, questionId: st
         .update(sessionItem)
         .set({ revealedAt: new Date() })
         .where(and(eq(sessionItem.sessionId, sessionId), eq(sessionItem.questionId, questionId)));
-    return getSolution(tx, userId, q);
+    return getRevealed(tx, userId, q);
   });
 
 /** Right or wrong, and the points for it. */
@@ -456,7 +473,7 @@ export const submitAnswer = (
   asUser(db, userId, async (tx) => {
     const today = await getToday(userId, tx);
     const { session, item, question: q } = await getOwnItem(tx, userId, sessionId, questionId, today);
-    const solution = await getSolution(tx, userId, q);
+    const solution = (await getSolutions(tx, await getReadTutorials(tx, userId), [q])).get(q.id)!;
     const isThisCard = and(eq(reviewCard.userId, userId), eq(reviewCard.questionId, q.id));
     const [card] = await tx.select().from(reviewCard).where(isThisCard);
     const isLastOpen = async () => !(await getItems(tx, sessionId)).some(isWaiting);

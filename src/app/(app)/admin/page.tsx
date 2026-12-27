@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 
 import { CodeBlock } from "@/components/code-block";
+import { ScreenContent } from "@/components/explanation/screen-content";
 import { Heading, Page, PageTitle } from "@/components/page";
 import { Explanation } from "@/components/quiz/solution";
 import { Prose, TextLink } from "@/components/text";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import type { ContentType } from "@/config/settings";
+import type { ExplanationBody } from "@/content/explanation";
 import type { QuestionBody } from "@/content/question";
 import { formatDay, localDay } from "@/domain/day";
 import { plural } from "@/lib/plural";
@@ -59,6 +61,7 @@ export default async function AdminPage() {
         <DraftGroup type="question" name="question" items={drafts.questions.map((q) => ({ id: q.id, view: <Question {...q} /> }))} />
         <DraftGroup type="code" name="coding example" items={links("/coding", drafts.code)} />
         <DraftGroup type="design" name="system design" items={links("/design", drafts.design)} />
+        <DraftGroup type="explanation" name="explanation" items={drafts.explanations.map(({ id, body }) => ({ id, view: <DraftExplanation id={id} body={body} /> }))} />
       </Section>
       <RecentChanges rows={changes} timezone={timezone} />
       <Section title="Error e-mails">
@@ -141,6 +144,31 @@ function Question({ id, tag, level, prompt, body }: { id: string; tag: string; l
     </details>
   );
 }
+
+const DraftExplanation = ({ id, body }: { id: string; body: ExplanationBody }) => (
+  <details>
+    <summary className="min-h-11 cursor-pointer font-bold break-all">{id}</summary>
+    <div className="flex flex-col gap-3 pt-2">
+      {"text" in body && <Prose>{body.text}</Prose>}
+      {"screens" in body &&
+        body.screens.map((screen, i) => (
+          <section key={i} className="flex flex-col gap-3 border-t pt-3">
+            <h4 className="font-extrabold">{screen.title}</h4>
+            <ScreenContent screen={screen} diagrams={body.diagrams} />
+          </section>
+        ))}
+      {"steps" in body &&
+        body.steps.map(({ title, simple, details, code }, i) => (
+          <section key={i} className="flex flex-col gap-3 border-t pt-3">
+            <h4 className="font-extrabold">{title}</h4>
+            <Prose>{simple}</Prose>
+            <Prose>{details}</Prose>
+            {code && <CodeBlock code={code} />}
+          </section>
+        ))}
+    </div>
+  </details>
+);
 
 type ChangesProps = { rows: Awaited<ReturnType<typeof getRecentImports>>; timezone: string };
 

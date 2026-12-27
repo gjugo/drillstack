@@ -41,12 +41,12 @@ for (const colorScheme of ["light", "dark"] as const) {
         new RegExp(`\\b${colorScheme}\\b`),
       );
       const texts = [
-        ...(await page.locator("[data-section] button").all()),
+        ...(await page.locator("[data-slot=card][data-section] button").all()),
         ...(await page.locator("[data-section] [data-slot=card-title]").all()),
         ...(await page.locator("button[aria-disabled=true]").all()),
         ...(await page.locator("button[aria-disabled=true] > span").all()),
       ];
-      expect(texts).toHaveLength(5 + 5 + 6 + 6);
+      expect(texts).toHaveLength(5 + 5 + 2 + 2);
       for (const text of texts)
         expect
           .soft(await contrast(text), (await text.textContent()) ?? "")
@@ -58,7 +58,7 @@ for (const colorScheme of ["light", "dark"] as const) {
 test("every section has its own colour", async ({ page }) => {
   await page.goto("/styleguide");
   const colours = await page
-    .locator("[data-section] button")
+    .locator("[data-slot=card][data-section] button")
     .evaluateAll((buttons) =>
       buttons.map((button) => getComputedStyle(button).backgroundColor),
     );
@@ -76,9 +76,9 @@ test("the theme can be switched by hand", async ({ page }) => {
 
 test("a Soon button can be focused and explains itself", async ({ page }) => {
   await page.goto("/styleguide");
-  const button = page.getByRole("button", { name: /Simplify/ });
+  const button = page.getByRole("button", { name: /Ask a question/ });
   await expect(button).toHaveAttribute("aria-disabled", "true");
-  const hint = page.getByText("Simplify is coming later.");
+  const hint = page.getByText("Ask a question is coming later.");
   await expect(hint).toBeHidden();
   await button.focus();
   await expect(button).toBeFocused();

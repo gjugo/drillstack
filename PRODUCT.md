@@ -29,7 +29,7 @@ You read a topic first, then its questions join your daily review and return at 
 
 - Points, streaks, a badge per weekday, medals for full days in a week, trophies for full days in a month (a full day is everything there was to do that day), and an optional leaderboard under a nickname.
 - `GUESTS` and `REGISTRATION` can be switched off at run time. A page must not promise a start that is closed.
-- Live AI features ("Simplify", "Ask a question" and others) do not exist yet. Do not advertise them.
+- "Simplify", "Walk me through it", "Explain more simply" and "More details" show texts written in advance, and only where one exists. Live AI features ("Ask a question", "Write now") do not exist yet. Do not advertise them.
 - The real questions and tutorials are private. Public pages and this repository show examples written for them.
 - English only.
 

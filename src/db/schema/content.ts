@@ -11,13 +11,16 @@ import {
   unique,
 } from "drizzle-orm/pg-core";
 
+import type { ExplanationBody } from "@/content/explanation";
 import type { LessonBody } from "@/content/lesson";
 import type { QuestionBody } from "@/content/question";
 import type { TutorialBody } from "@/content/tutorial";
 
 // Relative, because drizzle-kit loads this file without the @ alias.
+import { sourceTypes } from "../../config/settings";
 import { topicLevels } from "../../content/common";
 import { questionTypes } from "../../content/question";
+import { variants } from "../../domain/explanations";
 
 import { oneOf } from "./helpers";
 
@@ -132,6 +135,29 @@ export const lesson = pgTable(
       "lesson_body_check",
       sql`${t.status} = 'planned' or ${t.body} is not null`,
     ),
+  ],
+);
+
+/**
+ * More texts for an item, written in advance: simple words, a walkthrough, or
+ * help for each step. `sourceHash` is the version of the item they belong to.
+ */
+export const explanation = pgTable(
+  "explanation",
+  {
+    id: text("id").primaryKey(), // 'question:java-018:simple'
+    contentType: text("content_type", { enum: sourceTypes }).notNull(),
+    contentId: text("content_id").notNull(),
+    variant: text("variant", { enum: variants }).notNull(),
+    sourceHash: text("source_hash").notNull(),
+    body: jsonb("body").$type<ExplanationBody>().notNull(),
+    status: text("status", { enum: contentStatus }).notNull().default("live"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    oneOf("explanation_content_type_check", t.contentType, sourceTypes),
+    oneOf("explanation_variant_check", t.variant, variants),
+    oneOf("explanation_status_check", t.status, contentStatus),
   ],
 );
 

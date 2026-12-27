@@ -14,13 +14,14 @@ function readFolder(folder: string): Document[] {
     .map((file) => ({ name: file.slice(0, -".json".length), data: readJson(join(folder, file)) }));
 }
 
-/** The shared content. `walks` stays out until the live AI features. */
+/** The shared content. */
 export const readContent = (dir: string): ContentExport => ({
   syllabus: readFolder(join(dir, "syllabus")),
   tutorials: readFolder(join(dir, "tutorials")),
   packs: readFolder(join(dir, "packs")),
   code: readFolder(join(dir, "code")),
   arch: readFolder(join(dir, "arch")),
+  walks: readFolder(join(dir, "walks")),
 });
 
 /** Personal, so missing on a fresh checkout. */

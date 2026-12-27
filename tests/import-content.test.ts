@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, test } from "vitest";
 
 import type { Database } from "@/db/client";
-import { contentImport, lesson, question, topic, tutorial } from "@/db/schema";
+import { contentImport, explanation, lesson, question, topic, tutorial } from "@/db/schema";
 import { saveLesson, saveQuestions, saveTutorial } from "@/services/authoring";
 import { getExamples } from "@/services/content-status";
 import { importContent, type ContentExport } from "@/services/import/content";
@@ -44,6 +44,7 @@ describe.each(exports)("$name", ({ name, read }) => {
       tutorials: await db.$count(tutorial),
       code: live.filter((l) => l.kind === "code").length,
       design: live.filter((l) => l.kind === "design").length,
+      walks: await db.$count(explanation),
     }).toEqual({
       questions: manifest.questions,
       open: manifest.open_questions,
@@ -51,6 +52,7 @@ describe.each(exports)("$name", ({ name, read }) => {
       tutorials: manifest.documents.tutorials,
       code: manifest.documents.code - 1, // one of them is the plan
       design: manifest.documents.arch - 1,
+      walks: manifest.documents.walks,
     });
   });
 
@@ -114,6 +116,7 @@ describe("a small export", () => {
     packs: [{ name: "p", data: { id: "p", title: "P", added: "2026-12-01", questions } }],
     code: [],
     arch: [],
+    walks: [],
   });
   const reasons = (report: Awaited<ReturnType<typeof importContent>>) =>
     Object.fromEntries(report.rejected.map((item) => [item.id, item.detail]));
@@ -258,6 +261,16 @@ describe("a small export", () => {
     expect((await hello())[0].body).not.toBeNull();
   });
 
+  test("a walkthrough is not imported for a question that was corrected", async () => {
+    const { walks, ...rest } = exampleExport();
+    await importContent(db, { ...rest, walks: [] });
+    const [open] = ((await getExamples("question", "design", db)) as { id: string; body: object }[]).filter((q) => q.id === "design-o01");
+    await saveQuestions([{ ...open, body: { ...open.body, answer: "Another answer" } }], { replace: true }, db);
+    const report = await importContent(db, { ...rest, walks });
+    expect(report.kept).toContainEqual({ type: "explanation", id: "question:design-o01:walkthrough" });
+    expect((await db.select().from(explanation)).map((e) => e.id)).toEqual(["tutorial:java-01:walkthrough"]);
+  });
+
   test("what was corrected through the tools is kept and listed, the rest is updated", async () => {
     await importContent(db, exampleExport());
     const replace = { replace: true };
@@ -279,6 +292,7 @@ describe("a small export", () => {
       { type: "tutorial", id: t.id },
       { type: "question", id: q.id },
       { type: "design", id: l.id },
+      { type: "explanation", id: `tutorial:${t.id}:walkthrough` }, // it belongs to the text before the correction
     ]);
     expect((await db.select().from(tutorial).where(eq(tutorial.id, t.id)))[0].title).toBe("Corrected");
     expect((await db.select().from(question).where(eq(question.id, q.id)))[0].body.about).toBe("Corrected.");

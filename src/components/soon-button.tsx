@@ -8,13 +8,13 @@ import {
   PopoverDescription,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { features, type FeatureId } from "@/config/features";
+import { features, type SoonId } from "@/config/features";
 
 /**
  * A button for a feature that comes later. It is `aria-disabled` rather than
  * `disabled`, so that it keeps keyboard focus and can explain itself on click.
  */
-export function SoonButton({ feature }: { feature: FeatureId }) {
+export function SoonButton({ feature }: { feature: SoonId }) {
   const { label, icon: Icon } = features[feature];
   return (
     <Popover>

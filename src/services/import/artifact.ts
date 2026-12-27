@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { levels, modes } from "@/config/settings";
 import { day, text, topicLevel, tutorialId } from "@/content/common";
+import { walkthroughSchema } from "@/content/explanation";
 import { codeLessonSchema, designLessonSchema } from "@/content/lesson";
 import { parseQuestion } from "@/content/question";
 import { makeTopicId } from "@/content/syllabus";
@@ -90,6 +91,50 @@ export function toLesson(kind: "code" | "design", raw: unknown) {
   const body = Object.fromEntries(Object.entries(rest).filter(([key]) => !repeated.includes(key)));
   const schema = kind === "code" ? codeLessonSchema : designLessonSchema;
   return { ...schema.parse({ id, minutes, body }), added };
+}
+
+const walkKeys = z.looseObject({
+  key: z.string().regex(/^[qt]-./, "must look like q-java-018 or t-java-17"),
+  added: day,
+  screens: z.array(anyObject),
+  diagrams: z.record(z.string(), anyObject).optional(),
+});
+
+/** Empty values mean "nothing" in the old app. */
+const filled = (value: object) =>
+  Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined && v !== "" && !(Array.isArray(v) && !v.length)));
+
+/** The old app wrote an actor by name or by number. */
+const oldSequence = z.looseObject({
+  actors: z.array(z.string()),
+  messages: z.array(z.looseObject({ from: z.union([z.string(), z.number()]), to: z.union([z.string(), z.number()]) })),
+});
+const oldTables = z.looseObject({ tables: z.array(z.looseObject({ columns: z.array(anyObject) })) });
+
+function toPicture(visual: unknown) {
+  if (!visual) return {};
+  const { type, ...rest } = anyObject.parse(visual);
+  if (type === "sequence") {
+    const { actors, messages } = oldSequence.parse(rest);
+    const name = (actor: string | number) => (typeof actor === "number" ? actors[actor] : actor);
+    return { sequence: { actors, messages: messages.map((m) => ({ ...m, from: name(m.from), to: name(m.to) })) } };
+  }
+  if (type === "tables") {
+    const { tables, ...model } = oldTables.parse(rest);
+    return { model: { ...model, tables: tables.map((t) => ({ note: "", ...t, columns: t.columns.map(filled) })) } };
+  }
+  if (type === "stack" || type === "timeline") return { [type]: rest.items };
+  throw new Error(`unknown picture ${String(type)}`);
+}
+
+/** A walkthrough that the old app wrote when somebody asked for it. */
+export function toWalkthrough(raw: unknown) {
+  const { key, added, screens, diagrams } = walkKeys.parse(raw);
+  const body = walkthroughSchema.parse({
+    ...(diagrams && { diagrams }),
+    screens: screens.map(({ title, text, code, show, focus, visual }) => filled({ title, text, code, diagram: show, focus, ...toPicture(visual) })),
+  });
+  return { type: key.startsWith("q-") ? ("question" as const) : ("tutorial" as const), id: key.slice(2), added, body };
 }
 
 // personal progress ------------------------------------------------------

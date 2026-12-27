@@ -11,6 +11,7 @@ export const saveTools = {
   tutorial: "save_tutorial",
   code: "save_code_example",
   design: "save_system_design",
+  explanation: "save_explanations",
 } satisfies Record<ContentType, string>;
 
 /**

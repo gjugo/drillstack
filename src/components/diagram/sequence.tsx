@@ -1,6 +1,8 @@
 import type { Sequence as SequenceData } from "@/content/lesson";
 import { cn } from "@/lib/utils";
 
+import { fitsOnPhone, SwipeHint } from "./swipe-hint";
+
 const column = 150;
 const row = 44;
 const top = 56;
@@ -20,7 +22,7 @@ export function Sequence({ sequence: { actors, messages } }: { sequence: Sequenc
   // The text of an internal step stands to the right of its actor, so the last one may need more room.
   const ends = messages.map((m) => (m.from === m.to ? x(m.from) + 28 + m.text.length * letter + 10 : 0));
   const width = Math.max(actors.length * column + 40, ...ends);
-  return (
+  const picture = (
     <div tabIndex={0} className="overflow-x-auto rounded-lg border bg-background" data-no-read>
       <svg
         viewBox={`0 0 ${width} ${height}`}
@@ -66,5 +68,14 @@ export function Sequence({ sequence: { actors, messages } }: { sequence: Sequenc
         })}
       </svg>
     </div>
+  );
+  if (fitsOnPhone(width)) return picture;
+  return (
+    <figure className="flex flex-col gap-2">
+      {picture}
+      <figcaption className="text-sm" data-no-read>
+        <SwipeHint />
+      </figcaption>
+    </figure>
   );
 }

@@ -8,10 +8,11 @@ One prompt per content type. Each writes new items and saves them through the MC
 | [tutorials.md](tutorials.md) | 2 tutorials with 5 questions each |
 | [coding-examples.md](coding-examples.md) | 1 coding example |
 | [system-designs.md](system-designs.md) | 1 system design |
+| [explanations.md](explanations.md) | up to 15 texts for the help buttons, for items that lack one |
 
 ## The daily tasks in the cloud
 
-Four scheduled tasks at https://claude.ai/code/routines run the prompts every morning, one task for each prompt.
+Scheduled tasks at https://claude.ai/code/routines run the prompts every morning, one task for each prompt.
 
 | Task | Daily, Europe/Zagreb |
 |---|---|
@@ -19,6 +20,7 @@ Four scheduled tasks at https://claude.ai/code/routines run the prompts every mo
 | Drillstack coding example | 04:40 |
 | Drillstack tutorials | 05:10 |
 | Drillstack questions | 06:30 |
+| Drillstack explanations | 07:15, after the others, so that it covers what they wrote. Not set up yet: allow `get_content` and `save_explanations` in the connector first |
 
 **A task holds a copy of its prompt.** A change in this folder reaches it only when you change the task too. The copy has one addition at the end of the first paragraph:
 

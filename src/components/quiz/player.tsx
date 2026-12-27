@@ -16,7 +16,6 @@ import { Prose } from "@/components/text";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
-import type { FeatureId } from "@/config/features";
 import type { SectionId } from "@/config/sections";
 import { combos } from "@/config/phrases";
 import { formatDay } from "@/domain/day";
@@ -32,9 +31,6 @@ import type { AnswerResult } from "@/services/today";
 import { AnswerOption } from "./answer-option";
 import { ReportButton } from "./report-button";
 import { Explanation } from "./solution";
-
-/** Its questions are design questions, whatever the track is called. */
-const designTrack = "design";
 
 type Props = Extract<Quiz, { status: "question" }> & { section: SectionId; canReport: boolean };
 type Answered = { shown: Props; result: AnswerResult; given: GivenAnswer; phrase: string };
@@ -276,16 +272,13 @@ function showExplanation(explanation: Element, right: Element | null) {
 }
 
 function After({ rightOption, onNext, isMoving, ...answered }: Answered & { rightOption: React.RefObject<HTMLButtonElement | null>; onNext: () => void; isMoving: boolean }) {
-  const { shown, result, phrase } = answered;
-  const { question: q } = shown;
+  const { result, phrase } = answered;
   const next = useRef<HTMLButtonElement>(null);
   const explanation = useRef<HTMLDivElement>(null);
   useEffect(() => {
     next.current?.focus({ preventScroll: true });
     if (explanation.current) showExplanation(explanation.current, rightOption.current);
   }, [rightOption]);
-  const isDesign = q.type === "open" || q.trackId === designTrack;
-  const later: FeatureId[] = [...(isDesign ? (["simplify"] as const) : []), "walkthrough", "ask"];
   return (
     <>
       <div ref={explanation} className="flex animate-appear flex-col gap-4">
@@ -301,7 +294,7 @@ function After({ rightOption, onNext, isMoving, ...answered }: Answered & { righ
               .join(" ")}
           </p>
         )}
-        <SoonRow features={later} />
+        <SoonRow features={["ask"]} />
       </div>
       <ActionBar>
         <p aria-hidden className={cn("min-w-0 flex-1 text-lg leading-tight font-extrabold", result.isCorrect ? "text-success" : "text-destructive")}>
