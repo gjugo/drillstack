@@ -105,3 +105,20 @@ export function mostWanted(perUser: string[][]): string[] {
   for (const id of perUser.flat()) waiting.set(id, (waiting.get(id) ?? 0) + 1);
   return [...waiting].sort(([, a], [, b]) => b - a).map(([id]) => id);
 }
+
+/** Items of the first group, then of the next ones, then the rest in its own order. Each says why it is there. */
+export function ranked<T extends { id: string }>(
+  groups: { ids: Iterable<string>; reason: string }[],
+  rest: T[],
+  find: (key: string) => T | undefined,
+  limit: number,
+  keyOf = (item: T) => item.id,
+) {
+  const found = new Map<string, T & { reason: string }>();
+  const add = (item: T | undefined, reason: string) => {
+    if (item && !found.has(keyOf(item))) found.set(keyOf(item), { ...item, reason });
+  };
+  for (const { ids, reason } of groups) for (const id of ids) add(find(id), reason);
+  for (const item of rest) add(item, "next in the list");
+  return [...found.values()].slice(0, limit);
+}

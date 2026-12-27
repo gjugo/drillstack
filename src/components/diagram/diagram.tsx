@@ -1,6 +1,7 @@
 import type { Diagram as DiagramData } from "@/content/lesson";
 
 import { layoutDiagram } from "./layout";
+import { SwipeHint } from "./swipe-hint";
 
 type Kind = DiagramData["nodes"][number]["kind"];
 
@@ -96,7 +97,7 @@ export function Diagram({ diagram, focus = [] }: { diagram: DiagramData; focus?:
         </svg>
       </div>
       <figcaption className="flex flex-col gap-2 text-sm">
-        <span className="text-muted-foreground sm:hidden">Swipe the diagram sideways to see all of it.</span>
+        <SwipeHint />
         <ol className="flex flex-col gap-1">
           {legend.map(({ badge, label, isAsync }) => (
             <li key={badge!.number} className="flex gap-2">

@@ -1,12 +1,15 @@
 import { and, eq, inArray } from "drizzle-orm";
 
 import type { ContentType } from "@/config/settings";
+import { explanationSchema, makeExplanationId } from "@/content/explanation";
 import { codeLessonSchema, designLessonSchema } from "@/content/lesson";
+import { printable } from "@/content/common";
 import { parseQuestion } from "@/content/question";
 import { makeTutorialId, parseTutorialId, tutorialSchema } from "@/content/tutorial";
 import { getDb, type Database } from "@/db/client";
-import { contentImport, lesson, question, topic, tutorial } from "@/db/schema";
+import { contentImport, explanation, lesson, question, topic, tutorial } from "@/db/schema";
 
+import { getSources } from "./explanations";
 import { changeContent } from "./import/change";
 import { saveTools } from "./import/edited";
 import { idOf, idsOf, onlyOnce, type Tx } from "./import/ids";
@@ -132,7 +135,54 @@ export const saveLesson = (kind: LessonKind, raw: unknown, options: Options = {}
     report.add(id, change, detail);
   });
 
-const tables = { question, tutorial, code: lesson, design: lesson } satisfies Record<ContentType, unknown>;
+/** A readable name for an item that was not checked yet. */
+function explanationIdOf(raw: unknown) {
+  const id = idOf(raw);
+  const { type, variant } = (raw ?? {}) as { type?: unknown; variant?: unknown };
+  const name = id && makeExplanationId(String(type), id, String(variant));
+  return printable.safeParse(name).data;
+}
+
+/**
+ * Each text belongs to one version of its item. When the item was corrected,
+ * the old text counts as missing and is replaced without asking.
+ */
+export const saveExplanations = (items: unknown[], options: Options = {}, db: Database = getDb()) =>
+  write(db, saveTools.explanation, "explanation", async (tx, report) => {
+    const checkId = onlyOnce("this call");
+    for (const [index, raw] of items.entries()) {
+      const label = explanationIdOf(raw) ?? `explanation ${index + 1}`;
+      const parsed = report.attempt(label, () => explanationSchema.parse(raw));
+      if (!parsed) continue;
+      const { type: contentType, id: contentId, variant, sourceHash, body } = parsed;
+      const row = { id: makeExplanationId(contentType, contentId, variant), contentType, contentId, variant, sourceHash, body };
+      const [source] = await getSources(tx, { type: contentType, id: contentId });
+      const [stored] = await tx.select().from(explanation).where(eq(explanation.id, row.id));
+      const saved = report.attempt(row.id, () => {
+        if (!source) throw new Error(`there is no ${contentType} ${contentId} that readers can see`);
+        if (source.sourceHash !== sourceHash)
+          throw new Error("this item has another version now; read it again with get_content");
+        if ("steps" in body) checkSteps(body.steps, source.steps ?? []);
+        const decision = decide(stored?.sourceHash === sourceHash ? stored : undefined, row, options);
+        checkId(row.id);
+        return decision;
+      });
+      if (!saved) continue;
+      const { change, status, detail } = saved;
+      const values = { ...row, status, ...(change === "created" && { createdAt: new Date() }) };
+      if (change !== "unchanged")
+        await tx.insert(explanation).values(values).onConflictDoUpdate({ target: explanation.id, set: values });
+      report.add(row.id, change, detail);
+    }
+  });
+
+function checkSteps(steps: { title: string }[], titles: string[]) {
+  if (steps.length !== titles.length) throw new Error(`the item has ${titles.length} steps, not ${steps.length}`);
+  const wrong = titles.findIndex((title, i) => steps[i].title !== title);
+  if (wrong >= 0) throw new Error(`step ${wrong + 1} is "${titles[wrong]}", not "${steps[wrong].title}"`);
+}
+
+const tables = { question, tutorial, code: lesson, design: lesson, explanation } satisfies Record<ContentType, unknown>;
 
 /** Shows drafts to everyone. */
 export const releaseContent = (type: ContentType, ids: string[], db: Database = getDb()) =>

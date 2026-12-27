@@ -9,6 +9,7 @@ import { covers } from "@/domain/questions";
 
 import { getChosenTracks, getTopicStates } from "./choices";
 import { UserError } from "./errors";
+import { getTexts, hashOf } from "./explanations";
 import { refuseGuest } from "./guests";
 import { getDone, newPart } from "./progress";
 import { asUser, getToday, isGuest } from "./users";
@@ -19,17 +20,18 @@ export type ContentKind = (typeof contentDone.$inferSelect)["kind"];
 /** Readers see live items; the admin can look at a draft before the release. */
 type Shown = "live" | "draft";
 
+const isTutorial = (id: string, status: Shown) => and(eq(tutorial.id, id), eq(tutorial.status, status));
+const isLesson = (kind: LessonKind, id: string, status: Shown) =>
+  and(eq(lesson.id, id), eq(lesson.kind, kind), eq(lesson.status, status), isNotNull(lesson.body));
+
 /** One tutorial with its place in the reading order. The same for everyone. */
 export async function getTutorial(id: string, status: Shown = "live", db: Database = getDb()) {
-  const [row] = await db
-    .select({ tutorial, topic })
-    .from(tutorial)
-    .innerJoin(topic, eq(topic.id, tutorial.topicId))
-    .where(and(eq(tutorial.id, id), eq(tutorial.status, status)));
+  const [row] = await db.select({ tutorial, topic }).from(tutorial).innerJoin(topic, eq(topic.id, tutorial.topicId)).where(isTutorial(id, status));
   if (!row) return null;
   const { body, title, minutes, part } = row.tutorial;
   const { id: topicId, trackId, level } = row.topic;
-  return { id, title, minutes, part, body, topicId, trackId, level };
+  const { walkthrough } = (await getTexts(db, "tutorial", [{ id, hash: hashOf.tutorial({ title, body }) }])).get(id)!;
+  return { id, title, minutes, part, body, topicId, trackId, level, walkthrough };
 }
 
 /** One written coding example or system design. The same for everyone. */
@@ -37,10 +39,11 @@ export async function getLesson(kind: LessonKind, id: string, status: Shown = "l
   const [row] = await db
     .select()
     .from(lesson)
-    .where(and(eq(lesson.id, id), eq(lesson.kind, kind), eq(lesson.status, status), isNotNull(lesson.body)));
+    .where(isLesson(kind, id, status));
   if (!row) return null;
   const { title, track, category, level, minutes, body } = row;
-  return { id, title, track, category, level, minutes, body: body! };
+  const { steps: stepTexts } = (await getTexts(db, kind, [{ id, hash: hashOf.lesson({ body }) }])).get(id)!;
+  return { id, title, track, category, level, minutes, body: body!, stepTexts };
 }
 
 /** Finished items of one kind, oldest first. */
@@ -198,8 +201,11 @@ export async function getDoneOn(userId: string, kind: ContentKind, id: string, d
 /** Marks a tutorial as read or a lesson as done, and returns the part of the day this finished. A second time changes nothing. */
 export const finishContent = (userId: string, kind: ContentKind, id: string, db: Database = getDb()) =>
   asUser(db, userId, async (tx) => {
-    const exists = kind === "tutorial" ? await getTutorial(id, "live", tx) : await getLesson(kind, id, "live", tx);
-    if (!exists) throw new UserError("This item does not exist any more.");
+    const [found] =
+      kind === "tutorial"
+        ? await tx.select({ id: tutorial.id }).from(tutorial).where(isTutorial(id, "live"))
+        : await tx.select({ id: lesson.id }).from(lesson).where(isLesson(kind, id, "live"));
+    if (!found) throw new UserError("This item does not exist any more.");
     const today = await getToday(userId, tx);
     if (await isGuest(userId, tx)) {
       const history = await getHistory(tx, userId, kind);

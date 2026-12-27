@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { code, command, duplicates, isSafeFolder, isSafePath, link, note, notedLink, optionalCommand, printable, term, text } from "./common";
 
-const issue = (path: PropertyKey[], message: string) =>
+export const issue = (path: PropertyKey[], message: string) =>
   ({ code: "custom", path, message }) as const;
 
 const filePath = z.string().refine(isSafePath, "must be a path below the project folder, such as src/app.ts");
@@ -98,6 +98,12 @@ export const diagramSchema = z
     });
   });
 
+/** Boxes to highlight that the diagram does not have. */
+export function missingBoxes(diagram: { nodes: { id: string }[] } | undefined, focus: string[] = []) {
+  const boxes = new Set(diagram?.nodes.map((n) => n.id));
+  return focus.filter((id) => !boxes.has(id));
+}
+
 export const tableModelSchema = z
   .strictObject({
     tables: z
@@ -192,9 +198,8 @@ export const designBodySchema = z
   })
   .superRefine(({ steps, diagrams, services }, ctx) => {
     steps.forEach((step, i) => {
-      const boxes = new Set(step.diagram && diagrams[step.diagram].nodes.map((n) => n.id));
-      for (const id of step.focus ?? [])
-        if (!boxes.has(id)) ctx.addIssue(issue(["steps", i, "focus"], `box "${id}" does not exist`));
+      for (const id of missingBoxes(step.diagram ? diagrams[step.diagram] : undefined, step.focus))
+        ctx.addIssue(issue(["steps", i, "focus"], `box "${id}" does not exist`));
       for (const id of step.services ?? [])
         if (!Object.hasOwn(services, id))
           ctx.addIssue(issue(["steps", i, "services"], `service "${id}" does not exist`));

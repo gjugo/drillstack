@@ -12,7 +12,7 @@ Written 23 December 2026 for Claude Code, version 3: all features are built and 
 
 **Phase 6:** deployment to Vercel, production database, connection to the scheduled Claude tasks, and opening to other users.
 
-**Later (section 6):** live AI features: Simplify, Ask, "Walk me through it" and the other buttons that call Claude while the user waits. Until then their buttons are visible but disabled and marked "Soon". The app makes no Claude calls of its own and needs no Claude API key.
+**Later (section 6):** live AI features: "Ask a question" and "Write now", which call Claude while the user waits. Until then their buttons are visible but disabled and marked "Soon". Simpler and longer explanations need no live call: they are written in advance. The app makes no Claude calls of its own and needs no Claude API key.
 
 **Out of scope for now:** payments, native mobile apps, teams, users writing their own questions, languages other than English.
 
@@ -305,11 +305,13 @@ The scheduled tasks connect to `https://<domain>/api/mcp` as a custom connector 
 |---|---|
 | `get_content_status` | Counts per track and what is missing next, per content type |
 | `get_examples` | One or two finished items of a type, as the standard for style and depth |
+| `get_content` | One item with its version, to explain it |
 | `find_similar_questions` | Existing questions on a topic, to avoid repeats |
 | `save_questions` | 1 to 20 questions; each is accepted or rejected on its own, with a reason |
 | `save_tutorial` | One tutorial |
 | `save_code_example` | One coding example |
 | `save_system_design` | One system design, with diagrams and table models |
+| `save_explanations` | 1 to 10 texts for the help buttons (section 6) |
 | `retire_content` | Hide an item; nothing is ever deleted through MCP |
 
 **Rules for all save tools**
@@ -332,16 +334,21 @@ The scheduled tasks connect to `https://<domain>/api/mcp` as a custom connector 
 
 Today the tasks follow one user's reading (`want` lists). With several users that no longer works. `get_content_status` therefore ranks by catalogue gaps: topics that a user has marked as priority or will reach next, then topics in list order without a tutorial, then topics with fewer than 5 questions. It returns totals only, never names or data of users.
 
-## 6. Live AI features: later
+## 6. Help beyond the content
 
-Not part of phases 0 to 5. Build only the disabled buttons.
+**Written in advance (ADR 0015).** Claude writes these texts through the MCP server, and the app shows them on a tap. An item without a text has no button.
+
+| Button | Where | Text |
+|---|---|---|
+| Simplify | Open and design questions, after the answer | The answer in simple words |
+| Walk me through it | Open, design and level 3 questions after the answer, and tutorials | Screens with diagrams, sequences and table models |
+| Explain more simply, More details | Steps of coding examples and system designs | Simpler or longer version of one step |
+
+**Live AI features: later.** Build only the disabled buttons.
 
 | Button | Where it appears now, disabled | Later |
 |---|---|---|
-| Simplify | Design questions, after the model answer | Explains the answer in simple words |
-| Walk me through it | Questions after answering, and tutorials | Screens with diagrams, sequences and table models |
 | Ask a question | Questions after answering, tutorials, coding examples, system designs | Chat that knows the open item |
-| Explain more simply, More details | Steps of coding examples and system designs | Longer or simpler version of one step |
 | Write now | Topics without a tutorial, planned lessons | Writes the item at once; until then the morning tasks do it |
 
 **Still included:** the steps of coding examples and system designs, with their diagrams and table models. They are finished content written by the scheduled tasks and need no live call.
@@ -350,17 +357,15 @@ Not part of phases 0 to 5. Build only the disabled buttons.
 
 - One component, `SoonButton`, used everywhere. No placeholder routes and no dead code behind it.
 - Look: `outline` variant with a dashed border and muted text, the feature's icon, and a small "Soon" `Badge` inside the button. It must look different from a button that is disabled only for the moment, such as "Next" before an answer.
-- Behaviour: a native `disabled` button cannot be focused, so its hint would be lost on the keyboard. Use `aria-disabled="true"`, keep it focusable, and let a click or tap open a short `Popover`: "Simplify is coming later." Do not rely on a tooltip alone, since phones have no hover.
+- Behaviour: a native `disabled` button cannot be focused, so its hint would be lost on the keyboard. Use `aria-disabled="true"`, keep it focusable, and let a click or tap open a short `Popover`: "Ask a question is coming later." Do not rely on a tooltip alone, since phones have no hover.
 - Readable in light and dark: text contrast at least 4.5:1. Do not simply lower the opacity.
 - At most one row of them per screen, below the active buttons, so that they never compete with "Next question".
 - One file, `config/features.ts`, lists the features and their state (`soon` or `live`).
 
 **When they are built**
 
-- Add a table `explanation` for stored results (source, variant, body, model), so that each Simplify and walkthrough is paid for once and shared, and a table `ai_usage` for daily limits per user.
+- Add a table `ai_usage` for daily limits per user.
 - Call the Claude API only on the server, stream the answer, and set a monthly spending limit in the Claude Console.
-- Import the walkthroughs that already exist; the export in `seed/walks` keeps them.
-- Add `save_walkthrough` to the MCP server, so the morning tasks can write them in advance.
 
 ## 7. Styling with shadcn/ui and Tailwind CSS
 
@@ -705,6 +710,20 @@ The admin enters an e-mail address under `/admin/users`. Its owner can then regi
 - Keep practising in the artifact. The existing scheduled tasks go on writing there, so no new content is lost.
 - Progress in the local app is test data. Export again and run `pnpm db:seed` whenever you want fresh content locally.
 - The artifact can be retired after 6b. Keep it for as long as you want its live AI buttons.
+
+### Later: a shorter daily quiz, grouped by area
+
+Wanted since 27 December 2026, not started.
+
+- [ ] The daily quiz has **6 questions in all**, not 11. Today it is 10 (`setSize` in `src/services/quiz.ts`) plus one open prompt, so it becomes 5 plus the open prompt, or 6 without one.
+- [ ] Questions of the same area come **one after another**: with 2 on Java, 2 on Next.js and 2 on system design, the reader sees both Java questions, then both on Next.js, then both on system design. The choice of questions stays as it is; only their order changes. The rule is a pure function in `src/domain/questions.ts`, tests first.
+- [ ] Section 4 has the numbers of today and changes with it. So do the points: fewer questions give fewer points a day, also on the leaderboard.
+
+To decide before starting:
+
+- Does mixed practice, which has 10 plus one as well, get 6 too? Suggested: yes, the same size and order for both.
+- Where does the open prompt go? Today it is last. Suggested: last in the group of its area, and that group last.
+- With 6 a day, due cards pile up sooner. Suggested: keep "More" at 5 and look at the number of due cards after two weeks.
 
 ### Later: live AI features
 

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { CodeBlock } from "@/components/code-block";
+import { Helps } from "@/components/explanation/helps";
 import { GuestLimit } from "@/components/learning/guest-limit";
 import { DraftNote } from "@/components/learning/draft-note";
 import { FinishButton } from "@/components/learning/finish-button";
@@ -87,7 +88,8 @@ export default async function TutorialPage({ params }: PageProps<"/tutorials/[id
         {/* The star changes which tutorial is the guest's one for today, and would take away the one they are reading. */}
         {(!user.isAnonymous || isDone) && <PriorityToggle topicId={topic.id} title={topic.title} state={topic.state} />}
         {isDone && next && <TextLink href={`/tutorials/${next.id}`}>Read another: {next.title}</TextLink>}
-        <SoonRow features={["walkthrough", "ask"]} />
+        <Helps walkthrough={tutorial.walkthrough} />
+        <SoonRow features={["ask"]} />
         <TextLink href="/tutorials" className="mb-2">
           All tutorials
         </TextLink>

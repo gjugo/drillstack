@@ -1,13 +1,16 @@
 import { CodeBlock } from "@/components/code-block";
+import { Helps } from "@/components/explanation/helps";
 import { Fold } from "@/components/fold";
 import { ExternalLink, Prose, TextLink } from "@/components/text";
 import type { Solution as SolutionData } from "@/services/quiz";
 
 /** Everything worth reading after the answer. */
-export function Explanation({ solution: { why, about, example, doc, tutorial } }: { solution: SolutionData }) {
+export function Explanation({ solution: { why, about, example, doc, tutorial, simple, walkthrough } }: { solution: SolutionData }) {
   return (
     <div className="flex flex-col gap-4">
       {why && <Prose className="text-lg">{why}</Prose>}
+      {/* Right below the reason: whoever did not understand it needs this first. */}
+      <Helps texts={simple ? [{ feature: "simplify", text: simple }] : []} walkthrough={walkthrough} />
       {about && (
         <Fold title="Background">
           <Prose>{about}</Prose>

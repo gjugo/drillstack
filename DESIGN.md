@@ -277,6 +277,8 @@ Phone first. Every screen answers one question: what do I do now?
 - **Focus:** where the content is replaced without a new page, the focus goes to the new title (`focusTitle`), the shown answer or the way on, never to the top.
 - **After a part:** the button leads to the next part of the day, in the colour of that part.
 - **Library:** today's item on the band, all areas below as rows between strong lines. A row opens in place; its switch says whether the area takes turns. What is not written yet is only counted.
+- **Explained once more** (`Helps`): outline buttons right below the reason, or below the step. One text at a time opens under them and ends with "Close", because its button can be a screen further up by then. What was not written has no button.
+- **Walkthrough** (`Walkthrough`, dialog size `full`): fills a phone, a large window on a laptop. The counter, the cells and the way on stay; only the paper between them scrolls. It takes the section colour of its button, is left with Back on the phone too, and reopens at the same screen.
 - **Folds** (`Fold`): settings and extra reading that are needed now and then take one line until they are opened.
 - **Progress as cells:** steps, days and weeks are square cells in the section colours. A full day, on which everything there was to do is done, is gold. There are no rings.
 - **Parts of a page:** `Card` has no box, only a strong line above.

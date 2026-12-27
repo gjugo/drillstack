@@ -1,8 +1,9 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 
 import { makeTopicId, syllabusSchema } from "@/content/syllabus";
+import { makeExplanationId, makeSourceKey } from "@/content/explanation";
 import type { Database } from "@/db/client";
-import { contentImport, lesson, question, topic, track, tutorial } from "@/db/schema";
+import { contentImport, explanation, lesson, question, topic, track, tutorial } from "@/db/schema";
 
 import {
   packSchema,
@@ -10,8 +11,10 @@ import {
   toLesson,
   toQuestion,
   toTutorial,
+  toWalkthrough,
   trackOrder,
 } from "./artifact";
+import { getSources } from "../explanations";
 import { changeContent } from "./change";
 import { loadEdited } from "./edited";
 import { byId, idOf, idsOf, onlyOnce, type Tx } from "./ids";
@@ -27,6 +30,7 @@ export type ContentExport = {
   packs: Document[];
   code: Document[];
   arch: Document[];
+  walks: Document[];
 };
 
 type IsEdited = Awaited<ReturnType<typeof loadEdited>>;
@@ -52,6 +56,7 @@ export const importContent = (db: Database, files: ContentExport) =>
     await importQuestions(tx, files.packs, report, isEdited);
     await importLessons(tx, "code", files.code, report, isEdited);
     await importLessons(tx, "design", files.arch, report, isEdited);
+    await importWalkthroughs(tx, files.walks, report, isEdited);
     await log(tx, report);
   });
 
@@ -255,6 +260,39 @@ async function importLessons(
     else if (change === "updated")
       await tx.update(lesson).set({ ...row, ...live }).where(eq(lesson.id, row.id));
     if (!isKept) report.add(kind, row.id, change);
+  }
+}
+
+/** They were written for the exported items, so they do not fit one that was corrected since. */
+async function importWalkthroughs(tx: Tx, files: Document[], report: ImportReport, isEdited: IsEdited) {
+  if (!files.length) return;
+  const hashes = new Map((await getSources(tx)).map((s) => [makeSourceKey(s.type, s.id), s.sourceHash]));
+  const stored = byId(await tx.select().from(explanation));
+  const checkId = onlyOnce("the export");
+
+  for (const { name, data } of files) {
+    const walk = report.attempt("explanation", name, () => {
+      const { type, id: contentId, ...rest } = toWalkthrough(data);
+      const id = makeExplanationId(type, contentId, "walkthrough");
+      checkId(id);
+      return { id, type, contentId, ...rest };
+    });
+    if (!walk) continue;
+    const { id, type: contentType, contentId, added, body } = walk;
+    const sourceHash = hashes.get(makeSourceKey(contentType, contentId));
+    if (!sourceHash || isEdited(contentType, contentId)) {
+      report.keep("explanation", id);
+      continue;
+    }
+    const row = { id, contentType, contentId, variant: "walkthrough" as const, sourceHash, body };
+    const change = compare(stored.get(id), row);
+    if (change === "updated" && isEdited("explanation", id)) {
+      report.keep("explanation", id);
+      continue;
+    }
+    if (change === "created") await tx.insert(explanation).values({ ...row, createdAt: startOfDay(added) });
+    else if (change === "updated") await tx.update(explanation).set(row).where(eq(explanation.id, id));
+    report.add("explanation", id, change);
   }
 }
 

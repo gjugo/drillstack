@@ -2,6 +2,11 @@
 
 One dated entry of 2–3 lines per implementation, newest first.
 
+## 2026-12-27: Explained once more, without an API
+
+"Simplify", "Walk me through it", "Explain more simply" and "More details" work where a text was written. Claude writes the texts in advance through two new MCP tools, `get_content` and `save_explanations`; the app still makes no Claude call (ADR 0015).
+New table `explanation`; a corrected item loses its old text and returns to the queue. `pnpm db:seed` imports the 8 walkthroughs of the old app, and `docs/tasks/explanations.md` is the prompt for a fifth daily task.
+
 ## 2026-12-26: The answer teaches, and nothing is finished by accident
 
 After an answer the reason comes first and into view; the result lists what was missed. "Mark as read" waits for the end of the text and can be undone, a self-score of nothing has to be meant, and the keyboard keeps its place.

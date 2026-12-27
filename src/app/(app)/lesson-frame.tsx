@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 
+import { Helps } from "@/components/explanation/helps";
 import { Fold } from "@/components/fold";
 import { Steps } from "@/components/lesson/steps";
 import { FinishButton } from "@/components/learning/finish-button";
@@ -10,6 +11,7 @@ import { UndoButton } from "@/components/learning/undo-button";
 import { BandTitle, SectionPage } from "@/components/page";
 import { SoonRow } from "@/components/soon-row";
 import { Links, Prose, TextLink } from "@/components/text";
+import type { StepText } from "@/content/explanation";
 import type { LessonBody } from "@/content/lesson";
 import { cachedLesson } from "@/lib/cached";
 import { withDraft } from "@/lib/drafts";
@@ -28,6 +30,34 @@ type Props<B extends LessonBody> = {
   parts: (body: B) => Pick<React.ComponentProps<typeof Steps>, "steps" | "views">;
   similar: string;
 };
+
+/** Adds the help that was written for each step below its content. */
+function withTexts({ steps, views }: ReturnType<Props<LessonBody>["parts"]>, texts: StepText[] = []) {
+  return {
+    views,
+    steps: steps.map(({ title, content }, i) => {
+      // The page may show steps that nobody explained, such as a summary at the end.
+      const help = texts[i]?.title === title ? texts[i] : undefined;
+      return {
+        title,
+        content: help ? (
+          <>
+            {content}
+            <Helps
+              key={i}
+              texts={[
+                { feature: "explainSimply", text: help.simple },
+                { feature: "moreDetails", text: help.details, code: help.code },
+              ]}
+            />
+          </>
+        ) : (
+          content
+        ),
+      };
+    }),
+  };
+}
 
 /** What coding examples and system designs have in common. */
 export async function LessonFrame<B extends LessonBody>({ kind, params, lead, parts, similar }: Props<B>) {
@@ -61,7 +91,7 @@ export async function LessonFrame<B extends LessonBody>({ kind, params, lead, pa
         <Prose>{lead(body)}</Prose>
       </Fold>
       <Steps
-        {...parts(body)}
+        {...withTexts(parts(body), lesson.stepTexts)}
         finish={!isDraft && <FinishButton kind={kind} id={id} isDone={Boolean(doneOn)} quiet={quiet} next={doneOn && <NextPart userId={user.id} />} />}
       >
         {!user.isAnonymous && doneOn === localDay(timezone) && <UndoButton kind={kind} id={id} />}
@@ -70,7 +100,7 @@ export async function LessonFrame<B extends LessonBody>({ kind, params, lead, pa
             <Links items={body.similar} />
           </Fold>
         )}
-        <SoonRow features={["explainSimply", "moreDetails", "ask"]} />
+        <SoonRow features={["ask"]} />
         <TextLink href={href} className="mb-4 self-start">
           {all}
         </TextLink>

@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import { hasOldApp, oldRules, seeded } from "../../tests/old-app";
 
-import { mostWanted, nextContent, nextTutorial, upcoming } from "./next-content";
+import { mostWanted, nextContent, nextTutorial, ranked, upcoming } from "./next-content";
 
 const topics = new Map([
   ["java", ["java-01", "java-02", "java-03"]],
@@ -96,4 +96,18 @@ test("looks ahead as if every item on the way was finished", () => {
 
 test("what most users wait for comes first", () => {
   expect(mostWanted([["a", "b"], ["b", "c"], []])).toEqual(["b", "a", "c"]);
+});
+
+test("wanted items come first in the order of their reasons, and each one once", () => {
+  const items = ["a", "b", "c", "d"].map((id) => ({ id }));
+  const groups = [
+    { ids: ["c"], reason: "corrected" },
+    { ids: ["c", "gone", "b"], reason: "wanted" },
+  ];
+  const find = (id: string) => items.find((i) => i.id === id);
+  expect(ranked(groups, items, find, 3)).toEqual([
+    { id: "c", reason: "corrected" },
+    { id: "b", reason: "wanted" },
+    { id: "a", reason: "next in the list" },
+  ]);
 });

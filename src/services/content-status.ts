@@ -1,18 +1,21 @@
 import { and, asc, desc, eq, gte, ne, sql } from "drizzle-orm";
 
-import type { ContentType } from "@/config/settings";
+import type { ContentType, SourceType } from "@/config/settings";
+import { makeExplanationId, makeSourceKey } from "@/content/explanation";
 import { parseTutorialId } from "@/content/tutorial";
 import { getDb, type Database } from "@/db/client";
-import { contentImport, lesson, question, topic, track, tutorial, user } from "@/db/schema";
-import { mostWanted, upcoming, type ContentPlan } from "@/domain/next-content";
+import { contentImport, explanation, lesson, question, topic, track, tutorial, user } from "@/db/schema";
+import { mostWanted, ranked, upcoming, type ContentPlan } from "@/domain/next-content";
 import { similarity } from "@/domain/similarity";
 
+import { getExplained, getExplanationExamples, getSource } from "./explanations";
 import { byId } from "./import/ids";
 import { getLessonPlan, getTutorialPlan, type LessonKind } from "./learning";
 
 /** What the content has and lacks. Nothing here says which user wants what. */
 
 const listed = 10;
+const reachedNext = "readers reach it next";
 const enoughQuestions = 5;
 
 async function getWanted(db: Database, planOf: (userId: string) => Promise<ContentPlan>) {
@@ -21,19 +24,10 @@ async function getWanted(db: Database, planOf: (userId: string) => Promise<Conte
   return mostWanted(await Promise.all(users.map(async ({ id }) => upcoming(await planOf(id)))));
 }
 
-/** Wanted items first, then the rest in its own order. */
-function ranked<T extends { id: string }>(wanted: string[], rest: T[], find: (id: string) => T | undefined) {
-  const first = wanted.flatMap((id) => find(id) ?? []);
-  const ids = new Set(first.map((item) => item.id));
-  return [
-    ...first.map((item) => ({ ...item, reason: "readers reach it next" })),
-    ...rest.filter((item) => !ids.has(item.id)).map((item) => ({ ...item, reason: "next in the list" })),
-  ].slice(0, listed);
-}
-
 export function getContentStatus(type: ContentType, db: Database = getDb()) {
   if (type === "question") return questionStatus(db);
   if (type === "tutorial") return tutorialStatus(db);
+  if (type === "explanation") return explanationStatus(db);
   return lessonStatus(type, db);
 }
 
@@ -86,9 +80,10 @@ async function tutorialStatus(db: Database) {
   return {
     tracks: countPerTrack(topics, (t) => ({ topics: 1, written: written.has(t.id) ? 1 : 0 })),
     next: ranked(
-      (await wantedTutorials(db)).filter((id) => !written.has(id)),
+      [{ ids: (await wantedTutorials(db)).filter((id) => !written.has(id)), reason: reachedNext }],
       missing.slice(0, listed * 2).flatMap((t) => describe(t.id) ?? []),
       describe,
+      listed,
     ),
   };
 }
@@ -128,9 +123,12 @@ async function questionStatus(db: Database) {
       level2: q.level === 2 ? 1 : 0,
       level3: q.level === 3 ? 1 : 0,
     })),
-    next: ranked([...wanted], short, (id) => shortOf.get(id)),
+    next: ranked([{ ids: wanted, reason: reachedNext }], short, (id) => shortOf.get(id), listed),
   };
 }
+
+const wantedLessons = (kind: LessonKind, db: Database) =>
+  getWanted(db, async (userId) => (await getLessonPlan(userId, kind, db)).plan);
 
 async function lessonStatus(kind: LessonKind, db: Database) {
   const lessons = await db
@@ -150,15 +148,46 @@ async function lessonStatus(kind: LessonKind, db: Database) {
     .filter((l) => l.status === "planned")
     .map(({ id, trackId, category, title, focus, level }) => ({ id, trackId, ...(category && { category }), title, focus, level }));
   const plannedOf = byId(planned);
-  const wanted = await getWanted(db, async (userId) =>
-    (await getLessonPlan(userId, kind, db)).plan,
-  );
+  const wanted = await wantedLessons(kind, db);
   return {
     tracks: countPerTrack(lessons, (l) => ({
       planned: 1,
       written: l.status === "planned" ? 0 : 1,
     })),
-    next: ranked(wanted, planned, (id) => plannedOf.get(id)),
+    next: ranked([{ ids: wanted, reason: reachedNext }], planned, (id) => plannedOf.get(id), listed),
+  };
+}
+
+/** Items that lack an explanation, or whose explanation belongs to an older version. */
+async function explanationStatus(db: Database) {
+  const { sources, written, corrected } = await getExplained(db);
+  const all = sources
+    .filter((s) => s.needed.length)
+    .map(({ needed, ...s }) => ({
+      ...s,
+      key: makeSourceKey(s.type, s.id),
+      needed: needed.length,
+      variants: needed.filter((variant) => !written.has(makeExplanationId(s.type, s.id, variant))),
+    }));
+  const missing = all.filter((s) => s.variants.length).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || a.key.localeCompare(b.key));
+  const missingOf = new Map(missing.map((s) => [s.key, s]));
+  const wanted = await Promise.all([
+    wantedTutorials(db).then((ids) => ids.map((id) => makeSourceKey("tutorial", id))),
+    ...(["code", "design"] as const).map(async (kind) => (await wantedLessons(kind, db)).map((id) => makeSourceKey(kind, id))),
+  ]);
+  const next = ranked(
+    [
+      { ids: corrected, reason: "its item was corrected, so readers have lost the old text" },
+      { ids: wanted.flat(), reason: reachedNext },
+    ],
+    missing,
+    (key) => missingOf.get(key),
+    listed,
+    (s) => s.key,
+  );
+  return {
+    tracks: countPerTrack(all, (s) => ({ needed: s.needed, written: s.needed - s.variants.length })),
+    next: next.map(({ type, id, trackId, title, variants, reason }) => ({ type, id, trackId, title, variants, reason })),
   };
 }
 
@@ -195,6 +224,7 @@ export async function getExamples(type: ContentType, trackId?: string, db: Datab
       .orderBy(asc(tutorial.createdAt), asc(id))
       .limit(2);
   }
+  if (type === "explanation") return getExplanationExamples(db);
   // One is long enough.
   const { id, minutes, body } = lesson;
   return db
@@ -204,6 +234,8 @@ export async function getExamples(type: ContentType, trackId?: string, db: Datab
     .orderBy(asc(lesson.createdAt), asc(id))
     .limit(1);
 }
+
+export const getContent = (type: SourceType, id: string, db: Database = getDb()) => getSource(db, type, id);
 
 /** All questions of a topic, and those of any topic that read like the given text. */
 export async function findSimilarQuestions(topicId: string, prompt?: string, db: Database = getDb()) {
@@ -234,10 +266,11 @@ export const getRecentImports = (days: number, db: Database = getDb()) =>
 
 /** Everything that waits for its release, oldest first. */
 export async function getDrafts(db: Database = getDb()) {
-  const [questions, tutorials, lessons] = await Promise.all([
+  const [questions, tutorials, lessons, explanations] = await Promise.all([
     db.select().from(question).where(eq(question.status, "draft")).orderBy(question.createdAt, question.id),
     db.select({ id: tutorial.id, title: tutorial.title }).from(tutorial).where(eq(tutorial.status, "draft")).orderBy(tutorial.createdAt, tutorial.id),
     db.select({ id: lesson.id, kind: lesson.kind, title: lesson.title }).from(lesson).where(eq(lesson.status, "draft")).orderBy(lesson.createdAt, lesson.id),
+    db.select({ id: explanation.id, body: explanation.body }).from(explanation).where(eq(explanation.status, "draft")).orderBy(explanation.createdAt, explanation.id),
   ]);
-  return { questions, tutorials, code: lessons.filter((l) => l.kind === "code"), design: lessons.filter((l) => l.kind === "design") };
+  return { questions, tutorials, code: lessons.filter((l) => l.kind === "code"), design: lessons.filter((l) => l.kind === "design"), explanations };
 }

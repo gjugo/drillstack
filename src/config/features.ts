@@ -12,14 +12,17 @@ export type FeatureState = "soon" | "live";
 
 type Feature = { label: string; icon: LucideIcon; state: FeatureState };
 
-/** Live AI features (plan, section 6). All stay "soon" until phase 6 is done. */
+/** Help beyond the content itself. "live" texts are written in advance (ADR 0015); "soon" ones would need a live answer. */
 export const features = {
-  simplify: { label: "Simplify", icon: Sparkles, state: "soon" },
-  walkthrough: { label: "Walk me through it", icon: Presentation, state: "soon" },
+  simplify: { label: "Simplify", icon: Sparkles, state: "live" },
+  walkthrough: { label: "Walk me through it", icon: Presentation, state: "live" },
   ask: { label: "Ask a question", icon: MessageCircleQuestion, state: "soon" },
-  explainSimply: { label: "Explain more simply", icon: WandSparkles, state: "soon" },
-  moreDetails: { label: "More details", icon: ListPlus, state: "soon" },
+  explainSimply: { label: "Explain more simply", icon: WandSparkles, state: "live" },
+  moreDetails: { label: "More details", icon: ListPlus, state: "live" },
   writeNow: { label: "Write now", icon: PenLine, state: "soon" },
-} satisfies Record<string, Feature>;
+} as const satisfies Record<string, Feature>;
 
 export type FeatureId = keyof typeof features;
+/** Only these can have a "Soon" button. */
+export type SoonId = { [K in FeatureId]: (typeof features)[K]["state"] extends "soon" ? K : never }[FeatureId];
+export const isSoon = (id: FeatureId): id is SoonId => features[id].state === "soon";

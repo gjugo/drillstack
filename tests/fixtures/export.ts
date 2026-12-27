@@ -129,6 +129,35 @@ export const systemDesign = {
   docs,
 };
 
+/** A walkthrough as the old app kept it: actors by number, and empty values for nothing. */
+const walk = (key: string, text: string) => ({
+  name: key,
+  data: {
+    key,
+    kind: key.startsWith("q-") ? "q" : "tut",
+    title: "Title",
+    added,
+    diagrams: { components: diagram },
+    screens: [
+      { title: "The question", text, code: "", show: "", focus: [] },
+      { title: "The parts", text, show: "components", focus: ["user", "api"] },
+      {
+        title: "In order",
+        text,
+        code: "GET /",
+        visual: { type: "sequence", actors: ["Browser", "API"], messages: [{ from: 0, to: 1, text: "GET /", kind: "ok" }, { from: "API", to: 0, text: "200" }] },
+      },
+      {
+        title: "Tables",
+        text,
+        visual: { type: "tables", tables: [{ name: "orders", columns: [{ name: "id", type: "uuid", key: "" }] }], links: [] },
+      },
+      { title: "Layers", text, visual: { type: "stack", items: [{ label: "Edge", note: "" }, { label: "App", note: "runs" }] } },
+      { title: "Times", text, visual: { type: "timeline", items: [{ label: "Login", note: "a token" }, { label: "Later", note: "" }] } },
+    ],
+  },
+});
+
 const plan = (kind: string | undefined, ...ids: string[]) => ({
   name: "plan",
   data: {
@@ -208,6 +237,7 @@ export const exampleExport = (): ContentExport =>
     ],
     code: [plan(undefined, "java-01", "java-02", "react-01"), { name: "java-01", data: codeExample }],
     arch: [plan("business", "gcp-01", "aws-01"), { name: "aws-01", data: systemDesign }],
+    walks: [walk("q-design-o01", "How to design a shop."), walk("t-java-01", "How records work.")],
   });
 
 /** Enough questions for a whole day: 14 on what "java-01" teaches and 14 on design. */
@@ -226,5 +256,6 @@ export function fullExport(): ContentExport {
       questions: [...bulk("bulk-java", {}), ...bulk("bulk-design", { track: "design", topic: "Basics", syl: "design-01" })],
     },
   });
+  content.walks.push(...Array.from({ length: 14 }, (_, i) => walk(`q-bulk-java-${i}`, `Secret walkthrough bulk-java-${i}.`)));
   return content;
 }
