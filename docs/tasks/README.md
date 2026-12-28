@@ -20,7 +20,7 @@ Scheduled tasks at https://claude.ai/code/routines run the prompts every morning
 | Drillstack coding example | 04:40 |
 | Drillstack tutorials | 05:10 |
 | Drillstack questions | 06:30 |
-| Drillstack explanations | 07:15, after the others, so that it covers what they wrote. Not set up yet: allow `get_content` and `save_explanations` in the connector first |
+| Drillstack explanations | 07:15, after the others, so that it covers what they wrote |
 
 **A task holds a copy of its prompt.** A change in this folder reaches it only when you change the task too. The copy has one addition at the end of the first paragraph:
 
