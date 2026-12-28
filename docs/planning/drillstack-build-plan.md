@@ -305,7 +305,7 @@ The scheduled tasks connect to `https://<domain>/api/mcp` as a custom connector 
 |---|---|
 | `get_content_status` | Counts per track and what is missing next, per content type |
 | `get_examples` | One or two finished items of a type, as the standard for style and depth |
-| `get_content` | One item with its version, to explain it |
+| `get_content` | One item with its version and the explanations written for it, to explain it or to correct a text |
 | `find_similar_questions` | Existing questions on a topic, to avoid repeats |
 | `save_questions` | 1 to 20 questions; each is accepted or rejected on its own, with a reason |
 | `save_tutorial` | One tutorial |

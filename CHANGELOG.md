@@ -2,6 +2,11 @@
 
 One dated entry of 2–3 lines per implementation, newest first.
 
+## 2026-12-28: Written explanations can be read again
+
+`get_content` also returns the explanations saved for the present version of an item, with their status (live, draft or hidden).
+Until now nobody could correct one sentence through the MCP server without writing the whole text again.
+
 ## 2026-12-28: Explanations that fit a phone
 
 The prompt for the explanations limits code lines in walkthroughs to 37 characters and keeps the texts in sequence diagrams short, so that new ones need no sideways scrolling.
