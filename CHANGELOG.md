@@ -6,6 +6,7 @@ One dated entry of 2–3 lines per implementation, newest first.
 
 The prompt for the explanations limits code lines in walkthroughs to 37 characters and keeps the texts in sequence diagrams short, so that new ones need no sideways scrolling.
 The fifth daily task, "Drillstack explanations" at 07:15, is set up with this prompt.
+The tests close their databases now and need less than half the memory; the CI job had stalled in them.
 
 ## 2026-12-27: Explained once more, without an API
 
