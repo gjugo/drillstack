@@ -296,7 +296,8 @@ test("a Soon button only shows its hint", async ({ signedInPage: page }) => {
     await page.goto(path);
     page.on("request", (r) => r.method() === "POST" && posts.push(r.url()));
     await expect(async () => {
-      if (!(await page.getByText(hint).isVisible())) await page.getByRole("button", { name }).click({ force: true });
+      // By keyboard: a click needs `force` on an aria-disabled button, and then hits its neighbour while the page still moves
+      if (!(await page.getByText(hint).isVisible())) await page.getByRole("button", { name }).press("Enter");
       await expect(page.getByText(hint)).toBeVisible({ timeout: 500 });
     }).toPass();
     expect(page.url()).toContain(path);

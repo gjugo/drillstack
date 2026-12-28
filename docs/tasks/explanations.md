@@ -19,7 +19,7 @@ For a software engineer who is new to the topic. 90 to 150 words, no code:
 
 ## `walkthrough`: screen by screen
 
-Each screen is one step and builds on the one before, so that the reader never meets a term that was not explained. A title of at most 7 words, 25 to 60 words of text for a question and 45 to 90 for a tutorial or an open design question, and `code` of at most 12 lines where it helps.
+Each screen is one step and builds on the one before, so that the reader never meets a term that was not explained. A title of at most 7 words, 25 to 60 words of text for a question and 45 to 90 for a tutorial or an open design question, and `code` of at most 12 lines where it helps. Keep code lines to at most 37 characters and break longer ones, so that a phone shows them without scrolling.
 
 **Question, 3 to 5 screens.** The first says what the question is really asking and what to notice in it. The middle ones reason step by step to the answer; if the question has code, trace it with the actual values. One shows why the most tempting wrong option is wrong. The last gives the rule to remember in one sentence, with a tiny example.
 
@@ -30,7 +30,7 @@ Each screen is one step and builds on the one before, so that the reader never m
 **Pictures.** Use one where it explains better than words: on 1 or 2 screens of a question, on at least 3 of a tutorial. It shows the same example as the text.
 
 - `diagram` names one of the `diagrams` of the walkthrough, `focus` the boxes this screen is about. 4 to 11 boxes; put boxes that talk to each other next to each other, so that lines are short and do not cross. Phones show about two columns at once.
-- Besides that at most one of: `sequence` (who talks to whom, 2 to 4 actors with short names, 2 to 7 short messages), `model` (tables with their main columns), `stack` (layers from top to bottom), `timeline` (stages in time).
+- Besides that at most one of: `sequence` (who talks to whom, 2 to 4 actors with short names, 2 to 7 messages of up to about 25 characters, notes of 2 or 3 words), `model` (tables with their main columns), `stack` (layers from top to bottom), `timeline` (stages in time).
 
 ## `steps`: two texts for every step of a lesson
 
