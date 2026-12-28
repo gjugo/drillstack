@@ -30,7 +30,8 @@ const call = async <T>(name: string, input: object) => (await tools.find((tool) 
 const save = async (explanations: unknown[], options: object = {}) =>
   (await call<{ results: Saved[] }>("save_explanations", { explanations, ...options })).results;
 
-type Content = { sourceHash: string; variants: string[]; steps?: string[]; item: { body: Record<string, unknown> } };
+type Written = { variant: string; status: string; body: { steps: { title: string; simple: string }[] } };
+type Content = { sourceHash: string; variants: string[]; steps?: string[]; item: { body: Record<string, unknown> }; written: Written[] };
 const read = (type: string, id: string) => call<Content>("get_content", { type, id });
 const hashOf = async (type: string, id: string) => (await read(type, id)).sourceHash;
 
@@ -162,6 +163,29 @@ test("get_content knows only what readers can see", async () => {
   expect(await read("code", "java-02")).toMatchObject({ isError: true }); // planned
   await call("retire_content", { type: "question", id: "java-020", reason: "wrong" });
   expect(await read("question", "java-020")).toMatchObject({ isError: true });
+});
+
+test("get_content returns the written texts, so that one sentence can be corrected", async () => {
+  expect((await read("code", "java-01")).written).toEqual([]);
+  await save([await steps("code", "java-01")]);
+  const { sourceHash, written } = await read("code", "java-01");
+  expect(written).toMatchObject([{ variant: "steps", status: "live" }]);
+  const [{ variant, body }] = written;
+  const again = { type: "code", id: "java-01", variant, sourceHash, body };
+  expect((await save([again]))[0].result).toBe("unchanged");
+
+  body.steps[1].simple = "A better sentence.";
+  expect((await save([again], { replace: true }))[0].result).toBe("updated");
+  expect((await read("code", "java-01")).written[0].body.steps.map((s) => s.simple)).toEqual(["Simple Import", "A better sentence."]);
+});
+
+test("get_content names hidden texts and leaves out those of an older version", async () => {
+  await save([await simple()]);
+  await call("retire_content", { type: "explanation", id: "question:design-o01:simple", reason: "wrong" });
+  const written = async () => (await read("question", "design-o01")).written.map((w) => [w.variant, w.status]);
+  expect(await written()).toEqual([["simple", "retired"], ["walkthrough", "live"]]);
+  await correct();
+  expect(await written()).toEqual([]);
 });
 
 test("examples can be saved again as they are", async () => {

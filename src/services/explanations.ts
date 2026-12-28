@@ -110,12 +110,22 @@ export async function getSources(db: Database, only?: { type: SourceType; id: st
   ];
 }
 
-/** One item as the tool for Claude returns it. */
+/**
+ * One item as the tool for Claude returns it, with the texts written for its
+ * present version. Drafts and hidden ones are among them: they are not missing.
+ */
 export async function getSource(db: Database, type: SourceType, id: string) {
   const [source] = await getSources(db, { type, id });
   if (!source) return null;
   const { trackId, sourceHash, needed, steps, item } = source;
-  return { type, id, trackId, sourceHash, variants: needed, ...(steps && { steps }), item };
+  const { variant, status, body } = explanation;
+  const ids = possibleVariants[type].map((variant) => makeExplanationId(type, id, variant));
+  const written = await db
+    .select({ variant, status, body })
+    .from(explanation)
+    .where(and(inArray(explanation.id, ids), eq(explanation.sourceHash, sourceHash)))
+    .orderBy(variant);
+  return { type, id, trackId, sourceHash, variants: needed, ...(steps && { steps }), item, written };
 }
 
 /**
