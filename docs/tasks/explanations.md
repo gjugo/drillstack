@@ -17,7 +17,7 @@ Only for open system design questions. Readers see it with the model answer, bef
 - `flow`: the main path in 3 to 8 steps, in order. `from` and `to` are ids of boxes in `arch`, the same one twice for an internal step. `text` is one sentence.
 - `explanation`: 2 to 5 sections of 30 to 70 words, each with a title of at most 6 words: what decides the design, why the main choices, what fails and how the design reacts, the trade-off an interviewer will push on.
 
-Both diagrams have at most 3 columns, with the main path in the first two, because a phone shows about two. Edge labels have up to about 25 characters, notes of boxes 2 to 4 words.
+Both diagrams have at most 3 columns, with the main path in the first two, because a phone shows about two. A group lists all boxes inside it, and no other box may lie within that rectangle: the app leaves out the frame and the name of a group that breaks this. Edge labels have up to about 25 characters, notes of boxes 2 to 4 words.
 
 ## `simple`: the answer in simple words
 
