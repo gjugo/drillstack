@@ -52,6 +52,34 @@ export const stepTextsSchema = z.strictObject({
   steps: z.array(z.strictObject({ title: text, simple: text, details: text, code: code.optional() })).min(1),
 });
 
+/** A diagram with a useful number of boxes. The description tells it to the clients of the MCP server. */
+const sizedDiagram = (min: number, max: number) =>
+  diagramSchema
+    .refine(({ nodes }) => nodes.length >= min && nodes.length <= max, { path: ["nodes"], message: `must have ${min} to ${max} boxes` })
+    .describe(`${min} to ${max} boxes`);
+
+/** The model answer of an open design question in four parts. */
+export const breakdownSchema = z
+  .strictObject({
+    arch: sizedDiagram(4, 11), // the components and how they talk
+    // where the parts run
+    deploy: sizedDiagram(3, 11)
+      .refine(({ groups }) => groups.length > 0, { path: ["groups"], message: "must have at least one group, such as a zone or a region" })
+      .describe("3 to 11 boxes in at least one group, such as a zone or a region"),
+    // the main path in order; `from` and `to` are boxes of `arch`, the same one for an internal step
+    flow: z
+      .array(z.strictObject({ from: text, to: text, text }))
+      .min(3)
+      .max(8)
+      .describe("from and to are ids of boxes in arch, the same one for an internal step"),
+    explanation: z.array(z.strictObject({ title: text, text })).min(2).max(5),
+  })
+  .superRefine(({ arch, flow }, ctx) => {
+    flow.forEach(({ from, to }, i) => {
+      for (const id of new Set(missingBoxes(arch, [from, to]))) ctx.addIssue(issue(["flow", i], `box "${id}" does not exist`));
+    });
+  });
+
 const item = {
   id: text, // of the item that is explained
   sourceHash: text, // from get_content
@@ -62,12 +90,18 @@ export const explanationSchema = z.discriminatedUnion("variant", [
   z.strictObject({ ...item, type: question, variant: z.literal("simple"), body: simpleSchema }),
   z.strictObject({ ...item, type: z.enum(["question", "tutorial"]), variant: z.literal("walkthrough"), body: walkthroughSchema }),
   z.strictObject({ ...item, type: z.enum(["code", "design"]), variant: z.literal("steps"), body: stepTextsSchema }),
+  z.strictObject({ ...item, type: question, variant: z.literal("breakdown"), body: breakdownSchema }),
 ]);
 
 export type Walkthrough = z.infer<typeof walkthroughSchema>;
 export type Screen = z.infer<typeof screenSchema>;
 export type StepText = z.infer<typeof stepTextsSchema>["steps"][number];
-export type ExplanationBody = z.infer<typeof explanationSchema>["body"];
+export type Breakdown = z.infer<typeof breakdownSchema>;
+type Explanation = z.infer<typeof explanationSchema>;
+export type ExplanationBody = Explanation["body"];
+type VariantBody<E> = E extends Explanation ? Pick<E, "variant" | "body"> : never;
+/** A body with the variant that says which form it has. */
+export type ExplanationText = VariantBody<Explanation>;
 
 /** 'question:java-018' names an item among all types. */
 export const makeSourceKey = (type: string, id: string) => `${type}:${id}`;

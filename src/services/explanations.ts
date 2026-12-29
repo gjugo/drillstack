@@ -1,13 +1,22 @@
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
 
 import type { SourceType } from "@/config/settings";
-import { hashSource, makeExplanationId, makeSourceKey, stepTitles, type StepText, type Walkthrough } from "@/content/explanation";
+import {
+  hashSource,
+  makeExplanationId,
+  makeSourceKey,
+  stepTitles,
+  type Breakdown,
+  type ExplanationText,
+  type StepText,
+  type Walkthrough,
+} from "@/content/explanation";
 import type { Database } from "@/db/client";
 import { explanation, lesson, question, topic, tutorial } from "@/db/schema";
 import { possibleVariants, questionVariants, type Variant } from "@/domain/explanations";
 
 /** What readers get to see about one item. */
-export type Texts = { simple?: string; walkthrough?: Walkthrough; steps?: StepText[] };
+export type Texts = { simple?: string; walkthrough?: Walkthrough; steps?: StepText[]; breakdown?: Breakdown };
 
 type Question = typeof question.$inferSelect;
 type Tutorial = typeof tutorial.$inferSelect;
@@ -28,12 +37,14 @@ export async function getTexts(db: Database, type: SourceType, items: { id: stri
     : [];
   const hashes = new Map(items.map(({ id, hash }) => [id, hash]));
   const texts = new Map<string, Texts>(items.map(({ id }) => [id, {}]));
-  for (const { contentId, sourceHash, body } of rows) {
+  for (const { contentId, sourceHash, ...row } of rows) {
     if (hashes.get(contentId) !== sourceHash) continue;
     const own = texts.get(contentId)!;
-    if ("text" in body) own.simple = body.text;
-    else if ("screens" in body) own.walkthrough = body;
-    else own.steps = body.steps;
+    const { variant, body } = row as ExplanationText; // checked together when they were saved
+    if (variant === "simple") own.simple = body.text;
+    else if (variant === "walkthrough") own.walkthrough = body;
+    else if (variant === "steps") own.steps = body.steps;
+    else own.breakdown = body;
   }
   return texts;
 }

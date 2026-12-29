@@ -1,0 +1,2 @@
+ALTER TABLE "explanation" DROP CONSTRAINT "explanation_variant_check";--> statement-breakpoint
+ALTER TABLE "explanation" ADD CONSTRAINT "explanation_variant_check" CHECK ("explanation"."variant" in ('simple', 'walkthrough', 'steps', 'breakdown'));

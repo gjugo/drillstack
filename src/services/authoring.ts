@@ -162,6 +162,8 @@ export const saveExplanations = (items: unknown[], options: Options = {}, db: Da
         if (!source) throw new Error(`there is no ${contentType} ${contentId} that readers can see`);
         if (source.sourceHash !== sourceHash)
           throw new Error("this item has another version now; read it again with get_content");
+        if (variant === "breakdown" && !source.needed.includes(variant))
+          throw new Error("only open system design questions have a breakdown");
         if ("steps" in body) checkSteps(body.steps, source.steps ?? []);
         const decision = decide(stored?.sourceHash === sourceHash ? stored : undefined, row, options);
         checkId(row.id);

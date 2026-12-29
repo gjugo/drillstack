@@ -2,6 +2,11 @@
 
 One dated entry of 2–3 lines per implementation, newest first.
 
+## 2026-12-29: Design answers in four parts, as content
+
+Open system design questions can get a `breakdown`: architecture, deployment, flow and explanation, written through `save_explanations` and listed in the queue (ADR 0016).
+Drafts can be read on `/admin`. Readers see no change yet; the page follows. Migration `0009` allows the new variant.
+
 ## 2026-12-28: Written explanations can be read again
 
 `get_content` also returns the explanations saved for the present version of an item, with their status (live, draft or hidden).
