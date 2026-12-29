@@ -22,7 +22,7 @@ export const possibleVariants: Record<SourceType, readonly Variant[]> = {
 
 /** What is written for a question. The easier ones explain themselves with their reason, background and example. */
 export function questionVariants({ type, trackId, level }: { type: "choice" | "open"; trackId: string; level: number }): readonly Variant[] {
-  if (type === "open" && trackId === designTrack) return ["simple", "walkthrough", "breakdown"];
+  if (type === "open" && trackId === designTrack) return possibleVariants.question;
   if (type === "open" || trackId === designTrack) return ["simple", "walkthrough"];
   return level === hard ? ["walkthrough"] : [];
 }

@@ -52,26 +52,25 @@ export const stepTextsSchema = z.strictObject({
   steps: z.array(z.strictObject({ title: text, simple: text, details: text, code: code.optional() })).min(1),
 });
 
-/** A diagram with a useful number of boxes. The description tells it to the clients of the MCP server. */
-const sizedDiagram = (min: number, max: number) =>
+/** A diagram with a useful number of boxes. The description tells the clients of the MCP server. */
+const sizedDiagram = (min: number, max: number, about: string) =>
   diagramSchema
     .refine(({ nodes }) => nodes.length >= min && nodes.length <= max, { path: ["nodes"], message: `must have ${min} to ${max} boxes` })
-    .describe(`${min} to ${max} boxes`);
+    .describe(`${min} to ${max} boxes: ${about}`);
 
 /** The model answer of an open design question in four parts. */
 export const breakdownSchema = z
   .strictObject({
-    arch: sizedDiagram(4, 11), // the components and how they talk
-    // where the parts run
-    deploy: sizedDiagram(3, 11)
-      .refine(({ groups }) => groups.length > 0, { path: ["groups"], message: "must have at least one group, such as a zone or a region" })
-      .describe("3 to 11 boxes in at least one group, such as a zone or a region"),
-    // the main path in order; `from` and `to` are boxes of `arch`, the same one for an internal step
+    arch: sizedDiagram(4, 11, "the components and how they talk"),
+    deploy: sizedDiagram(3, 11, "where the parts run, with at least one group").refine(({ groups }) => groups.length > 0, {
+      path: ["groups"],
+      message: "must have at least one group, such as a zone or a region",
+    }),
     flow: z
       .array(z.strictObject({ from: text, to: text, text }))
       .min(3)
       .max(8)
-      .describe("from and to are ids of boxes in arch, the same one for an internal step"),
+      .describe("the main path in order; from and to are ids of boxes in arch, the same one for an internal step"),
     explanation: z.array(z.strictObject({ title: text, text })).min(2).max(5),
   })
   .superRefine(({ arch, flow }, ctx) => {
