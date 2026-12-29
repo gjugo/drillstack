@@ -12,7 +12,7 @@ Written 23 December 2026 for Claude Code, version 3: all features are built and 
 
 **Phase 6:** deployment to Vercel, production database, connection to the scheduled Claude tasks, and opening to other users.
 
-**Later (section 6):** live AI features: "Ask a question" and "Write now", which call Claude while the user waits. Until then their buttons are visible but disabled and marked "Soon". Simpler and longer explanations need no live call: they are written in advance. The app makes no Claude calls of its own and needs no Claude API key.
+**Later (section 6):** "Write now", a live AI feature that calls Claude while the user waits. Until then its button is visible but disabled and marked "Soon". "Ask a question" needs no call: it copies a prompt for the reader's own agent (ADR 0017). Simpler and longer explanations need no live call: they are written in advance. The app makes no Claude calls of its own and needs no Claude API key.
 
 **Out of scope for now:** payments, native mobile apps, teams, users writing their own questions, languages other than English.
 
@@ -344,11 +344,16 @@ Today the tasks follow one user's reading (`want` lists). With several users tha
 | Walk me through it | Open, design and level 3 questions after the answer, and tutorials | Screens with diagrams, sequences and table models |
 | Explain more simply, More details | Steps of coding examples and system designs | Simpler or longer version of one step |
 
-**Live AI features: later.** Build only the disabled buttons.
+**Asked elsewhere (ADR 0017).** "Ask a question" is on answered questions, missed questions in the result, tutorials, coding examples and system designs. The reader writes a question and copies a prompt that has the open item in it, then goes on in Claude, ChatGPT or another agent.
+
+- The prompts are pure functions in `src/domain` (`ask-prompt.ts`, `ask-lessons.ts`). The question stays in the browser: it is not sent, stored or logged.
+- The text of a tutorial or lesson is fetched when the dialog opens, through `src/services/ask.ts` with the access rules of the page.
+- The texts written in advance and everything about the user stay out of the prompt, except what they answered to this question.
+
+**Live AI features: later.** Build only the disabled button.
 
 | Button | Where it appears now, disabled | Later |
 |---|---|---|
-| Ask a question | Questions after answering, tutorials, coding examples, system designs | Chat that knows the open item |
 | Write now | Topics without a tutorial, planned lessons | Writes the item at once; until then the morning tasks do it |
 
 **Still included:** the steps of coding examples and system designs, with their diagrams and table models. They are finished content written by the scheduled tasks and need no live call.
@@ -357,7 +362,7 @@ Today the tasks follow one user's reading (`want` lists). With several users tha
 
 - One component, `SoonButton`, used everywhere. No placeholder routes and no dead code behind it.
 - Look: `outline` variant with a dashed border and muted text, the feature's icon, and a small "Soon" `Badge` inside the button. It must look different from a button that is disabled only for the moment, such as "Next" before an answer.
-- Behaviour: a native `disabled` button cannot be focused, so its hint would be lost on the keyboard. Use `aria-disabled="true"`, keep it focusable, and let a click or tap open a short `Popover`: "Ask a question is coming later." Do not rely on a tooltip alone, since phones have no hover.
+- Behaviour: a native `disabled` button cannot be focused, so its hint would be lost on the keyboard. Use `aria-disabled="true"`, keep it focusable, and let a click or tap open a short `Popover`: "Write now is coming later." Do not rely on a tooltip alone, since phones have no hover.
 - Readable in light and dark: text contrast at least 4.5:1. Do not simply lower the opacity.
 - At most one row of them per screen, below the active buttons, so that they never compete with "Next question".
 - One file, `config/features.ts`, lists the features and their state (`soon` or `live`).

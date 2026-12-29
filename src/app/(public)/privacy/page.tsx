@@ -29,6 +29,12 @@ export default function PrivacyPage() {
           network and per person; these counters hold no readable address.
         </p>
       </Part>
+      <Part title="Ask a question">
+        <p>
+          The app puts your question and the text of the page together as a prompt, in your browser. We do not receive or store your question. It
+          goes only where you paste it, and there the rules of that service apply.
+        </p>
+      </Part>
       <Part title="Why">
         <p>
           To give you the app you asked for: it chooses your next questions from your earlier answers (Article 6(1)(b) GDPR). Network

@@ -12,11 +12,11 @@ export type FeatureState = "soon" | "live";
 
 type Feature = { label: string; icon: LucideIcon; state: FeatureState };
 
-/** Help beyond the content itself. "live" texts are written in advance (ADR 0015); "soon" ones would need a live answer. */
+/** Help beyond the content itself. "live" texts are written in advance (ADR 0015), and `ask` makes a prompt to paste elsewhere (ADR 0017); "soon" ones would need a live answer. */
 export const features = {
   simplify: { label: "Simplify", icon: Sparkles, state: "live" },
   walkthrough: { label: "Walk me through it", icon: Presentation, state: "live" },
-  ask: { label: "Ask a question", icon: MessageCircleQuestion, state: "soon" },
+  ask: { label: "Ask a question", icon: MessageCircleQuestion, state: "live" },
   explainSimply: { label: "Explain more simply", icon: WandSparkles, state: "live" },
   moreDetails: { label: "More details", icon: ListPlus, state: "live" },
   writeNow: { label: "Write now", icon: PenLine, state: "soon" },

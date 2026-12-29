@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 
+import { AskAboutContent } from "@/components/ask-question";
 import { Helps } from "@/components/explanation/helps";
 import { Fold } from "@/components/fold";
 import { Steps } from "@/components/lesson/steps";
@@ -9,16 +10,15 @@ import { DraftNote } from "@/components/learning/draft-note";
 import { NextPart } from "@/components/learning/next-part";
 import { UndoButton } from "@/components/learning/undo-button";
 import { BandTitle, SectionPage } from "@/components/page";
-import { SoonRow } from "@/components/soon-row";
 import { Links, Prose, TextLink } from "@/components/text";
-import type { StepText } from "@/content/explanation";
+import { hashSource, type StepText } from "@/content/explanation";
 import type { LessonBody } from "@/content/lesson";
 import { cachedLesson } from "@/lib/cached";
 import { withDraft } from "@/lib/drafts";
 import { localDay } from "@/domain/day";
 import { requireUser } from "@/lib/session";
 import { getTracks } from "@/services/choices";
-import { getDoneOn, getLesson, getLessons, type LessonKind } from "@/services/learning";
+import { getDoneOn, getLesson, isOpenTo, type LessonKind } from "@/services/learning";
 import { getSettings } from "@/services/users";
 
 import { lessonMeta, lessonTexts } from "./lessons-screen";
@@ -66,13 +66,12 @@ export async function LessonFrame<B extends LessonBody>({ kind, params, lead, pa
   const found = await withDraft(user, await cachedLesson(kind, id), () => getLesson(kind, id, "draft"));
   if (!found) notFound();
   const { item: lesson, isDraft } = found;
-  const [tracks, doneOn, { quiet, timezone }, own] = await Promise.all([
+  const [tracks, doneOn, { quiet, timezone }, isOpen] = await Promise.all([
     getTracks(kind),
     getDoneOn(user.id, kind, id),
     getSettings(user.id),
-    user.isAnonymous ? getLessons(user.id, kind) : null,
+    isOpenTo(user, kind, id),
   ]);
-  const isOpen = !own || own.tracks.flatMap((t) => t.lessons).some((l) => l.id === id && l.isOpen);
   if (!isOpen) return <GuestLimit section={kind} href={lessonTexts[kind].href} />;
   const body = lesson.body as B;
   const { href, all, intro: about } = lessonTexts[kind];
@@ -100,7 +99,8 @@ export async function LessonFrame<B extends LessonBody>({ kind, params, lead, pa
             <Links items={body.similar} />
           </Fold>
         )}
-        <SoonRow features={["ask"]} />
+        {/* A new one for a corrected text, or it would keep the old one. */}
+        <AskAboutContent key={hashSource({ title: lesson.title, body })} kind={kind} id={id} />
         <TextLink href={href} className="mb-4 self-start">
           {all}
         </TextLink>
