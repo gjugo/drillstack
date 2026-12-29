@@ -1,7 +1,7 @@
 import { and, asc, count, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 
 import type { Mode } from "@/config/settings";
-import type { Walkthrough } from "@/content/explanation";
+import type { Breakdown, Walkthrough } from "@/content/explanation";
 import type { QuestionBody } from "@/content/question";
 import { getDb, type Database } from "@/db/client";
 import {
@@ -16,6 +16,7 @@ import {
   tutorial,
 } from "@/db/schema";
 import { addDays, localDay, type Day } from "@/domain/day";
+import { questionVariants } from "@/domain/explanations";
 import { isPlausible } from "@/domain/leaderboard";
 import {
   covers,
@@ -73,6 +74,7 @@ export type Solution = {
   /** Written in advance for some questions. */
   simple?: string;
   walkthrough?: Walkthrough;
+  breakdown?: Breakdown;
 };
 
 export type ScoredAnswer = {
@@ -264,7 +266,10 @@ async function getSolutions(db: Database, read: ReadTutorials, questions: Questi
   return new Map(questions.map((q) => [q.id, toSolution(q, read, texts.get(q.id)!)]));
 }
 
-function toSolution(q: Question, read: ReadTutorials, { simple, walkthrough }: Texts = {}): Solution {
+/** A question can move to another track and keep its version, and with it a breakdown that it should not show any more. */
+const canHaveParts = (q: Question) => questionVariants(q).includes("breakdown");
+
+function toSolution(q: Question, read: ReadTutorials, { simple, walkthrough, breakdown }: Texts = {}): Solution {
   const { answer: text, why, about, example, doc } = q.body;
   const source = read.find((t) => covers(t, q));
   return {
@@ -277,11 +282,21 @@ function toSolution(q: Question, read: ReadTutorials, { simple, walkthrough }: T
     tutorial: source ? { id: source.id, title: source.title } : null,
     simple,
     walkthrough,
+    breakdown: canHaveParts(q) ? breakdown : undefined,
   };
 }
 
-/** The answer before the user has judged it. What explains it comes with the score. */
-const getRevealed = async (db: Database, userId: string, q: Question) => toSolution(q, await getReadTutorials(db, userId));
+/**
+ * The answer before the user has judged it. What explains it comes with the
+ * score, except for a model answer in four parts: that is the answer itself,
+ * and its simple version belongs to it (ADR 0016).
+ */
+async function getRevealed(db: Database, userId: string, q: Question) {
+  const read = await getReadTutorials(db, userId);
+  if (!canHaveParts(q)) return toSolution(q, read);
+  const { breakdown, simple } = (await getTexts(db, "question", [{ id: q.id, hash: hashOf.question(q) }])).get(q.id)!;
+  return toSolution(q, read, breakdown && { breakdown, simple });
+}
 
 /**
  * The options as stored. If the question was corrected after the set had been
