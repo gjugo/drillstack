@@ -266,6 +266,9 @@ async function getSolutions(db: Database, read: ReadTutorials, questions: Questi
   return new Map(questions.map((q) => [q.id, toSolution(q, read, texts.get(q.id)!)]));
 }
 
+/** A question can move to another track and keep its version, and with it a breakdown that it should not show any more. */
+const canHaveParts = (q: Question) => questionVariants(q).includes("breakdown");
+
 function toSolution(q: Question, read: ReadTutorials, { simple, walkthrough, breakdown }: Texts = {}): Solution {
   const { answer: text, why, about, example, doc } = q.body;
   const source = read.find((t) => covers(t, q));
@@ -279,7 +282,7 @@ function toSolution(q: Question, read: ReadTutorials, { simple, walkthrough, bre
     tutorial: source ? { id: source.id, title: source.title } : null,
     simple,
     walkthrough,
-    breakdown,
+    breakdown: canHaveParts(q) ? breakdown : undefined,
   };
 }
 
@@ -290,7 +293,7 @@ function toSolution(q: Question, read: ReadTutorials, { simple, walkthrough, bre
  */
 async function getRevealed(db: Database, userId: string, q: Question) {
   const read = await getReadTutorials(db, userId);
-  if (!questionVariants(q).includes("breakdown")) return toSolution(q, read);
+  if (!canHaveParts(q)) return toSolution(q, read);
   const { breakdown, simple } = (await getTexts(db, "question", [{ id: q.id, hash: hashOf.question(q) }])).get(q.id)!;
   return toSolution(q, read, breakdown && { breakdown, simple });
 }

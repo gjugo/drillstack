@@ -104,6 +104,13 @@ test("an open question of another track is revealed as before", async () => {
   await saveBoth(); // the track is no part of the version, so both texts would still fit
   await db.update(question).set({ trackId: "java" }).where(eq(question.id, id));
   expect(await reveal()).toEqual(asBefore);
+  // The answer keeps its look after the score, and the simple version comes then.
+  const [{ id: sessionId }] = await db.select().from(quizSession);
+  const { solution } = await score(sessionId);
+  expect(solution).toMatchObject({ answer: "Model answer", simple });
+  expect(solution.breakdown).toBeUndefined();
+  const quiz = await getQuiz("ann", "mix", db);
+  expect(quiz.status === "finished" && quiz.misses.map((m) => [m.id, m.solution.simple, m.solution.breakdown])).toEqual([[id, simple, undefined]]);
 });
 
 test("a design flashcard is revealed as before", async () => {
