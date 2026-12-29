@@ -140,7 +140,8 @@ export const tools = [
     title: "Save explanations",
     description:
       "Saves 1 to 10 explanations, each accepted or rejected on its own. simple = the answer of a question in simple words, " +
-      "walkthrough = a question or tutorial screen by screen, steps = a simpler and a more detailed text for every step of a lesson. " +
+      "walkthrough = a question or tutorial screen by screen, steps = a simpler and a more detailed text for every step of a lesson, " +
+      "breakdown = the model answer of an open system design question in four parts. " +
       `sourceHash comes from get_content. ${rules}`,
     inputSchema: z.object({ explanations: z.array(described(explanationSchema)).min(1).max(10), replace }),
     readOnly: false,

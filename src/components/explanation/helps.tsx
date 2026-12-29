@@ -11,7 +11,7 @@ import type { Walkthrough as WalkthroughData } from "@/content/explanation";
 
 import { Walkthrough } from "./walkthrough";
 
-const titles = { simplify: "In simple words", explainSimply: "In simple words", moreDetails: "In more detail" };
+export const titles = { simplify: "In simple words", explainSimply: "In simple words", moreDetails: "In more detail" };
 
 type Text = { feature: keyof typeof titles; text: string; code?: string };
 

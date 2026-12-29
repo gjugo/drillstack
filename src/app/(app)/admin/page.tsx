@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 
 import { CodeBlock } from "@/components/code-block";
+import { Diagram } from "@/components/diagram/diagram";
+import { Flow } from "@/components/explanation/flow";
 import { ScreenContent } from "@/components/explanation/screen-content";
 import { Heading, Page, PageTitle } from "@/components/page";
 import { Explanation } from "@/components/quiz/solution";
@@ -8,7 +10,7 @@ import { Prose, TextLink } from "@/components/text";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import type { ContentType } from "@/config/settings";
-import type { ExplanationBody } from "@/content/explanation";
+import type { Breakdown, ExplanationBody } from "@/content/explanation";
 import type { QuestionBody } from "@/content/question";
 import { formatDay, localDay } from "@/domain/day";
 import { plural } from "@/lib/plural";
@@ -152,22 +154,47 @@ const DraftExplanation = ({ id, body }: { id: string; body: ExplanationBody }) =
       {"text" in body && <Prose>{body.text}</Prose>}
       {"screens" in body &&
         body.screens.map((screen, i) => (
-          <section key={i} className="flex flex-col gap-3 border-t pt-3">
-            <h4 className="font-extrabold">{screen.title}</h4>
+          <DraftPart key={i} title={screen.title}>
             <ScreenContent screen={screen} diagrams={body.diagrams} />
-          </section>
+          </DraftPart>
         ))}
       {"steps" in body &&
         body.steps.map(({ title, simple, details, code }, i) => (
-          <section key={i} className="flex flex-col gap-3 border-t pt-3">
-            <h4 className="font-extrabold">{title}</h4>
+          <DraftPart key={i} title={title}>
             <Prose>{simple}</Prose>
             <Prose>{details}</Prose>
             {code && <CodeBlock code={code} />}
-          </section>
+          </DraftPart>
         ))}
+      {"arch" in body && <DraftBreakdown {...body} />}
     </div>
   </details>
+);
+
+const DraftPart = ({ title, children }: { title: string; children: React.ReactNode }) => (
+  <section className="flex flex-col gap-3 border-t pt-3">
+    <h4 className="font-extrabold">{title}</h4>
+    {children}
+  </section>
+);
+
+const DraftBreakdown = ({ arch, deploy, flow, explanation }: Breakdown) => (
+  <>
+    <DraftPart title={`Architecture: ${arch.title}`}>
+      <Diagram diagram={arch} />
+    </DraftPart>
+    <DraftPart title={`Deployment: ${deploy.title}`}>
+      <Diagram diagram={deploy} />
+    </DraftPart>
+    <DraftPart title="Flow">
+      <Flow arch={arch} flow={flow} />
+    </DraftPart>
+    {explanation.map(({ title, text }, i) => (
+      <DraftPart key={i} title={title}>
+        <Prose>{text}</Prose>
+      </DraftPart>
+    ))}
+  </>
 );
 
 type ChangesProps = { rows: Awaited<ReturnType<typeof getRecentImports>>; timezone: string };
