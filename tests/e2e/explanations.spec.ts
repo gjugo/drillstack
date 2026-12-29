@@ -1,3 +1,9 @@
+import type { Page } from "@playwright/test";
+
+import type { Breakdown } from "@/content/explanation";
+import { explanation, question } from "@/db/schema";
+import { hashOf } from "@/services/explanations";
+
 import { clickUntil, expect, startMix, test } from "./fixtures";
 
 const phone = { width: 390, height: 700 };
@@ -158,3 +164,111 @@ test("a design question can be simplified after it was scored, and again in the 
   await simplify.click();
   await expect(page.getByText("A shop in simple words.")).toBeVisible();
 });
+
+const node = (id: string, label: string, col: number) => ({ id, label, note: "", kind: "compute" as const, row: 0, col });
+const lighthouse = {
+  id: "design-lighthouse",
+  prompt: "Design the lamp control of a lighthouse.",
+  body: { answer: "Two lamps watch each other, and the keeper hears of every change.", rubric: ["A second lamp", "The keeper is told"] },
+  simple: "A torch with a spare torch next to it.",
+  breakdown: {
+    arch: {
+      title: "Lamp control",
+      nodes: [node("sensor", "Light sensor", 0), node("control", "Lamp control", 1), node("lamp", "Main lamp", 2), node("spare", "Spare lamp", 3)],
+      edges: [{ from: "sensor", to: "control", label: "reports darkness" }],
+      groups: [],
+    },
+    deploy: {
+      title: "Tower and shore",
+      nodes: [node("tower", "Tower box", 0), node("shore", "Shore office", 1), node("phone", "Keeper phone", 2)],
+      edges: [{ from: "tower", to: "shore", label: "radio link" }],
+      groups: [{ label: "On the rock", nodes: ["tower"] }],
+    },
+    flow: [
+      { from: "sensor", to: "control", text: "The sensor says that night has come." },
+      { from: "control", to: "lamp", text: "The control lights the main lamp." },
+      { from: "control", to: "spare", text: "The spare takes over when the main lamp stays dark." },
+    ],
+    explanation: [
+      { title: "What decides it", text: "Ships must never see a dark tower." },
+      { title: "What fails", text: "A bulb burns out about once a year." },
+    ],
+  } satisfies Breakdown,
+};
+
+test("the model answer of a design question comes in four parts, and they stay after the score", async ({ signedInPage: page, user, db }) => {
+  const { id, prompt, body, simple, breakdown } = lighthouse;
+  // Retired, so that no other test comes across it; a set that holds it still asks it.
+  await db
+    .insert(question)
+    .values({ id, prompt, body, promptHash: id, topicId: "design-01", trackId: "design", tag: "Lamps", type: "open", level: 3, status: "retired" })
+    .onConflictDoNothing();
+  const text = { contentType: "question", contentId: id, sourceHash: hashOf.question({ prompt, body }) } as const;
+  await db
+    .insert(explanation)
+    .values([
+      { ...text, id: `question:${id}:simple`, variant: "simple", body: { text: simple } },
+      { ...text, id: `question:${id}:breakdown`, variant: "breakdown", body: breakdown },
+    ])
+    .onConflictDoNothing();
+  await startMix(db, user.id, [id]);
+
+  const sent: Promise<string>[] = [];
+  page.on("response", (r) => {
+    if (/html|x-component|json/.test(r.headers()["content-type"] ?? "")) sent.push(r.text().catch(() => ""));
+  });
+  const allSent = async () => (await Promise.all(sent)).join("\n");
+  const secrets = [body.answer, body.rubric[0], simple, "reports darkness", "radio link", breakdown.flow[0].text, breakdown.explanation[0].text];
+
+  await page.goto("/mix");
+  await expect(page.getByRole("button", { name: "Show model answer" })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  const before = await allSent();
+  expect(before).toContain(prompt); // the texts are the ones with the question
+  for (const secret of secrets) expect(before).not.toContain(secret);
+
+  await clickUntil(page, "Show model answer", () => expect(page.getByRole("tab", { name: "Architecture" })).toBeVisible({ timeout: 2000 }));
+  const after = await allSent();
+  for (const secret of secrets) expect(after).toContain(secret); // so they would have been found before
+  await expect(page.getByRole("button", { name: "Walk me through it" })).toHaveCount(0);
+  await seeAllParts(page);
+
+  await page.getByRole("checkbox", { name: "A second lamp" }).click();
+  await page.getByRole("button", { name: "Score my answer: 1 of 2" }).click();
+  const finish = page.getByRole("button", { name: "Finish" });
+  await expect(finish).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Explanation" })).toHaveAttribute("aria-selected", "true"); // where the reader was
+  await expect(page.getByRole("button", { name: "Simplify" })).toHaveCount(1);
+  await seeAllParts(page);
+  await finish.click();
+
+  await expect(page.getByRole("heading", { name: "0 of 1 right" })).toBeVisible();
+  await page.getByText(prompt).click();
+  await seeAllParts(page);
+  await expect(page.getByRole("button", { name: "Simplify" })).toHaveCount(1);
+});
+
+/** Opens each part, and Simplify on and off again in the last one. */
+async function seeAllParts(page: Page) {
+  const { breakdown, body } = lighthouse;
+  const panel = page.getByRole("tabpanel");
+  const show = (name: string) => page.getByRole("tab", { name }).click();
+  await show("Architecture");
+  await expect(panel.getByRole("img", { name: /^Lamp control: Light sensor to Lamp control, reports darkness/ })).toBeVisible();
+  await show("Deployment");
+  await expect(panel.getByRole("img", { name: /^Tower and shore: Tower box to Shore office, radio link/ })).toBeVisible();
+  await show("Flow");
+  await expect(panel.getByRole("listitem")).toHaveCount(3);
+  await expect(panel.getByText(breakdown.flow[2].text)).toBeVisible();
+  await show("Explanation");
+  const reason = panel.getByText(breakdown.explanation[0].text);
+  const inSimpleWords = panel.getByText(lighthouse.simple);
+  await expect(reason).toBeVisible();
+  await panel.getByRole("button", { name: "Simplify" }).click();
+  await expect(inSimpleWords).toBeVisible();
+  await expect(reason).toHaveCount(0);
+  await panel.getByRole("button", { name: "Simplify" }).click();
+  await expect(reason).toBeVisible();
+  await expect(inSimpleWords).toHaveCount(0);
+  await expect(panel.getByText(body.answer)).toBeHidden(); // in its fold
+}

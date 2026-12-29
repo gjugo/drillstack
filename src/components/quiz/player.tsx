@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { answerAction, revealAction } from "@/app/(app)/actions";
 import { CodeBlock } from "@/components/code-block";
+import { Breakdown } from "@/components/explanation/breakdown";
 import { ActionBar, BandTitle, SectionPage } from "@/components/page";
 import { pickPhrase, throwStars, useCelebration } from "@/components/progress/celebration";
 import { StepsBar } from "@/components/progress/steps-bar";
@@ -199,11 +200,17 @@ function SelfJudged({ question: q, sessionId, answered, isJudged, onJudge }: Pro
       </>
     );
 
+  // A text can be saved or hidden between the two, and what follows the score goes by the later one.
+  const { answer, breakdown, simple } = answered?.result.solution ?? revealed;
   return (
     <>
       {notes && <Prose className="border-2 border-input p-4 text-muted-foreground">{notes}</Prose>}
       <div ref={solution} tabIndex={-1} className="outline-none">
-        <Prose className="border-2 border-section p-4 text-lg">{revealed.answer}</Prose>
+        {breakdown ? (
+          <Breakdown breakdown={breakdown} answer={answer} simple={simple} />
+        ) : (
+          <Prose className="border-2 border-section p-4 text-lg">{answer}</Prose>
+        )}
       </div>
       {revealed.rubric && (
         <fieldset className="flex flex-col" disabled={isJudged}>

@@ -2,6 +2,11 @@
 
 One dated entry of 2–3 lines per implementation, newest first.
 
+## 2026-12-29: Design answers in four parts, for readers
+
+"Show model answer" on an open system design question brings the four parts and "Simplify", before the score; they stay after it and are in "Worth another look".
+Questions without a `breakdown` look and behave as before, and nothing of it leaves the server before the reader asks for the answer (ADR 0016).
+
 ## 2026-12-29: Design answers in four parts, as a component
 
 `Breakdown` shows a model answer as tabs: architecture, deployment, flow and explanation, with "Simplify" as a toggle on the last one. The tabs (`ui/tabs.tsx`) are new and work with the arrow keys.

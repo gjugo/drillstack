@@ -1,4 +1,5 @@
 import { CodeBlock } from "@/components/code-block";
+import { Breakdown } from "@/components/explanation/breakdown";
 import { Fold } from "@/components/fold";
 import { Heading } from "@/components/page";
 import { Prose } from "@/components/text";
@@ -17,7 +18,11 @@ export const Misses = ({ items }: Props) =>
         {items.map(({ id, prompt, code, solution }) => (
           <Fold key={id} title={prompt}>
             {code && <CodeBlock code={code} />}
-            <Prose className="font-bold">{solution.answer}</Prose>
+            {solution.breakdown ? (
+              <Breakdown breakdown={solution.breakdown} answer={solution.answer} simple={solution.simple} />
+            ) : (
+              <Prose className="font-bold">{solution.answer}</Prose>
+            )}
             <Explanation solution={solution} />
           </Fold>
         ))}
