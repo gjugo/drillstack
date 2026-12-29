@@ -2,6 +2,11 @@
 
 One dated entry of 2–3 lines per implementation, newest first.
 
+## 2026-12-29: No more previews
+
+Pull requests get no Vercel preview any more: nobody used them, and their database branches had filled Neon's free limit of 10, so every new one failed.
+The nine old branches are deleted, and `docs/deployment.md` says what to check before turning previews on again.
+
 ## 2026-12-28: Written explanations can be read again
 
 `get_content` also returns the explanations saved for the present version of an item, with their status (live, draft or hidden).

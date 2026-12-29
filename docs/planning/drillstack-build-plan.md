@@ -443,7 +443,6 @@ Environment variables: `DATABASE_URL`, `DATABASE_URL_UNPOOLED` (migrations), `BE
 |---|---|
 | Your computer | Postgres in Docker |
 | Automated tests | PGlite inside the test process, no Docker needed |
-| Vercel previews | A Neon branch, separate from production |
 | Production | The main Neon database |
 
 Use the standard `pg` driver with Drizzle, not Neon's own serverless driver. The same code then runs everywhere, and only `DATABASE_URL` changes.
@@ -579,11 +578,11 @@ Step 6a comes before phase 5; work through the other steps in order after it.
 | Topic | Decision |
 |---|---|
 | Hosting | The personal Vercel account on the Hobby plan, not the second account used for another website. The CLI keeps a separate login for it: `vercel --global-config ~/.vercel-drillstack`. Check `vercel whoami` before every change |
-| Deployments | The project is connected to the GitHub repository: a merge to `main` goes to production, a pull request gets a preview. Do not import the repository into Vercel before the 6a code is merged |
+| Deployments | The project is connected to the GitHub repository: a merge to `main` goes to production. Pull requests get no preview since 29 December 2026, see `docs/deployment.md`. Do not import the repository into Vercel before the 6a code is merged |
 | Address | `https://drillstack.eonideas.hr` since 26 December 2026. The free address `drillstack-app.vercel.app` sends its visitors on to it since step 6f |
-| E-mail | Resend, sending from `drillstack.eonideas.hr` (`EMAIL_FROM`) since 26 December 2026. Previews have no `EMAIL_FROM` and use `onboarding@resend.dev`, which delivers **only to the address of the Resend account itself** |
+| E-mail | Resend, sending from `drillstack.eonideas.hr` (`EMAIL_FROM`) since 26 December 2026. Without `EMAIL_FROM` the app uses `onboarding@resend.dev`, which delivers **only to the address of the Resend account itself** |
 | E-mail limits | Free plan: 100 e-mails a day, 3,000 a month, 3 domains |
-| Database limits | Neon's free plan: 10 branches. Every preview takes one and keeps it after the merge, so check for room before a pull request, see `docs/deployment.md` |
+| Database limits | Neon's free plan: 10 branches, see `docs/deployment.md` |
 | API key | Stored only in Vercel as a secret, never in the repository or in a chat |
 
 Registration was meant to stay closed until the open points of step 6d are done. The owner opened it earlier, on 26 December 2026.
