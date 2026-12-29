@@ -1,23 +1,23 @@
 # Deployment
 
-A merge to `main` goes to production, a pull request gets a preview with a database of its own. The reasons are in [ADR 0009](adr/0009-resend-for-mail-and-errors.md) and [ADR 0010](adr/0010-vercel-and-neon.md).
+A merge to `main` goes to production. A pull request gets [no preview](#previews-are-off). The reasons are in [ADR 0009](adr/0009-resend-for-mail-and-errors.md) and [ADR 0010](adr/0010-vercel-and-neon.md).
 
 ## Settings in Vercel
 
-| Setting | Production | Preview |
-|---|---|---|
-| `DATABASE_URL`, `DATABASE_URL_UNPOOLED` | from the Neon integration | from the Neon integration, a new branch for each preview. **Never set them by hand**: a preview would then change the real data |
-| `BETTER_AUTH_URL` | the public address, with `https://` | not set, the app takes the address of the branch |
-| `BETTER_AUTH_SECRET` | its own value: `openssl rand -base64 32` | another value |
-| `ADMIN_EMAIL` | the address of the Resend account | the same |
-| `RESEND_API_KEY` | the key | the key |
-| `EMAIL_FROM` | `Name <address>` at a domain verified in Resend | not set, the app uses `onboarding@resend.dev`, which reaches only the Resend account itself |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | from the Google Cloud console | not set: Google knows only the production address |
-| `REGISTRATION` | `open`: everybody can register. Not set: only invited people | not set |
-| `GUESTS` | `open` | not set |
-| `NEW_CONTENT` | not set: new content is visible at once. `draft` if the admin wants to release it first | not set |
-| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | from Cloudflare | not set |
-| `PRIVACY_CONTACT` | name and e-mail address for the privacy page and the terms; everybody can read them | not set |
+| Setting | Production |
+|---|---|
+| `DATABASE_URL`, `DATABASE_URL_UNPOOLED` | from the Neon integration. Never set them by hand |
+| `BETTER_AUTH_URL` | the public address, with `https://` |
+| `BETTER_AUTH_SECRET` | a random value: `openssl rand -base64 32` |
+| `ADMIN_EMAIL` | the address of the Resend account |
+| `RESEND_API_KEY` | the key |
+| `EMAIL_FROM` | `Name <address>` at a domain verified in Resend |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | from the Google Cloud console |
+| `REGISTRATION` | `open`: everybody can register. Not set: only invited people |
+| `GUESTS` | `open` |
+| `NEW_CONTENT` | not set: new content is visible at once. `draft` if the admin wants to release it first |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | from Cloudflare |
+| `PRIVACY_CONTACT` | name and e-mail address for the privacy page and the terms; everybody can read them |
 
 Never put these values into the repository or a chat. A change needs a new deployment.
 
@@ -42,18 +42,16 @@ Registration is open in production, so nobody needs an invitation. To close it, 
 
 While it is closed, only invited people can create an account ([ADR 0013](adr/0013-invitations-by-address.md)). Enter the address at `/admin/users` under "Invited", then tell the person to ask for a sign-in link with it: the app sends them nothing. Somebody who has tried the app as a guest opens the link in the same browser and keeps their progress.
 
-## Protecting previews
+## Previews are off
 
-The database branch of a preview may hold a copy of the real data, and this repository is public. Before the first pull request gets a preview, check in the project settings under Deployment Protection:
+Since 29 December 2026 a pull request gets no preview: nobody used them, and each one took a Neon branch that stayed after the merge, until the 10 of the free plan were used up. The setting is `previewDeploymentsDisabled` of the Vercel project. Pull requests are still tested by the GitHub job `check`.
 
-- **Vercel Authentication** is on for previews, so that only the team can open them.
-- **Git Fork Protection** is on, so that a pull request from a stranger's fork is not built without approval.
+Before turning previews on again:
 
-## Databases of previews
-
-Every pull request with a preview gets its own Neon branch, `preview/<git branch>`. It stays after the merge, and the free plan allows 10 branches with production. When they are used up, the preview fails with "Resource provisioning failed".
-
-Check before a pull request, in the Neon console under Branches or with `neon branches list --project-id <id>`. Delete only `preview/` branches whose pull request is merged or closed: never `main`, and never one with `_old_` in its name, which is a backup from a restore. Then deploy the failed preview again.
+- Turn on **Vercel Authentication** for previews and **Git Fork Protection**: the database branch of a preview may hold a copy of the real data, and this repository is public.
+- Never set `DATABASE_URL` for previews by hand: they would then change the real data. The Neon integration gives each one a branch, `preview/<git branch>`.
+- Previews need a `BETTER_AUTH_SECRET` of their own. Of the other settings above they get only `ADMIN_EMAIL` and `RESEND_API_KEY`.
+- Plan for the cleanup: after each merge the branch of the pull request has to be deleted in Neon, but never `main` or one with `_old_` in its name, which is a backup from a restore.
 
 ## Watching
 

@@ -2,6 +2,11 @@
 
 One dated entry of 2–3 lines per implementation, newest first.
 
+## 2026-12-29: No more previews
+
+Pull requests get no Vercel preview any more: nobody used them, and their database branches had filled Neon's free limit of 10, so every new one failed.
+The nine old branches are deleted, and `docs/deployment.md` says what to check before turning previews on again.
+
 ## 2026-12-29: Design answers in four parts, for readers
 
 "Show model answer" on an open system design question brings the four parts and "Simplify", before the score; they stay after it and are in "Worth another look".
