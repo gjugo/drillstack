@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import type { Breakdown } from "@/content/explanation";
+import { makeExplanationId, type Breakdown } from "@/content/explanation";
 import { explanation, question } from "@/db/schema";
 import { hashOf } from "@/services/explanations";
 
@@ -207,8 +207,8 @@ test("the model answer of a design question comes in four parts, and they stay a
   await db
     .insert(explanation)
     .values([
-      { ...text, id: `question:${id}:simple`, variant: "simple", body: { text: simple } },
-      { ...text, id: `question:${id}:breakdown`, variant: "breakdown", body: breakdown },
+      { ...text, id: makeExplanationId("question", id, "simple"), variant: "simple", body: { text: simple } },
+      { ...text, id: makeExplanationId("question", id, "breakdown"), variant: "breakdown", body: breakdown },
     ])
     .onConflictDoNothing();
   await startMix(db, user.id, [id]);
@@ -246,6 +246,10 @@ test("the model answer of a design question comes in four parts, and they stay a
   await page.getByText(prompt).click();
   await seeAllParts(page);
   await expect(page.getByRole("button", { name: "Simplify" })).toHaveCount(1);
+  // A fold in an open fold: its arrow says that it is closed itself.
+  const arrow = (title: string) => page.locator("summary", { hasText: title }).locator("svg");
+  await expect(arrow(prompt)).toHaveCSS("rotate", "180deg");
+  await expect(arrow("The answer in one paragraph")).toHaveCSS("rotate", "none");
 });
 
 /** Opens each part, and Simplify on and off again in the last one. */
