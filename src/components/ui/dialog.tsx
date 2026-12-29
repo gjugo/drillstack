@@ -47,8 +47,8 @@ function DialogContent({
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
-  /** `full` fills a phone and is a large window on a laptop. Open it with `useHistoryEntry`, or Back leaves the page. */
-  size?: "default" | "full"
+  /** `wide` has room for text and scrolls when it does not fit. `full` fills a phone and is a large window on a laptop. Open it with `useHistoryEntry`, or Back leaves the page. */
+  size?: "default" | "wide" | "full"
 }) {
   return (
     <DialogPortal>
@@ -59,6 +59,8 @@ function DialogContent({
           "fixed z-50 bg-popover text-base text-popover-foreground duration-100 ease-out outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           size === "default" &&
             "top-1/2 left-1/2 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 border-2 border-foreground p-5 sm:max-w-sm",
+          size === "wide" &&
+            "top-1/2 left-1/2 flex max-h-[calc(100%-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto border-2 border-foreground p-5 sm:max-w-xl",
           size === "full" &&
             "inset-0 flex flex-col border-foreground md:not-short:inset-x-0 md:not-short:inset-y-8 md:not-short:mx-auto md:not-short:max-w-3xl md:not-short:border-2",
           className

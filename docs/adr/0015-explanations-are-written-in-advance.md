@@ -1,7 +1,7 @@
 # 0015: Explanations are written in advance
 
 - Date: 2026-12-27
-- Status: accepted; the rule on when texts leave the server is changed by 0016
+- Status: accepted; the rule on when texts leave the server is changed by 0016, "Ask a question" by 0017
 
 ## Context
 

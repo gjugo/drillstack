@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { AskQuestion } from "@/components/ask-question";
 import { Heading, PageTitle } from "@/components/page";
 import { Breakdown } from "@/components/explanation/breakdown";
 import { Helps } from "@/components/explanation/helps";
@@ -18,6 +19,7 @@ import {
 import { features, isSoon, type FeatureId } from "@/config/features";
 import { sections } from "@/config/sections";
 import type { Breakdown as BreakdownData, Walkthrough } from "@/content/explanation";
+import { questionMaterial } from "@/domain/ask-prompt";
 
 export const metadata: Metadata = { title: "Style guide" };
 
@@ -116,6 +118,18 @@ const sampleBreakdown: BreakdownData = {
 };
 const sampleAnswer = "Scales send their weight to a mast once an hour. The mast passes batches on to a service, which stores them and calls the beekeeper when a hive suddenly gets lighter.";
 
+/** An answered question about beehives. */
+const sampleMaterial = questionMaterial({
+  type: "choice",
+  trackTitle: "System design",
+  tag: "Sensors",
+  level: 2,
+  prompt: "Why does the hive scale send one number an hour?",
+  options: ["To save the battery", "Bees dislike radio", "Weights never change", "The database is slow"],
+  solution: { answer: "To save the battery", why: "The radio uses far more power than the scale." },
+  given: { answer: { option: 1 }, isCorrect: false },
+});
+
 export default function StyleguidePage() {
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-10 p-4 sm:p-8">
@@ -179,6 +193,13 @@ export default function StyleguidePage() {
           Model answer without simple words
         </Heading>
         <Breakdown breakdown={sampleBreakdown} answer={sampleAnswer} />
+      </section>
+
+      <section aria-labelledby="ask" className="flex flex-col gap-4">
+        <Heading id="ask">
+          A prompt for another agent
+        </Heading>
+        <AskQuestion material={sampleMaterial} />
       </section>
 
       <section aria-labelledby="soon" className="flex flex-col gap-4">

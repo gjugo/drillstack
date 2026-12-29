@@ -6,18 +6,20 @@ import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { answerAction, revealAction } from "@/app/(app)/actions";
+import { AskQuestion } from "@/components/ask-question";
 import { CodeBlock } from "@/components/code-block";
 import { ActionBar, BandTitle, SectionPage } from "@/components/page";
 import { pickPhrase, throwStars, useCelebration } from "@/components/progress/celebration";
 import { StepsBar } from "@/components/progress/steps-bar";
 import { ReadAloud } from "@/components/read-aloud";
-import { SoonRow } from "@/components/soon-row";
 import { Prose } from "@/components/text";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
+import { questionLevelNames } from "@/config/labels";
 import type { SectionId } from "@/config/sections";
 import { combos } from "@/config/phrases";
+import { questionMaterial } from "@/domain/ask-prompt";
 import { formatDay } from "@/domain/day";
 import { focusTitle } from "@/lib/focus-title";
 import { scrollDown } from "@/lib/motion";
@@ -33,7 +35,7 @@ import { ReportButton } from "./report-button";
 import { Explanation, ModelAnswer } from "./solution";
 
 type Props = Extract<Quiz, { status: "question" }> & { section: SectionId; canReport: boolean };
-type Answered = { shown: Props; result: AnswerResult; given: GivenAnswer; phrase: string };
+type Answered = { shown: Props; result: AnswerResult; given: GivenAnswer; /** Of an open prompt; they stay in the browser. */ notes?: string; phrase: string };
 
 /**
  * One question after the other. An answered question stays on the screen until
@@ -71,13 +73,13 @@ export function QuizPlayer(props: Props) {
   );
 
   /** `from` is what was tapped; the stars come from there. */
-  function submit(given: GivenAnswer, from: Element) {
+  function submit(given: GivenAnswer, from: Element, notes?: string) {
     setSent(given);
     run(
       () => answerAction({ sessionId: props.sessionId, questionId: q.id, given }),
       (result) => {
         const kind = !result.isCorrect ? "wrong" : result.isComeback ? "comeback" : q.level === 3 ? "hard" : "right";
-        setAnswered({ shown: props, result, given, phrase: props.quiet ? "" : pickPhrase(kind) });
+        setAnswered({ shown: props, result, given, notes, phrase: props.quiet ? "" : pickPhrase(kind) });
         setHasMovedOn(false);
         combo.current = result.isCorrect ? combo.current + 1 : 0;
         celebrate(result.celebration, from);
@@ -117,7 +119,7 @@ export function QuizPlayer(props: Props) {
           <>
             <StepsBar done={shown.number - (isAnswered ? 0 : 1)} total={shown.total} />
             <p className="leading-snug font-medium" data-no-read>
-              {q.trackTitle} · {q.tag} · {["Easy", "Medium", "Hard"][q.level - 1]}
+              {q.trackTitle} · {q.tag} · {questionLevelNames[q.level]}
             </p>
             <BandTitle className="text-2xl leading-tight tracking-[-0.02em] text-pretty whitespace-pre-line lg:text-3xl">{q.prompt}</BandTitle>
           </>
@@ -168,7 +170,7 @@ function Options({ rightOption, options, answered, given, onChoose }: { rightOpt
 }
 
 /** Flashcards and open prompts: look at the answer, then judge yourself. */
-function SelfJudged({ question: q, sessionId, answered, isJudged, onJudge }: Props & { answered?: Answered; isJudged: boolean; onJudge: (given: GivenAnswer, from: Element) => void }) {
+function SelfJudged({ question: q, sessionId, answered, isJudged, onJudge }: Props & { answered?: Answered; isJudged: boolean; onJudge: (given: GivenAnswer, from: Element, notes?: string) => void }) {
   const { run, isPending } = useAction();
   const [revealed, setRevealed] = useState(q.solution);
   const [notes, setNotes] = useState("");
@@ -227,7 +229,7 @@ function SelfJudged({ question: q, sessionId, answered, isJudged, onJudge }: Pro
       {!answered && (
         <ActionBar>
           {isOpen ? (
-            <ScoreButton end={endOfChecklist} ticked={ticked.length} total={revealed.rubric?.length ?? 0} disabled={isJudged} onScore={(from) => onJudge({ ticked }, from)} />
+            <ScoreButton end={endOfChecklist} ticked={ticked.length} total={revealed.rubric?.length ?? 0} disabled={isJudged} onScore={(from) => onJudge({ ticked }, from, notes)} />
           ) : (
             <>
               <Button variant="outline" size="lg" className="flex-1" disabled={isJudged} onClick={(e) => onJudge({ knewIt: false }, e.currentTarget)}>
@@ -273,7 +275,7 @@ function showExplanation(explanation: Element, right: Element | null) {
 }
 
 function After({ rightOption, onNext, isMoving, ...answered }: Answered & { rightOption: React.RefObject<HTMLButtonElement | null>; onNext: () => void; isMoving: boolean }) {
-  const { result, phrase } = answered;
+  const { shown, result, given, notes, phrase } = answered;
   const next = useRef<HTMLButtonElement>(null);
   const explanation = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -295,7 +297,7 @@ function After({ rightOption, onNext, isMoving, ...answered }: Answered & { righ
               .join(" ")}
           </p>
         )}
-        <SoonRow features={["ask"]} />
+        <AskQuestion material={questionMaterial({ ...shown.question, solution: result.solution, given: { answer: given, isCorrect: result.isCorrect, notes } })} />
       </div>
       <ActionBar>
         <p aria-hidden className={cn("min-w-0 flex-1 text-lg leading-tight font-extrabold", result.isCorrect ? "text-success" : "text-destructive")}>

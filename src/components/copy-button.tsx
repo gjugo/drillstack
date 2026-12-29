@@ -4,23 +4,7 @@ import { Check, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-
-async function copy(text: string) {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    // The clipboard needs https or localhost; a phone in the same Wi-Fi has neither.
-    const area = document.createElement("textarea");
-    area.value = text;
-    area.className = "fixed opacity-0";
-    document.body.append(area);
-    area.select();
-    const done = document.execCommand("copy");
-    area.remove();
-    return done;
-  }
-}
+import { copyText } from "@/lib/copy-text";
 
 export function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
   const [result, setResult] = useState<string>();
@@ -31,7 +15,7 @@ export function CopyButton({ text, label = "Copy" }: { text: string; label?: str
   }, [result]);
   const Icon = result === "Copied" ? Check : Copy;
   return (
-    <Button variant="ghost" onClick={async () => setResult((await copy(text)) ? "Copied" : "Select it to copy")}>
+    <Button variant="ghost" onClick={async (e) => setResult((await copyText(text, e.currentTarget)) ? "Copied" : "Select it to copy")}>
       <Icon aria-hidden />
       <span aria-live="polite">{result ?? label}</span>
     </Button>

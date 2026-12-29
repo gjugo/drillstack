@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { CodeBlock } from "@/components/code-block";
+import { AskAboutContent } from "@/components/ask-question";
 import { Helps } from "@/components/explanation/helps";
 import { GuestLimit } from "@/components/learning/guest-limit";
 import { DraftNote } from "@/components/learning/draft-note";
@@ -12,7 +13,6 @@ import { PriorityToggle } from "@/components/learning/topic-controls";
 import { UndoButton } from "@/components/learning/undo-button";
 import { ReadAloud } from "@/components/read-aloud";
 import { ActionBar, BandTitle, SectionPage } from "@/components/page";
-import { SoonRow } from "@/components/soon-row";
 import { Label, Links, Prose, Terms, TextLink } from "@/components/text";
 import { topicLevelNames } from "@/config/labels";
 import { cachedTutorial } from "@/lib/cached";
@@ -89,7 +89,7 @@ export default async function TutorialPage({ params }: PageProps<"/tutorials/[id
         {(!user.isAnonymous || isDone) && <PriorityToggle topicId={topic.id} title={topic.title} state={topic.state} />}
         {isDone && next && <TextLink href={`/tutorials/${next.id}`}>Read another: {next.title}</TextLink>}
         <Helps walkthrough={tutorial.walkthrough} />
-        <SoonRow features={["ask"]} />
+        <AskAboutContent kind="tutorial" id={id} />
         <TextLink href="/tutorials" className="mb-2">
           All tutorials
         </TextLink>

@@ -8,6 +8,7 @@ import { areas, contentKinds, defaultTimezone, levels, maxReportLength, modes, q
 import { anyId as id, printable, topicId } from "@/content/common";
 import { runAction } from "@/lib/action";
 import { deleteAccount, deletionPhrase } from "@/services/account";
+import { getMaterial } from "@/services/ask";
 import { getAuth } from "@/services/auth";
 import { chooseTrack, setTopicState, startAccount } from "@/services/choices";
 import { UserError } from "@/services/errors";
@@ -63,6 +64,11 @@ export async function reopenAction(input: { kind: string; id: string }) {
   const result = await runAction(contentRef, input, ({ id: userId }, { kind, id }) => reopenContent(userId, kind, id));
   refresh();
   return result;
+}
+
+/** The text of a tutorial or lesson for a prompt. What the reader asks stays in the browser. */
+export async function materialAction(input: { kind: string; id: string }) {
+  return runAction(contentRef, input, (user, { kind, id }) => getMaterial(user, kind, id));
 }
 
 const trackInput = z.object({ area: z.enum(areas), trackId: id, isChosen: z.boolean() });

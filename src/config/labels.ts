@@ -7,6 +7,9 @@ export const topicLevelNames = {
   advanced: "Advanced",
 } as const;
 
+/** How hard a quiz question is. */
+export const questionLevelNames = { 1: "Easy", 2: "Medium", 3: "Hard" } as const;
+
 export const categoryNames: Record<string, string> = {
   ai: "AI system",
   business: "Business app",

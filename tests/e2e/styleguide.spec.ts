@@ -46,7 +46,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         ...(await page.locator("button[aria-disabled=true]").all()),
         ...(await page.locator("button[aria-disabled=true] > span").all()),
       ];
-      expect(texts).toHaveLength(5 + 5 + 2 + 2);
+      expect(texts).toHaveLength(5 + 5 + 1 + 1);
       for (const text of texts)
         expect
           .soft(await contrast(text), (await text.textContent()) ?? "")
@@ -76,9 +76,9 @@ test("the theme can be switched by hand", async ({ page }) => {
 
 test("a Soon button can be focused and explains itself", async ({ page }) => {
   await page.goto("/styleguide");
-  const button = page.getByRole("button", { name: /Ask a question/ });
+  const button = page.getByRole("button", { name: /Write now/ });
   await expect(button).toHaveAttribute("aria-disabled", "true");
-  const hint = page.getByText("Ask a question is coming later.");
+  const hint = page.getByText("Write now is coming later.");
   await expect(hint).toBeHidden();
   await button.focus();
   await expect(button).toBeFocused();

@@ -2,6 +2,11 @@
 
 One dated entry of 2–3 lines per implementation, newest first.
 
+## 2026-12-29: Ask a question, in your own agent
+
+"Ask a question" works on answered and missed questions, tutorials, coding examples and system designs: it copies a prompt with the question and the whole item, to paste into Claude, ChatGPT or another agent.
+The app makes no LLM call and neither sends nor stores the question (ADR 0017). "Write now" stays "Soon".
+
 ## 2026-12-29: No more previews
 
 Pull requests get no Vercel preview any more: nobody used them, and their database branches had filled Neon's free limit of 10, so every new one failed.

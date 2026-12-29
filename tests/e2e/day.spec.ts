@@ -289,9 +289,8 @@ test("another area can be chosen when the chosen one has no questions left", asy
 test("a Soon button only shows its hint", async ({ signedInPage: page }) => {
   const posts: string[] = [];
   for (const [path, name, hint] of [
-    ["/tutorials/java-01", /Ask a question/, "Ask a question is coming later."],
-    ["/coding/java-01", /Ask a question/, "Ask a question is coming later."],
     ["/tutorials", /Write now/, "Write now is coming later."],
+    ["/coding", /Write now/, "Write now is coming later."],
   ] as const) {
     await page.goto(path);
     page.on("request", (r) => r.method() === "POST" && posts.push(r.url()));

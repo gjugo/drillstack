@@ -298,15 +298,20 @@ async function getRevealed(db: Database, userId: string, q: Question) {
   return toSolution(q, read, breakdown && { breakdown, simple });
 }
 
+/** The stored options, or shuffled ones of the present version if the question was corrected. */
+function currentOptions(stored: string[] | null, q: Question) {
+  const fresh = shuffledOptions(q.body);
+  if (!fresh) return null; // an open prompt, even if it had options when the set was made
+  return stored?.length === fresh.length && fresh.every((o) => stored.includes(o)) ? stored : fresh;
+}
+
 /**
  * The options as stored. If the question was corrected after the set had been
  * made, they are shuffled again, or the right answer could be missing.
  */
 async function getOptions(db: Database, sessionId: string, item: { position: number; options: string[] | null }, q: Question) {
-  const fresh = shuffledOptions(q.body);
-  if (!fresh) return null; // an open prompt, even if it had options when the set was made
-  const isCurrent = item.options?.length === fresh.length && fresh.every((o) => item.options!.includes(o));
-  if (isCurrent) return item.options;
+  const fresh = currentOptions(item.options, q);
+  if (!fresh || fresh === item.options) return fresh;
   await db
     .update(sessionItem)
     .set({ options: fresh })
@@ -315,12 +320,34 @@ async function getOptions(db: Database, sessionId: string, item: { position: num
 }
 
 /** Missed questions with their answers, in this order. Only for questions that have been answered. */
-async function getMisses(db: Database, userId: string, ids: string[]) {
-  if (!ids.length) return [];
-  const [rows, read] = await Promise.all([db.select().from(question).where(inArray(question.id, ids)), getReadTutorials(db, userId)]);
-  const solutions = await getSolutions(db, read, rows);
-  const inOrder = ids.flatMap((id) => rows.find((q) => q.id === id) ?? []);
-  return inOrder.map((q) => ({ id: q.id, prompt: q.prompt, code: q.body.code, solution: solutions.get(q.id)! }));
+async function getMisses(db: Database, userId: string, items: Item[]) {
+  if (!items.length) return [];
+  const [rows, read] = await Promise.all([
+    db
+      .select({ question, trackTitle: track.title })
+      .from(question)
+      .innerJoin(track, eq(track.id, question.trackId))
+      .where(inArray(question.id, items.map((i) => i.questionId))),
+    getReadTutorials(db, userId),
+  ]);
+  const solutions = await getSolutions(db, read, rows.map((r) => r.question));
+  return items.flatMap((item) => {
+    const row = rows.find((r) => r.question.id === item.questionId);
+    if (!row) return [];
+    const { question: q, trackTitle } = row;
+    return {
+      id: q.id,
+      type: q.type,
+      trackTitle,
+      tag: q.tag,
+      level: q.level as QuestionLevel,
+      prompt: q.prompt,
+      code: q.body.code,
+      // Whoever turned a card saw no options.
+      options: item.revealedAt ? null : currentOptions(item.options, q),
+      solution: solutions.get(q.id)!,
+    };
+  });
 }
 
 /** Where the user stands today: before, during or after the set. */
@@ -377,7 +404,7 @@ export async function getQuiz(userId: string, kind: QuizKind, db: Database = get
   const [{ streak, pointsToday }, isLimited, misses] = await Promise.all([
     getTotals(db, userId, today),
     isGuest(userId, db),
-    getMisses(db, userId, missed.filter((i) => !i.isDraft).map((i) => i.questionId)),
+    getMisses(db, userId, missed.filter((i) => !i.isDraft)),
   ]);
   return {
     status: "finished" as const,

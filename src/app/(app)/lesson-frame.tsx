@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 
+import { AskAboutContent } from "@/components/ask-question";
 import { Helps } from "@/components/explanation/helps";
 import { Fold } from "@/components/fold";
 import { Steps } from "@/components/lesson/steps";
@@ -9,7 +10,6 @@ import { DraftNote } from "@/components/learning/draft-note";
 import { NextPart } from "@/components/learning/next-part";
 import { UndoButton } from "@/components/learning/undo-button";
 import { BandTitle, SectionPage } from "@/components/page";
-import { SoonRow } from "@/components/soon-row";
 import { Links, Prose, TextLink } from "@/components/text";
 import type { StepText } from "@/content/explanation";
 import type { LessonBody } from "@/content/lesson";
@@ -100,7 +100,7 @@ export async function LessonFrame<B extends LessonBody>({ kind, params, lead, pa
             <Links items={body.similar} />
           </Fold>
         )}
-        <SoonRow features={["ask"]} />
+        <AskAboutContent kind={kind} id={id} />
         <TextLink href={href} className="mb-4 self-start">
           {all}
         </TextLink>

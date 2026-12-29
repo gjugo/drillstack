@@ -1,6 +1,8 @@
+import { AskQuestion } from "@/components/ask-question";
 import { CodeBlock } from "@/components/code-block";
 import { Fold } from "@/components/fold";
 import { Heading } from "@/components/page";
+import { questionMaterial } from "@/domain/ask-prompt";
 import type { Quiz } from "@/services/quiz";
 
 import { Explanation, ModelAnswer } from "./solution";
@@ -13,11 +15,12 @@ export const Misses = ({ items }: Props) =>
     <section className="flex flex-col gap-3">
       <Heading size="sm">Worth another look</Heading>
       <div className="flex flex-col [&>details+details]:border-t-0">
-        {items.map(({ id, prompt, code, solution }) => (
-          <Fold key={id} title={prompt}>
-            {code && <CodeBlock code={code} />}
-            <ModelAnswer solution={solution} className="font-bold" />
-            <Explanation solution={solution} />
+        {items.map((item) => (
+          <Fold key={item.id} title={item.prompt}>
+            {item.code && <CodeBlock code={item.code} />}
+            <ModelAnswer solution={item.solution} className="font-bold" />
+            <Explanation solution={item.solution} />
+            <AskQuestion material={questionMaterial(item)} />
           </Fold>
         ))}
       </div>
