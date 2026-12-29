@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { cn } from "@/lib/utils";
+import { tabClass } from "@/components/ui/tab-class";
 
 /** Views of one page that each have an address of their own. */
 export function LinkTabs({ label, items }: { label: string; items: { href: string; label: string; isCurrent: boolean }[] }) {
@@ -11,7 +11,7 @@ export function LinkTabs({ label, items }: { label: string; items: { href: strin
           key={href}
           href={href}
           aria-current={isCurrent ? "page" : undefined}
-          className={cn("flex min-h-12 flex-1 items-center justify-center px-2 text-center leading-tight font-bold outline-current -outline-offset-4", isCurrent ? "bg-foreground text-background" : "hover:bg-muted active:bg-press")}
+          className={tabClass(isCurrent)}
         >
           {label}
         </Link>

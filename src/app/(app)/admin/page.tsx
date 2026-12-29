@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 
 import { CodeBlock } from "@/components/code-block";
 import { Diagram } from "@/components/diagram/diagram";
+import { Flow } from "@/components/explanation/flow";
 import { ScreenContent } from "@/components/explanation/screen-content";
-import { Stages } from "@/components/explanation/stages";
 import { Heading, Page, PageTitle } from "@/components/page";
 import { Explanation } from "@/components/quiz/solution";
 import { Prose, TextLink } from "@/components/text";
@@ -178,30 +178,24 @@ const DraftPart = ({ title, children }: { title: string; children: React.ReactNo
   </section>
 );
 
-function DraftBreakdown({ arch, deploy, flow, explanation }: Breakdown) {
-  const nameOf = (id: string) => arch.nodes.find((node) => node.id === id)!.label;
-  return (
-    <>
-      <DraftPart title={`Architecture: ${arch.title}`}>
-        <Diagram diagram={arch} />
+const DraftBreakdown = ({ arch, deploy, flow, explanation }: Breakdown) => (
+  <>
+    <DraftPart title={`Architecture: ${arch.title}`}>
+      <Diagram diagram={arch} />
+    </DraftPart>
+    <DraftPart title={`Deployment: ${deploy.title}`}>
+      <Diagram diagram={deploy} />
+    </DraftPart>
+    <DraftPart title="Flow">
+      <Flow arch={arch} flow={flow} />
+    </DraftPart>
+    {explanation.map(({ title, text }, i) => (
+      <DraftPart key={i} title={title}>
+        <Prose>{text}</Prose>
       </DraftPart>
-      <DraftPart title={`Deployment: ${deploy.title}`}>
-        <Diagram diagram={deploy} />
-      </DraftPart>
-      <DraftPart title="Flow">
-        <Stages
-          isTimeline
-          items={flow.map(({ from, to, text }) => ({ label: from === to ? nameOf(from) : `${nameOf(from)} → ${nameOf(to)}`, note: text }))}
-        />
-      </DraftPart>
-      {explanation.map(({ title, text }, i) => (
-        <DraftPart key={i} title={title}>
-          <Prose>{text}</Prose>
-        </DraftPart>
-      ))}
-    </>
-  );
-}
+    ))}
+  </>
+);
 
 type ChangesProps = { rows: Awaited<ReturnType<typeof getRecentImports>>; timezone: string };
 
