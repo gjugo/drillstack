@@ -7,6 +7,7 @@ import { contentImport, explanation, question, quizSession, sessionItem } from "
 import { tools } from "@/mcp/tools";
 import { releaseContent } from "@/services/authoring";
 import { getDrafts } from "@/services/content-status";
+import { getTexts, hashOf as versionOf } from "@/services/explanations";
 import { getLesson, getTutorial } from "@/services/learning";
 import { getQuiz, revealSolution, submitAnswer } from "@/services/quiz";
 
@@ -45,14 +46,41 @@ const steps = async (type: "code" | "design", id: string) => {
   return { type, id, variant: "steps", sourceHash, body: { steps: steps!.map((title) => ({ title, simple: `Simple ${title}`, details: `Details ${title}` })) } };
 };
 
+const breakdownBody = {
+  arch: {
+    title: "Parts of the shop",
+    nodes: ["web", "api", "queue", "db"].map((id, col) => ({ id, label: `The ${id}`, note: "", kind: "compute", row: 0, col })),
+    edges: [{ from: "web", to: "api", label: "orders" }],
+    groups: [],
+  },
+  deploy: {
+    title: "Two zones",
+    nodes: ["cdn", "zone-a", "zone-b"].map((id, col) => ({ id, label: `The ${id}`, note: "", kind: "edge", row: 0, col })),
+    edges: [],
+    groups: [{ label: "Region", nodes: ["zone-a", "zone-b"] }],
+  },
+  flow: [
+    { from: "web", to: "api", text: "Sends the order." },
+    { from: "api", to: "api", text: "Checks the stock." },
+    { from: "api", to: "db", text: "Stores the order." },
+  ],
+  explanation: [
+    { title: "What decides it", text: "Nothing is sold twice." },
+    { title: "What fails", text: "The queue fills up." },
+  ],
+};
+const breakdown = async (id = "design-o01", change: object = {}) => ({
+  type: "question", id, variant: "breakdown", sourceHash: await hashOf("question", id), body: { ...breakdownBody, ...change },
+});
+
 type Status = { tracks: Record<string, { needed: number; written: number }>; next: { type: string; id: string; variants: string[] }[] };
 const missing = async () => (await call<Status>("get_content_status", { type: "explanation" })).next.map((n) => `${n.type}:${n.id}:${n.variants}`);
 
 /** Corrects the answer of the open question, as a task with `replace` does. */
-async function correct(id = "design-o01") {
+async function correct(id = "design-o01", answer = "A corrected answer") {
   const [{ topicId, trackId, tutorialId, tag, type, level, prompt, body }] = await db.select().from(question).where(eq(question.id, id));
   const { results } = await call<{ results: Saved[] }>("save_questions", {
-    questions: [{ id, topicId, trackId, tutorialId, tag, type, level, prompt, body: { ...body, answer: "A corrected answer" } }],
+    questions: [{ id, topicId, trackId, tutorialId, tag, type, level, prompt, body: { ...body, answer } }],
     replace: true,
   });
   expect(results[0].result).toBe("updated");
@@ -106,12 +134,12 @@ test("after a correction the old texts are gone and asked for again", async () =
 
   await correct();
   expect(await shown()).toEqual([undefined, undefined]);
-  expect((await missing())[0]).toBe("question:design-o01:simple,walkthrough"); // before everything else
+  expect((await missing())[0]).toBe("question:design-o01:simple,walkthrough,breakdown"); // before everything else
 
   // Written for the old version, then for the new one. That needs no `replace`.
   expect((await save([old]))[0]).toMatchObject({ result: "rejected", detail: expect.stringContaining("another version") });
   expect((await save([await simple("design-o01", "New words.")]))[0].result).toBe("created");
-  expect((await missing())[0]).toBe("question:design-o01:walkthrough");
+  expect((await missing())[0]).toBe("question:design-o01:walkthrough,breakdown");
   expect(await shown()).toEqual(["New words.", undefined]);
 });
 
@@ -137,6 +165,39 @@ test("each one is accepted or rejected on its own, with a reason", async () => {
     { id: "explanation 7", result: "rejected", detail: expect.any(String) },
   ]);
   expect(await db.$count(contentImport, eq(contentImport.tool, "save_explanations"))).toBe(7);
+});
+
+test("only an open design question gets a breakdown, and its parts have to fit", async () => {
+  const misfit = await breakdown("design-o01", { flow: [...breakdownBody.flow, { from: "api", to: "cache", text: "Reads the price." }] });
+  const reason = "only open system design questions have a breakdown";
+  expect(await save([misfit, await breakdown("bulk-design-0"), await breakdown("java-020")])).toEqual([
+    { id: "question:design-o01:breakdown", result: "rejected", detail: 'body.flow.3: box "cache" does not exist' },
+    { id: "question:bulk-design-0:breakdown", result: "rejected", detail: reason },
+    { id: "question:java-020:breakdown", result: "rejected", detail: reason },
+  ]);
+  expect(await save([await breakdown()])).toEqual([{ id: "question:design-o01:breakdown", result: "created" }]);
+
+  // Open, but of another track
+  await db.update(question).set({ trackId: "java" }).where(eq(question.id, "design-o01"));
+  expect(await save([await breakdown()], { replace: true })).toEqual([{ id: "question:design-o01:breakdown", result: "rejected", detail: reason }]);
+});
+
+test("a breakdown is asked for, can be read again, and goes with a correction", async () => {
+  const queued = async () => (await missing()).find((item) => item.startsWith("question:design-o01"));
+  const shown = async () => {
+    const [q] = await db.select().from(question).where(eq(question.id, "design-o01"));
+    return (await getTexts(db, "question", [{ id: q.id, hash: versionOf.question(q) }])).get(q.id)!.breakdown;
+  };
+  await correct(); // the list is short, and corrected items lead it
+  expect(await queued()).toBe("question:design-o01:simple,walkthrough,breakdown");
+  await save([await breakdown()]);
+  expect(await queued()).toBe("question:design-o01:simple,walkthrough");
+  expect(await shown()).toEqual(breakdownBody);
+  expect((await read("question", "design-o01")).written).toContainEqual({ variant: "breakdown", status: "live", body: breakdownBody });
+
+  await correct("design-o01", "Corrected once more");
+  expect(await shown()).toBeUndefined();
+  expect(await queued()).toBe("question:design-o01:simple,walkthrough,breakdown");
 });
 
 test("the same again changes nothing, another text only on request", async () => {
@@ -189,9 +250,9 @@ test("get_content names hidden texts and leaves out those of an older version", 
 });
 
 test("examples can be saved again as they are", async () => {
-  await save([await simple(), await steps("code", "java-01"), await steps("design", "aws-01")]);
+  await save([await simple(), await breakdown(), await steps("code", "java-01"), await steps("design", "aws-01")]);
   const { examples } = await call<{ examples: { variant: string }[] }>("get_examples", { type: "explanation" });
-  expect(examples.map((e) => e.variant).sort()).toEqual(["simple", "steps", "walkthrough", "walkthrough"]);
+  expect(examples.map((e) => e.variant).sort()).toEqual(["breakdown", "simple", "steps", "walkthrough", "walkthrough"]);
   expect(new Set((await save(examples)).map((r) => r.result))).toEqual(new Set(["unchanged"]));
 });
 

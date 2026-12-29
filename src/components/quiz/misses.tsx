@@ -1,10 +1,9 @@
 import { CodeBlock } from "@/components/code-block";
 import { Fold } from "@/components/fold";
 import { Heading } from "@/components/page";
-import { Prose } from "@/components/text";
 import type { Quiz } from "@/services/quiz";
 
-import { Explanation } from "./solution";
+import { Explanation, ModelAnswer } from "./solution";
 
 type Props = { items: Extract<Quiz, { status: "finished" }>["misses"] };
 
@@ -17,7 +16,7 @@ export const Misses = ({ items }: Props) =>
         {items.map(({ id, prompt, code, solution }) => (
           <Fold key={id} title={prompt}>
             {code && <CodeBlock code={code} />}
-            <Prose className="font-bold">{solution.answer}</Prose>
+            <ModelAnswer solution={solution} className="font-bold" />
             <Explanation solution={solution} />
           </Fold>
         ))}

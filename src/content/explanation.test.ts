@@ -1,12 +1,14 @@
 import { expect, test } from "vitest";
+import type { z } from "zod";
 
 import { sourceTypes } from "@/config/settings";
 import { possibleVariants, variants } from "@/domain/explanations";
 
-import { explanationSchema, hashSource, walkthroughSchema } from "./explanation";
+import { breakdownSchema, explanationSchema, hashSource, walkthroughSchema } from "./explanation";
 
 const screen = (change: object = {}) => ({ title: "Title", text: "Text", ...change });
-const problems = (body: object) => walkthroughSchema.safeParse(body).error?.issues.map((i) => `${i.path.join(".")}: ${i.message}`) ?? [];
+const problems = (body: object, schema: z.ZodType = walkthroughSchema) =>
+  schema.safeParse(body).error?.issues.map((i) => `${i.path.join(".")}: ${i.message}`) ?? [];
 const node = (id: string, col: number) => ({ id, label: id, note: "", kind: "compute", row: 0, col });
 const diagrams = { parts: { title: "Parts", nodes: [node("a", 0), node("b", 1)], edges: [{ from: "a", to: "b" }], groups: [] } };
 
@@ -34,6 +36,44 @@ test("a walkthrough has at least three screens, in plain text", () => {
   expect(problems({ screens: [screen(), screen({ text: "Use **bold**" }), screen()] })[0]).toContain("without Markdown");
 });
 
+const line = (count: number) => ({
+  title: "Line",
+  nodes: Array.from({ length: count }, (_, i) => node(`n${i}`, i)),
+  edges: [{ from: "n0", to: "n1" }],
+  groups: [] as object[],
+});
+const flowStep = { from: "n0", to: "n1", text: "Asks" };
+const breakdown = (change: object = {}) => ({
+  arch: line(4),
+  deploy: { ...line(3), groups: [{ label: "Zone", nodes: ["n0"] }] },
+  flow: [flowStep, { from: "n1", to: "n1", text: "Checks" }, { from: "n1", to: "n3", text: "Stores" }],
+  explanation: [{ title: "Why", text: "Because" }, { title: "Trade-off", text: "- Speed\n- Cost" }],
+  ...change,
+});
+const breakdownProblems = (change?: object) => problems(breakdown(change), breakdownSchema);
+
+test("a breakdown has two diagrams, a flow and an explanation", () => {
+  expect(breakdownProblems()).toEqual([]);
+});
+
+test("the flow of a breakdown names only boxes of its architecture", () => {
+  expect(breakdownProblems({ flow: [flowStep, { ...flowStep, to: "cache" }, { ...flowStep, from: "cdn", to: "cdn" }] })).toEqual([
+    'flow.1: box "cache" does not exist',
+    'flow.2: box "cdn" does not exist',
+  ]);
+  expect(breakdownProblems({ arch: { ...line(4), edges: [{ from: "n0", to: "cache" }] } })).toEqual(['arch.edges.0: box "cache" does not exist']);
+});
+
+test("the parts of a breakdown have a useful size", () => {
+  expect(breakdownProblems({ arch: line(3), flow: [flowStep, flowStep, flowStep] })).toEqual(["arch.nodes: must have 4 to 11 boxes"]);
+  expect(breakdownProblems({ arch: line(12) })).toEqual(["arch.nodes: must have 4 to 11 boxes"]);
+  expect(breakdownProblems({ deploy: { ...line(2), groups: [{ label: "Zone", nodes: ["n0"] }] } })).toEqual(["deploy.nodes: must have 3 to 11 boxes"]);
+  expect(breakdownProblems({ deploy: line(3) })).toEqual(["deploy.groups: must have at least one group, such as a zone or a region"]);
+  expect(breakdownProblems({ flow: [flowStep, flowStep] })).toEqual([expect.stringMatching(/^flow: .*>=3 items/)]);
+  expect(breakdownProblems({ explanation: [{ title: "Why", text: "Because" }] })).toEqual([expect.stringMatching(/^explanation: .*>=2 items/)]);
+  expect(breakdownProblems({ simpleArch: line(4) })).toEqual([expect.stringContaining('"simpleArch"')]);
+});
+
 test("each type has its own variants", () => {
   const item = { id: "x", sourceHash: "h" };
   const isValid = (type: string, variant: string, body: object) => explanationSchema.safeParse({ ...item, type, variant, body }).success;
@@ -42,6 +82,8 @@ test("each type has its own variants", () => {
   expect(isValid("question", "simple", { text: "Simple" })).toBe(true);
   expect(isValid("tutorial", "walkthrough", walkthrough)).toBe(true);
   expect(isValid("design", "steps", steps)).toBe(true);
+  expect(isValid("question", "breakdown", breakdown())).toBe(true);
+  expect(isValid("design", "breakdown", breakdown())).toBe(false);
   expect(isValid("tutorial", "simple", { text: "Simple" })).toBe(false);
   expect(isValid("code", "walkthrough", walkthrough)).toBe(false);
   expect(isValid("question", "steps", steps)).toBe(false);
@@ -55,7 +97,8 @@ test("the hash follows the content, not the order of its keys", () => {
 
 test("what can be saved for a type is what readers can be shown", () => {
   const screens = [screen(), screen(), screen()];
-  const bodies = { simple: { text: "Text" }, walkthrough: { screens }, steps: { steps: [{ title: "Title", simple: "Text", details: "Text" }] } };
+  const steps = [{ title: "Title", simple: "Text", details: "Text" }];
+  const bodies = { simple: { text: "Text" }, walkthrough: { screens }, steps: { steps }, breakdown: breakdown() };
   for (const type of sourceTypes)
     for (const variant of variants) {
       const { success } = explanationSchema.safeParse({ type, id: "x", variant, sourceHash: "x", body: bodies[variant] });

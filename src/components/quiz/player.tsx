@@ -30,7 +30,7 @@ import type { AnswerResult } from "@/services/today";
 
 import { AnswerOption } from "./answer-option";
 import { ReportButton } from "./report-button";
-import { Explanation } from "./solution";
+import { Explanation, ModelAnswer } from "./solution";
 
 type Props = Extract<Quiz, { status: "question" }> & { section: SectionId; canReport: boolean };
 type Answered = { shown: Props; result: AnswerResult; given: GivenAnswer; phrase: string };
@@ -203,7 +203,8 @@ function SelfJudged({ question: q, sessionId, answered, isJudged, onJudge }: Pro
     <>
       {notes && <Prose className="border-2 border-input p-4 text-muted-foreground">{notes}</Prose>}
       <div ref={solution} tabIndex={-1} className="outline-none">
-        <Prose className="border-2 border-section p-4 text-lg">{revealed.answer}</Prose>
+        {/* A text can be saved or hidden between the two, and what follows the score goes by the later one. */}
+        <ModelAnswer solution={answered?.result.solution ?? revealed} className="border-2 border-section p-4 text-lg" />
       </div>
       {revealed.rubric && (
         <fieldset className="flex flex-col" disabled={isJudged}>

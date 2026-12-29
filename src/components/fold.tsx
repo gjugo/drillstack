@@ -10,10 +10,11 @@ export function Fold({ title, open, children }: Props) {
   // A choice inside refreshes the page, and that must not close the fold under the user's finger.
   const [isOpenAtFirst] = useState(open);
   return (
-    <details className="group/fold border-y details-content:opacity-0 details-content:transition-opacity open:details-content:opacity-100" open={isOpenAtFirst}>
+    <details className="border-y details-content:opacity-0 details-content:transition-opacity open:details-content:opacity-100" open={isOpenAtFirst}>
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 py-2 font-bold [&::-webkit-details-marker]:hidden">
         <span className="min-w-0">{title}</span>
-        <ChevronDown aria-hidden className="size-5 shrink-0 transition-transform group-open/fold:rotate-180" />
+        {/* Only its own fold turns it, not an open one around that. */}
+        <ChevronDown aria-hidden className="size-5 shrink-0 transition-transform [[open]>summary>&]:rotate-180" />
       </summary>
       <div className="flex flex-col gap-4 pt-1 pb-5">{children}</div>
     </details>

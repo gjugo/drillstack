@@ -1,12 +1,23 @@
-Write up to 15 explanations for Drillstack, an app in which experienced software engineers practise for interviews a little every day. Readers open them with the buttons "Simplify", "Walk me through it", "Explain more simply" and "More details" when an item did not click the first time. Use the tools of the MCP server "drillstack".
+Write up to 15 explanations for Drillstack, an app in which experienced software engineers practise for interviews a little every day. Readers open them with the buttons "Simplify", "Walk me through it", "Explain more simply" and "More details" when an item did not click the first time. The model answer of an open system design question is shown in the four parts of its `breakdown`. Use the tools of the MCP server "drillstack".
 
 ## Steps
 
 1. Call `get_content_status` with type `explanation`. `next` lists the items that lack a text and which `variants`. Work from the top.
 2. Call `get_examples` with type `explanation`. Match their style and depth. If there are none yet, follow the rules below.
 3. For each item call `get_content`. It returns the texts to explain, the `sourceHash` and, for lessons, the titles of the `steps`.
-4. Write all missing variants of the item and save them with `save_explanations`, with that `sourceHash`.
-5. Repeat from step 1 until 15 texts are saved or `next` is empty. All steps of one lesson count as one text. An empty list is a good result: report it and stop.
+4. Write all missing variants of the item and save them with `save_explanations`, with that `sourceHash`. Write `breakdown` first, then `simple`, then `walkthrough`, so that each builds on the one before. What exists already is under `written`: read it first.
+5. Repeat from step 1 until 15 texts are saved or `next` is empty. All steps of one lesson count as one text, and so does a breakdown. An empty list is a good result: report it and stop.
+
+## `breakdown`: the model answer in four parts
+
+Only for open system design questions. Readers see it with the model answer, before they judge their own. It never contradicts that answer, and `flow` and `explanation` together cover every point of the rubric.
+
+- `arch`: the components and how they talk, 4 to 11 boxes.
+- `deploy`: where the parts run, 3 to 11 boxes. `groups` has at least one entry and names real places: zones, regions, managed services, the edge. It is not the architecture again with frames around it.
+- `flow`: the main path in 3 to 8 steps, in order. `from` and `to` are ids of boxes in `arch`, the same one twice for an internal step. `text` is one sentence.
+- `explanation`: 2 to 5 sections of 30 to 70 words, each with a title of at most 6 words: what decides the design, why the main choices, what fails and how the design reacts, the trade-off an interviewer will push on.
+
+Both diagrams have at most 3 columns, with the main path in the first two, because a phone shows about two. A group lists all boxes inside it, and no other box may lie within that rectangle: the app leaves out the frame and the name of a group that breaks this. Edge labels have up to about 25 characters, notes of boxes 2 to 4 words.
 
 ## `simple`: the answer in simple words
 
@@ -23,7 +34,7 @@ Each screen is one step and builds on the one before, so that the reader never m
 
 **Question, 3 to 5 screens.** The first says what the question is really asking and what to notice in it. The middle ones reason step by step to the answer; if the question has code, trace it with the actual values. One shows why the most tempting wrong option is wrong. The last gives the rule to remember in one sentence, with a tiny example.
 
-**Open design question, 7 to 9 screens.** What decides everything, with a small estimate in numbers; the whole picture as a diagram; the main path through it, with `focus`; the critical moment as a `sequence`; the data as a `model` when something is stored; what fails and how the design reacts; trade-offs and what an interviewer will push on; a recap in 3 or 4 short lines. Cover every point of the rubric.
+**Open system design question, 5 to 7 screens.** Its breakdown holds the whole picture and the main path, so do not repeat them; cover what the four parts leave out. What decides everything, with a small estimate in numbers; the critical moment as a `sequence`; the data as a `model` when something is stored; what fails, step by step, and how the design reacts; trade-offs and what an interviewer will push on, deeper than in the breakdown; a recap in 3 or 4 short lines. If the question has no breakdown because yours was rejected, add the whole picture as a diagram and the main path through it, with `focus`. Walkthroughs that exist already stay as they are.
 
 **Tutorial, 7 to 9 screens.** Start with a concrete situation with names and values, and keep that one example throughout. One idea per screen, at least 5 of them with code, configuration, a request or a small scenario. One screen on the most common mistake and how to recognise it, one on how to check it in practice. End with 3 or 4 short points to remember. Go deeper than the tutorial and do not repeat its sentences.
 
