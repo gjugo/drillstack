@@ -187,7 +187,7 @@ const DraftBreakdown = ({ arch, deploy, flow, explanation }: Breakdown) => (
       <Diagram diagram={deploy} />
     </DraftPart>
     <DraftPart title="Flow">
-      <Flow breakdown={{ arch, flow }} />
+      <Flow arch={arch} flow={flow} />
     </DraftPart>
     {explanation.map(({ title, text }, i) => (
       <DraftPart key={i} title={title}>

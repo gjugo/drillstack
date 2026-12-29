@@ -8,9 +8,9 @@ export const Tabs = ({ className, ...props }: TabsPrimitive.Root.Props) => (
   <TabsPrimitive.Root data-slot="tabs" className={cn("flex flex-col gap-5", className)} {...props} />
 );
 
-/** One row, and two columns on a phone. The arrow keys show the next tab at once. */
+/** One row. The arrow keys show the next tab at once. */
 export const TabsList = ({ className, ...props }: TabsPrimitive.List.Props) => (
-  <TabsPrimitive.List data-slot="tabs-list" activateOnFocus className={cn("grid grid-cols-2 border-2 border-foreground sm:flex", className)} {...props} />
+  <TabsPrimitive.List data-slot="tabs-list" activateOnFocus className={cn("flex border-2 border-foreground", className)} {...props} />
 );
 
 export const Tab = ({ className, ...props }: Omit<TabsPrimitive.Tab.Props, "className"> & { className?: string }) => (

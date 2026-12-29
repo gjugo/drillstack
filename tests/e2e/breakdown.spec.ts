@@ -48,8 +48,7 @@ test("each tab shows its part, and only that one", async ({ page }) => {
 });
 
 test("the keyboard alone is enough", async ({ page }) => {
-  const { tab, show, panel } = await open(page);
-  await show("Architecture"); // selected from the start, so this only gives it the focus
+  const { tab, panel } = await open(page);
   await expect(async () => {
     await tab("Architecture").focus();
     await page.keyboard.press("ArrowRight");

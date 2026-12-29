@@ -11,6 +11,7 @@ import { features } from "@/config/features";
 import type { Breakdown as BreakdownData } from "@/content/explanation";
 
 import { Flow } from "./flow";
+import { titles } from "./helps";
 
 const { label, icon: Icon } = features.simplify;
 
@@ -26,17 +27,18 @@ export function Breakdown({ breakdown, answer, simple }: Props) {
   const [isSimple, setIsSimple] = useState(false);
   return (
     <Tabs value={part} onValueChange={setPart}>
-      <TabsList aria-label="Parts of the model answer">
+      <TabsList aria-label="Parts of the model answer" className="grid grid-cols-2 sm:flex">
         {Object.entries(parts).map(([id, name]) => (
           <Tab key={id} value={id}>
             {name}
           </Tab>
         ))}
       </TabsList>
-      {/* Only the current part is on the page: "Read aloud" would read the others. */}
+      {/* Only the current part is on the page: "Read aloud" would read the others. One panel with a key,
+          because of two the old one would stay for a frame below the new one. */}
       <TabsPanel key={part} value={part}>
         {(part === "arch" || part === "deploy") && <Diagram diagram={breakdown[part]} />}
-        {part === "flow" && <Flow breakdown={breakdown} />}
+        {part === "flow" && <Flow arch={breakdown.arch} flow={breakdown.flow} />}
         {part === "explanation" && (
           <>
             {simple && (
@@ -46,7 +48,7 @@ export function Breakdown({ breakdown, answer, simple }: Props) {
               </Toggle>
             )}
             {simple && isSimple ? (
-              <Section title="In simple words" text={simple} />
+              <Section title={titles.simplify} text={simple} />
             ) : (
               breakdown.explanation.map((section, i) => <Section key={i} {...section} />)
             )}
