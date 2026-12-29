@@ -120,5 +120,6 @@ export function AskAboutContent({ kind, id }: { kind: ContentKind; id: string })
     }
   }
 
-  return <AskQuestion material={material} problem={problem} onOpen={load} />;
+  // Closed and opened again, it can be asked for twice: one that failed says nothing about the text that came.
+  return <AskQuestion material={material} problem={material ? undefined : problem} onOpen={load} />;
 }

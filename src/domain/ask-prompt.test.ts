@@ -53,7 +53,7 @@ test("a question with a fence that never ends stays inside its quote", () => {
 // questions -----------------------------------------------------------------
 
 test("a multiple-choice question comes with its options, the right one, the choice and the reasons", () => {
-  expect(questionMaterial({ ...choice, given: { answer: { option: 0 }, isCorrect: false } })).toBe(`This is a quiz question.
+  expect(questionMaterial({ ...choice, given: { answer: { option: 0 } } })).toBe(`This is a quiz question.
 
 - Track: Java
 - Tag: Kettles
@@ -99,19 +99,19 @@ kettle.stop();
 ### Official docs
 
 - [Kettle docs](https://example.com/kettle)`);
-  expect(questionMaterial({ ...choice, given: { answer: { option: 1 }, isCorrect: true } })).toContain('I chose "At 100". That was right.');
+  expect(questionMaterial({ ...choice, given: { answer: { option: 1 } } })).toContain('I chose "At 100". That was right.');
 });
 
 test("a flashcard says whether the reader knew it", () => {
   const card = { ...choice, options: null };
-  const known = questionMaterial({ ...card, given: { answer: { knewIt: true }, isCorrect: true } });
+  const known = questionMaterial({ ...card, given: { answer: { knewIt: true } } });
   expect(known).toContain("I knew the answer.");
   expect(known).not.toContain("### Options");
-  expect(questionMaterial({ ...card, given: { answer: { knewIt: false }, isCorrect: false } })).toContain("I did not know the answer.");
+  expect(questionMaterial({ ...card, given: { answer: { knewIt: false } } })).toContain("I did not know the answer.");
 });
 
 test("an open question has the notes and which points were ticked", () => {
-  const material = questionMaterial({ ...open, given: { answer: { ticked: [2, 0] }, isCorrect: true, notes: "A counter\n```\nand a queue" } });
+  const material = questionMaterial({ ...open, given: { answer: { ticked: [2, 0] }, notes: "A counter\n```\nand a queue" } });
   expect(material).toContain("### Model answer\n\nOne counter, one kettle.");
   expect(material).toContain("- Level: Hard");
   expect(material).toContain("My notes:\n\n> A counter\n> ```\n> and a queue");
@@ -121,7 +121,7 @@ test("an open question has the notes and which points were ticked", () => {
 });
 
 test("no notes, no line about them; and none of the points can be ticked", () => {
-  const material = questionMaterial({ ...open, given: { answer: { ticked: [] }, isCorrect: false, notes: " " } });
+  const material = questionMaterial({ ...open, given: { answer: { ticked: [] }, notes: " " } });
   expect(material).not.toContain("notes");
   expect(material).toContain("My answer covered 0 of 3 points:\n\n- [ ] Has a counter");
 });

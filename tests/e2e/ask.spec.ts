@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 
-import { sessionItem } from "@/db/schema";
+import { sessionItem, tutorial } from "@/db/schema";
 
 import { clickUntil, expect, startAsGuest, startMix, test } from "./fixtures";
 
@@ -156,6 +156,46 @@ test("a text that does not come is said so, and can be asked for again", async (
   await page.keyboard.press("Escape");
   await openDialog(page);
   expect(await copyPrompt(page)).toContain("- Title: Records");
+});
+
+test("a text that came is not called missing because an earlier request failed", async ({ signedInPage: page }) => {
+  await page.goto("/tutorials/java-01");
+  await expect(askButton(page)).toBeVisible();
+  let fail = () => {};
+  const isHeld = new Promise<void>((resolve) => (fail = resolve));
+  let requests = 0;
+  await page.route("**/tutorials/java-01", async (route) => {
+    if (route.request().method() !== "POST" || ++requests > 1) return route.continue();
+    await isHeld;
+    return route.abort();
+  });
+  await openDialog(page);
+  await expect.poll(() => requests).toBe(1);
+  await page.keyboard.press("Escape");
+  await openDialog(page);
+  fail();
+  expect(await copyPrompt(page)).toContain("- Title: Records");
+});
+
+test("a text that was corrected is fetched again", async ({ signedInPage: page, db }, { project }) => {
+  // A draft, because it is never read from the cache; and one for each project, because they share the database.
+  const part = project.name === "phone" ? 4 : 3;
+  const id = `java-01-p${part}`;
+  const [first] = await db.select().from(tutorial).where(eq(tutorial.id, "java-01"));
+  await db.insert(tutorial).values({ ...first, id, part, title: "Before", status: "draft" });
+  try {
+    await page.goto(`/tutorials/${id}`);
+    await openDialog(page);
+    expect(await copyPrompt(page)).toContain("- Title: Before");
+    await page.keyboard.press("Escape");
+    await db.update(tutorial).set({ title: "After" }).where(eq(tutorial.id, id));
+    await page.getByRole("button", { name: /^Priority/ }).click(); // refreshes the page
+    await expect(page.getByRole("heading", { name: "After" })).toBeVisible();
+    await openDialog(page);
+    expect(await copyPrompt(page)).toContain("- Title: After");
+  } finally {
+    await db.delete(tutorial).where(eq(tutorial.id, id));
+  }
 });
 
 test("a guest can use it for what is open, and has no button where it is not", async ({ page }) => {

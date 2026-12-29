@@ -30,7 +30,14 @@ export function codeMaterial({ title, body }: { title: string; body: CodeBody })
   const files = body.files.map((file) => {
     const steps = file.parts.map((p) => ({ term: `Step ${++step}, ${p.title}`, text: p.text }));
     const path = file.path ?? file.name;
-    return part(`File: ${path}`, plain(file.about), fenced(wholeFile(file), extension(path)), termList(steps));
+    const imports = file.parts.flatMap((p) => p.imports ?? []).map(({ name, text }) => ({ term: name, text }));
+    return part(
+      `File: ${path}`,
+      plain(file.about),
+      fenced(wholeFile(file), extension(path)),
+      termList(steps),
+      imports.length > 0 && blocks("What each import is for:", termList(imports)),
+    );
   });
   return blocks(
     "This is a coding example.",
@@ -40,6 +47,9 @@ export function codeMaterial({ title, body }: { title: string; body: CodeBody })
     // What the setup writes besides, such as a build file.
     ...(body.setup.extra ?? []).map(({ path, about, code }) => part(`File: ${path}`, plain(about), fenced(code, extension(path)))),
     part("Main concepts", termList(body.concepts)),
+    part("Use it", body.run && fenced(body.run)),
+    part("Try it yourself", list(body.tryIt)),
+    part("Official docs", linkList(body.docs)),
   );
 }
 

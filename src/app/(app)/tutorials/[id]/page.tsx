@@ -15,6 +15,7 @@ import { ReadAloud } from "@/components/read-aloud";
 import { ActionBar, BandTitle, SectionPage } from "@/components/page";
 import { Label, Links, Prose, Terms, TextLink } from "@/components/text";
 import { topicLevelNames } from "@/config/labels";
+import { hashSource } from "@/content/explanation";
 import { cachedTutorial } from "@/lib/cached";
 import { withDraft } from "@/lib/drafts";
 import { requireUser } from "@/lib/session";
@@ -89,7 +90,8 @@ export default async function TutorialPage({ params }: PageProps<"/tutorials/[id
         {(!user.isAnonymous || isDone) && <PriorityToggle topicId={topic.id} title={topic.title} state={topic.state} />}
         {isDone && next && <TextLink href={`/tutorials/${next.id}`}>Read another: {next.title}</TextLink>}
         <Helps walkthrough={tutorial.walkthrough} />
-        <AskAboutContent kind="tutorial" id={id} />
+        {/* A new one for a corrected text, or it would keep the old one. */}
+        <AskAboutContent key={hashSource({ title: tutorial.title, body })} kind="tutorial" id={id} />
         <TextLink href="/tutorials" className="mb-2">
           All tutorials
         </TextLink>

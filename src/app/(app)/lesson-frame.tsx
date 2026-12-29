@@ -11,7 +11,7 @@ import { NextPart } from "@/components/learning/next-part";
 import { UndoButton } from "@/components/learning/undo-button";
 import { BandTitle, SectionPage } from "@/components/page";
 import { Links, Prose, TextLink } from "@/components/text";
-import type { StepText } from "@/content/explanation";
+import { hashSource, type StepText } from "@/content/explanation";
 import type { LessonBody } from "@/content/lesson";
 import { cachedLesson } from "@/lib/cached";
 import { withDraft } from "@/lib/drafts";
@@ -99,7 +99,8 @@ export async function LessonFrame<B extends LessonBody>({ kind, params, lead, pa
             <Links items={body.similar} />
           </Fold>
         )}
-        <AskAboutContent kind={kind} id={id} />
+        {/* A new one for a corrected text, or it would keep the old one. */}
+        <AskAboutContent key={hashSource({ title: lesson.title, body })} kind={kind} id={id} />
         <TextLink href={href} className="mb-4 self-start">
           {all}
         </TextLink>

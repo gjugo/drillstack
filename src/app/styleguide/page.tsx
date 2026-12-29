@@ -127,7 +127,7 @@ const sampleMaterial = questionMaterial({
   prompt: "Why does the hive scale send one number an hour?",
   options: ["To save the battery", "Bees dislike radio", "Weights never change", "The database is slow"],
   solution: { answer: "To save the battery", why: "The radio uses far more power than the scale." },
-  given: { answer: { option: 1 }, isCorrect: false },
+  given: { answer: { option: 1 } },
 });
 
 export default function StyleguidePage() {

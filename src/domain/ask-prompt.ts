@@ -43,7 +43,7 @@ export type AskedQuestion = {
     breakdown?: Breakdown;
   };
   /** Only where it is known, which is right after the answer. */
-  given?: { answer: { option: number } | { knewIt: boolean } | { ticked: number[] }; isCorrect: boolean; notes?: string };
+  given?: { answer: { option: number } | { knewIt: boolean } | { ticked: number[] }; notes?: string };
 };
 
 /** An answered question. The caller makes sure that it was answered. */
@@ -55,7 +55,7 @@ export function questionMaterial({ type, trackTitle, tag, level, prompt, code, o
     part("Question", plain(prompt), code && fenced(code)),
     options && part("Options", numbered(options)),
     part(type === "open" ? "Model answer" : "Correct answer", plain(answer), breakdown && breakdownText(breakdown)),
-    given && part("What I answered", givenText(given, options, rubric)),
+    given && part("What I answered", givenText(given, options, solution)),
     rubric && !given && part("What a good answer covers", list(rubric)),
     part("Explanation", why && plain(why)),
     part("Background", about && plain(about)),
@@ -64,8 +64,12 @@ export function questionMaterial({ type, trackTitle, tag, level, prompt, code, o
   );
 }
 
-function givenText({ answer, isCorrect, notes }: NonNullable<AskedQuestion["given"]>, options: string[] | null, rubric: string[] = []) {
-  if ("option" in answer) return `I chose "${options?.[answer.option]}". That was ${isCorrect ? "right" : "wrong"}.`;
+function givenText({ answer, notes }: NonNullable<AskedQuestion["given"]>, options: string[] | null, { answer: right, rubric = [] }: AskedQuestion["solution"]) {
+  if ("option" in answer) {
+    // Not by the score: a second answer gets the score of the first one.
+    const chosen = options?.[answer.option];
+    return `I chose "${chosen}". That was ${chosen === right ? "right" : "wrong"}.`;
+  }
   if ("knewIt" in answer) return answer.knewIt ? "I knew the answer." : "I did not know the answer.";
   const { ticked } = answer;
   return blocks(

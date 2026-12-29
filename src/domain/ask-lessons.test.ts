@@ -49,14 +49,17 @@ test("a coding example has every file complete, with its path, and the steps by 
         path: "src/Kettle.java",
         about: "the kettle",
         parts: [
-          { title: "Import", text: "Brings lists.", code: "import java.util.List;" },
+          { title: "Import", text: "Brings lists.", code: "import java.util.List;", imports: [{ name: "List", text: "keeps the order" }] },
           { title: "Boil", text: "Heats.", code: "void boil() {}" },
         ],
       },
       { name: "Output", about: "what it prints", parts: [{ title: "Run", text: "Whistles.", code: "tuut" }] },
     ],
     concepts: [{ term: "Steam", text: "hot water" }],
+    run: "java Kettle.java",
     setup: { extra: [{ path: "pom.xml", about: "the build", code: "<project/>" }] },
+    tryIt: ["Boil it twice"],
+    docs: [doc],
   } as unknown as CodeBody;
   const material = codeMaterial({ title: "A kettle", body });
   for (const part of [
@@ -64,9 +67,13 @@ test("a coding example has every file complete, with its path, and the steps by 
     "INTRO",
     "### File: src/Kettle.java\n\nthe kettle\n\n```java\nimport java.util.List;\nvoid boil() {}\n```",
     "- **Step 1, Import**: Brings lists.\n- **Step 2, Boil**: Heats.",
+    "What each import is for:\n\n- **List**: keeps the order",
     "### File: Output\n\nwhat it prints\n\n```\ntuut\n```\n\n- **Step 3, Run**: Whistles.",
     "### File: pom.xml\n\nthe build\n\n```xml\n<project/>\n```",
     "### Main concepts\n\n- **Steam**: hot water",
+    "### Use it\n\n```\njava Kettle.java\n```",
+    "### Try it yourself\n\n- Boil it twice",
+    "### Official docs\n\n- [Kettle docs](https://example.com/kettle)",
   ])
     expect(material).toContain(part);
 });

@@ -297,7 +297,7 @@ function After({ rightOption, onNext, isMoving, ...answered }: Answered & { righ
               .join(" ")}
           </p>
         )}
-        <AskQuestion material={questionMaterial({ ...shown.question, solution: result.solution, given: { answer: given, isCorrect: result.isCorrect, notes } })} />
+        <AskQuestion material={questionMaterial({ ...shown.question, solution: result.solution, given: { answer: given, notes } })} />
       </div>
       <ActionBar>
         <p aria-hidden className={cn("min-w-0 flex-1 text-lg leading-tight font-extrabold", result.isCorrect ? "text-success" : "text-destructive")}>
