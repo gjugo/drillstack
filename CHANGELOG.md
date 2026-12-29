@@ -2,6 +2,11 @@
 
 One dated entry of 2–3 lines per implementation, newest first.
 
+## 2026-12-29: Design answers in four parts, as a component
+
+`Breakdown` shows a model answer as tabs: architecture, deployment, flow and explanation, with "Simplify" as a toggle on the last one. The tabs (`ui/tabs.tsx`) are new and work with the arrow keys.
+It is on `/styleguide` only, with made-up content. The quiz follows.
+
 ## 2026-12-29: Design answers in four parts, as content
 
 Open system design questions can get a `breakdown`: architecture, deployment, flow and explanation, written through `save_explanations` and listed in the queue (ADR 0016).
