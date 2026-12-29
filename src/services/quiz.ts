@@ -319,6 +319,18 @@ async function getOptions(db: Database, sessionId: string, item: { position: num
   return fresh;
 }
 
+/** What the question itself says, without its options. */
+const shownFields = (q: Question, trackTitle: string) => ({
+  id: q.id,
+  type: q.type,
+  trackId: q.trackId,
+  trackTitle,
+  tag: q.tag,
+  level: q.level as QuestionLevel,
+  prompt: q.prompt,
+  code: q.body.code,
+});
+
 /** Missed questions with their answers, in this order. Only for questions that have been answered. */
 async function getMisses(db: Database, userId: string, items: Item[]) {
   if (!items.length) return [];
@@ -336,13 +348,7 @@ async function getMisses(db: Database, userId: string, items: Item[]) {
     if (!row) return [];
     const { question: q, trackTitle } = row;
     return {
-      id: q.id,
-      type: q.type,
-      trackTitle,
-      tag: q.tag,
-      level: q.level as QuestionLevel,
-      prompt: q.prompt,
-      code: q.body.code,
+      ...shownFields(q, trackTitle),
       // Whoever turned a card saw no options.
       options: item.revealedAt ? null : currentOptions(item.options, q),
       solution: solutions.get(q.id)!,
@@ -375,14 +381,7 @@ export async function getQuiz(userId: string, kind: QuizKind, db: Database = get
       .set({ shownAt: new Date() })
       .where(and(eq(sessionItem.sessionId, session.id), eq(sessionItem.questionId, q.id), isNull(sessionItem.shownAt)));
     const open: OpenQuestion = {
-      id: q.id,
-      type: q.type,
-      trackId: q.trackId,
-      trackTitle: row.trackTitle,
-      tag: q.tag,
-      level: q.level as QuestionLevel,
-      prompt: q.prompt,
-      code: q.body.code,
+      ...shownFields(q, row.trackTitle),
       options: session.mode === "quiz" ? await getOptions(db, session.id, current, q) : null,
       solution: current.revealedAt ? await getRevealed(db, userId, q) : null,
     };

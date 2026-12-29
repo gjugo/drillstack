@@ -16,6 +16,10 @@ import { CurrentStep } from "@/lib/current-step";
 import type { ContentKind } from "@/services/learning";
 
 const { label, icon: Icon } = features.ask;
+const results = {
+  copied: "Copied. Now paste it into your agent.",
+  failed: "Copying did not work here. The prompt is selected below: copy it by hand.",
+};
 
 type Props = {
   /** What the prompt says about the item. Undefined while it is on its way. */
@@ -33,9 +37,10 @@ export function AskQuestion({ material, problem, onOpen }: Props) {
   const id = useId();
   const step = use(CurrentStep);
   const [question, setQuestion] = useState("");
-  const [result, setResult] = useState<"copied" | "failed">();
+  const [result, setResult] = useState<keyof typeof results>();
   const shown = useRef<HTMLTextAreaElement>(null);
   const prompt = material && makePrompt({ question, step, material });
+  const status = problem ?? (prompt ? result && results[result] : "Getting the text of this page…");
 
   async function copy(button: Element) {
     if (!prompt) return;
@@ -83,7 +88,7 @@ export function AskQuestion({ material, problem, onOpen }: Props) {
         </Button>
         {/* It is there before its text, or screen readers would miss it. */}
         <p role="status" className="min-h-6">
-          {problem ?? (!prompt ? "Getting the text of this page…" : result === "copied" ? "Copied. Now paste it into your agent." : result && "Copying did not work here. The prompt is selected below: copy it by hand.")}
+          {status}
         </p>
         {prompt && (
           <Fold title="Show the prompt">
@@ -107,9 +112,9 @@ export function AskAboutContent({ kind, id }: { kind: ContentKind; id: string })
     if (material) return;
     setProblem(undefined);
     try {
-      const { error, ...loaded } = await materialAction({ kind, id });
-      if ("data" in loaded) setMaterial(loaded.data);
-      setProblem(error);
+      const loaded = await materialAction({ kind, id });
+      if (loaded.error === undefined) setMaterial(loaded.data);
+      else setProblem(loaded.error);
     } catch {
       setProblem("The text of this page could not be loaded. Check your connection, then close this and open it again.");
     }

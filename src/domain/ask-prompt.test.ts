@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
 
-import { makePrompt, questionMaterial } from "./ask-prompt";
+import { arch, doc } from "../../tests/fixtures/tea-shop";
 
-const doc = { title: "Kettle docs", url: "https://example.com/kettle" };
+import { makePrompt, questionMaterial } from "./ask-prompt";
 
 const choice = {
   type: "choice" as const,
@@ -23,17 +23,6 @@ const open = {
   options: null,
   prompt: "Design a tea shop.",
   solution: { answer: "One counter, one kettle.", rubric: ["Has a counter", "Has a kettle", "Has a queue"] },
-};
-
-const node = (id: string, label: string, note = "") => ({ id, label, note, kind: "compute" as const, row: 0, col: 0 });
-const arch = {
-  title: "Tea shop",
-  nodes: [node("n1", "API", "takes orders"), node("n2", "Queue"), node("n3", "Brewer")],
-  edges: [
-    { from: "n1", to: "n2", label: "publishes job", style: "async" as const },
-    { from: "n2", to: "n3" },
-  ],
-  groups: [{ label: "Zone A", nodes: ["n1", "n2"] }],
 };
 
 // the frame -----------------------------------------------------------------

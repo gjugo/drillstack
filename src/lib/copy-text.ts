@@ -10,8 +10,8 @@ export async function copyText(text: string, button: Element) {
     area.value = text;
     area.readOnly = true; // no keyboard on a phone
     area.className = "fixed top-0 opacity-0";
-    // A dialog takes the focus back from everything outside of it, and with it the selection.
-    (button.closest("[role=dialog]") ?? document.body).append(area);
+    // Next to the button: a dialog takes the focus back from everything outside of it, and with it the selection.
+    (button.parentElement ?? document.body).append(area);
     area.select();
     const done = document.execCommand("copy");
     area.remove();

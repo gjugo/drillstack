@@ -190,6 +190,16 @@ export async function getLessons(userId: string, kind: LessonKind, db: Database 
   };
 }
 
+/** Whether a reader may open an item. Guests open only what their allowance gives them, everyone else all of them. */
+export async function isOpenTo(user: { id: string; isAnonymous?: boolean | null }, kind: ContentKind, id: string, db: Database = getDb()) {
+  if (!user.isAnonymous) return true;
+  const items =
+    kind === "tutorial"
+      ? (await getTutorials(user.id, db)).tracks.flatMap((t) => t.topics).flatMap((t) => t.parts)
+      : (await getLessons(user.id, kind, db)).tracks.flatMap((t) => t.lessons);
+  return items.some((item) => item.id === id && item.isOpen);
+}
+
 export async function getDoneOn(userId: string, kind: ContentKind, id: string, db: Database = getDb()) {
   const [row] = await db
     .select({ doneOn: contentDone.doneOn })

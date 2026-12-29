@@ -5,7 +5,7 @@ import { withDraft } from "@/lib/drafts";
 
 import { getTracks } from "./choices";
 import { UserError } from "./errors";
-import { getLesson, getLessons, getTutorial, getTutorials, type ContentKind, type LessonKind } from "./learning";
+import { getLesson, getTutorial, isOpenTo, type ContentKind, type LessonKind } from "./learning";
 
 type Reader = { id: string; role: string; isAnonymous?: boolean | null };
 
@@ -15,30 +15,21 @@ type Reader = { id: string; role: string; isAnonymous?: boolean | null };
  * open to them today.
  */
 export async function getMaterial(user: Reader, kind: ContentKind, id: string, db: Database = getDb()) {
-  const material = await (kind === "tutorial" ? getTutorialMaterial(user, id, db) : getLessonMaterial(user, kind, id, db));
+  const isOpen = await isOpenTo(user, kind, id, db);
+  const material = isOpen && (await (kind === "tutorial" ? getTutorialMaterial(user, id, db) : getLessonMaterial(user, kind, id, db)));
   if (!material) throw new UserError("This item is not open to you.");
   return material;
 }
 
 async function getTutorialMaterial(user: Reader, id: string, db: Database) {
-  if (user.isAnonymous) {
-    const { tracks } = await getTutorials(user.id, db);
-    if (!tracks.some((t) => t.topics.some((topic) => topic.parts.some((p) => p.id === id && p.isOpen)))) return null;
-  }
-  const [found, tracks] = await Promise.all([
-    getTutorial(id, "live", db).then((live) => withDraft(user, live, () => getTutorial(id, "draft", db))),
-    getTracks("tutorial", db),
-  ]);
+  const found = await withDraft(user, await getTutorial(id, "live", db), () => getTutorial(id, "draft", db));
   if (!found) return null;
   const { item } = found;
-  return tutorialMaterial({ ...item, trackTitle: tracks.find((t) => t.id === item.trackId)?.title ?? item.trackId });
+  const track = (await getTracks("tutorial", db)).find((t) => t.id === item.trackId);
+  return tutorialMaterial({ ...item, trackTitle: track?.title ?? item.trackId });
 }
 
 async function getLessonMaterial(user: Reader, kind: LessonKind, id: string, db: Database) {
-  if (user.isAnonymous) {
-    const { tracks } = await getLessons(user.id, kind, db);
-    if (!tracks.some((t) => t.lessons.some((l) => l.id === id && l.isOpen))) return null;
-  }
   const found = await withDraft(user, await getLesson(kind, id, "live", db), () => getLesson(kind, id, "draft", db));
   if (!found) return null;
   const { title, body } = found.item;
