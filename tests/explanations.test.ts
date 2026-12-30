@@ -134,12 +134,12 @@ test("after a correction the old texts are gone and asked for again", async () =
 
   await correct();
   expect(await shown()).toEqual([undefined, undefined]);
-  expect((await missing())[0]).toBe("question:design-o01:simple,walkthrough,breakdown"); // before everything else
+  expect((await missing())[0]).toBe("question:design-o01:simple,walkthrough,breakdown,guided"); // before everything else
 
   // Written for the old version, then for the new one. That needs no `replace`.
   expect((await save([old]))[0]).toMatchObject({ result: "rejected", detail: expect.stringContaining("another version") });
   expect((await save([await simple("design-o01", "New words.")]))[0].result).toBe("created");
-  expect((await missing())[0]).toBe("question:design-o01:walkthrough,breakdown");
+  expect((await missing())[0]).toBe("question:design-o01:walkthrough,breakdown,guided");
   expect(await shown()).toEqual(["New words.", undefined]);
 });
 
@@ -169,7 +169,7 @@ test("each one is accepted or rejected on its own, with a reason", async () => {
 
 test("only an open design question gets a breakdown, and its parts have to fit", async () => {
   const misfit = await breakdown("design-o01", { flow: [...breakdownBody.flow, { from: "api", to: "cache", text: "Reads the price." }] });
-  const reason = "only open system design questions have a breakdown";
+  const reason = "only open system design questions have the variant breakdown";
   expect(await save([misfit, await breakdown("bulk-design-0"), await breakdown("java-020")])).toEqual([
     { id: "question:design-o01:breakdown", result: "rejected", detail: 'body.flow.3: box "cache" does not exist' },
     { id: "question:bulk-design-0:breakdown", result: "rejected", detail: reason },
@@ -189,15 +189,15 @@ test("a breakdown is asked for, can be read again, and goes with a correction", 
     return (await getTexts(db, "question", [{ id: q.id, hash: versionOf.question(q) }])).get(q.id)!.breakdown;
   };
   await correct(); // the list is short, and corrected items lead it
-  expect(await queued()).toBe("question:design-o01:simple,walkthrough,breakdown");
+  expect(await queued()).toBe("question:design-o01:simple,walkthrough,breakdown,guided");
   await save([await breakdown()]);
-  expect(await queued()).toBe("question:design-o01:simple,walkthrough");
+  expect(await queued()).toBe("question:design-o01:simple,walkthrough,guided");
   expect(await shown()).toEqual(breakdownBody);
   expect((await read("question", "design-o01")).written).toContainEqual({ variant: "breakdown", status: "live", body: breakdownBody });
 
   await correct("design-o01", "Corrected once more");
   expect(await shown()).toBeUndefined();
-  expect(await queued()).toBe("question:design-o01:simple,walkthrough,breakdown");
+  expect(await queued()).toBe("question:design-o01:simple,walkthrough,breakdown,guided");
 });
 
 test("the same again changes nothing, another text only on request", async () => {

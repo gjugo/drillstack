@@ -7,6 +7,7 @@ import {
   contentDone,
   dailyProgress,
   oauthConsent,
+  practice,
   questionReport,
   quizSession,
   reviewCard,
@@ -35,7 +36,7 @@ export async function exportAccount(userId: string, db: Database = getDb()) {
   if (!profile) return null;
 
   const columns = { userId: false } as const;
-  const [settings, tracks, topics, finished, days, sets, items, answers, reviewCards, reports, signIns, signInMethods, programsWithAccess] =
+  const [settings, tracks, topics, finished, days, sets, items, answers, reviewCards, practices, reports, signIns, signInMethods, programsWithAccess] =
     await Promise.all([
       db.query.userSettings.findFirst({ columns, where: eq(userSettings.userId, userId) }),
       db.query.trackChoice.findMany({ columns, where: eq(trackChoice.userId, userId) }),
@@ -51,6 +52,7 @@ export async function exportAccount(userId: string, db: Database = getDb()) {
         .orderBy(sessionItem.position),
       db.query.answer.findMany({ columns, where: eq(answer.userId, userId), orderBy: answer.id }),
       db.query.reviewCard.findMany({ columns, where: eq(reviewCard.userId, userId) }),
+      db.query.practice.findMany({ columns, where: eq(practice.userId, userId), orderBy: practice.startedAt }),
       db.query.questionReport.findMany({ columns, where: eq(questionReport.userId, userId) }),
       db
         .select({ createdAt: session.createdAt, expiresAt: session.expiresAt, ipAddress: session.ipAddress, userAgent: session.userAgent })
@@ -75,6 +77,7 @@ export async function exportAccount(userId: string, db: Database = getDb()) {
     sets: sets.map((set) => ({ ...set, questions: itemsOf.get(set.id) ?? [] })),
     answers,
     reviewCards,
+    practices,
     reports,
     signIns,
     signInMethods,

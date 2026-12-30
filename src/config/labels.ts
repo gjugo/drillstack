@@ -1,3 +1,5 @@
+import type { Bar, PhaseId } from "@/domain/practice";
+
 import type { Level, Mode } from "./settings";
 
 export const topicLevelNames = {
@@ -24,3 +26,14 @@ export const levelNames: Record<Level, { label: string; hint: string }> = {
 };
 
 export const modeNames: Record<Mode, string> = { quiz: "Quiz", flash: "Flashcards" };
+
+export const phaseNames: Record<PhaseId, string> = {
+  requirements: "Requirements and numbers",
+  data: "Data",
+  interfaces: "Interfaces",
+  design: "High-level design",
+  deep: "Deep dives",
+};
+
+/** What an interviewer expects from somebody. */
+export const barNames: Record<Bar, string> = { mid: "Mid-level", senior: "Senior", staff: "Staff" };

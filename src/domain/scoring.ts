@@ -15,7 +15,10 @@ export function choicePoints(level: QuestionLevel, isCorrect: boolean, mode: Mod
   return isCorrect ? pointsPerLevel[mode][level] : 0;
 }
 
+/** Enough of a list of points for a good answer: 60 %. */
+export const isSolid = (covered: number, total: number) => covered / total >= 0.6;
+
 /** An open prompt pays 3 points per rubric point and is right from 60 %. */
 export function scoreOpen(ticked: number, rubricPoints: number) {
-  return { isCorrect: ticked / rubricPoints >= 0.6, points: ticked * 3 };
+  return { isCorrect: isSolid(ticked, rubricPoints), points: ticked * 3 };
 }

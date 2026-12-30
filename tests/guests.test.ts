@@ -298,6 +298,7 @@ describe("registering", () => {
       "answer",
       "content_done",
       "daily_progress",
+      "practice",
       "quiz_session",
       "review_card",
       "topic_choice",

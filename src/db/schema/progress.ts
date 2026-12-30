@@ -6,6 +6,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -16,6 +17,8 @@ import {
 } from "drizzle-orm/pg-core";
 
 import { areas, contentKinds, defaultTimezone, levels, modes, quizKinds, topicStates } from "../../config/settings";
+
+import type { PhaseStates } from "../../domain/practice";
 
 import { user } from "./auth";
 import { question, topic } from "./content";
@@ -200,6 +203,28 @@ export const dailyProgress = pgTable(
     isFull: boolean("is_full").notNull().default(false),
   },
   (t) => [primaryKey({ columns: [t.userId, t.day] })],
+);
+
+/** A design question that a user works through phase by phase. No points, no part of the day. */
+export const practice = pgTable(
+  "practice",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: userId(),
+    questionId: questionId(),
+    sourceHash: text("source_hash").notNull(), // the version of the question
+    phases: jsonb("phases").$type<PhaseStates>().notNull().default({}),
+    day: date("day").notNull(), // the user's local date at the start
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("practice_user").on(t.userId),
+    // Two tabs cannot start the same practice twice.
+    uniqueIndex("practice_open_once")
+      .on(t.userId, t.questionId)
+      .where(sql`finished_at is null`),
+  ],
 );
 
 /** What a user says is wrong with a question. A second report of the same question replaces the first. */
