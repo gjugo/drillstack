@@ -4,7 +4,7 @@ import type { Guided } from "@/content/explanation";
 import { getDb, type Database } from "@/db/client";
 import { explanation, practice, question } from "@/db/schema";
 import { isOpenDesign } from "@/domain/explanations";
-import { makeReport, minutesOf, phasesOf, phaseToDo, scoredPhases, weakestPhase, type PhaseId, type PhaseState } from "@/domain/practice";
+import { makeReport, minutesOf, phasesOf, phaseToDo, scoredPhases, weakestPhase, type PhaseId, type PhaseState, type Point } from "@/domain/practice";
 import type { QuestionLevel } from "@/domain/scoring";
 
 import { UserError } from "./errors";
@@ -19,11 +19,13 @@ const maxSeconds = 4 * 60 * 60;
 export const guestLimit = "Guests can start one practice a day. With an account you can start as many as you like.";
 const reload = "This practice has moved on, perhaps in another tab. Load the page again.";
 
-/** A question that readers can see, and its guided text if there is one for the present version. */
+/** A question, and its guided text if readers can see both in the present version. */
 async function getGuided(db: Database, questionId: string) {
-  const [found] = await db.select().from(question).where(and(eq(question.id, questionId), eq(question.status, "live")));
-  if (!found || !isOpenDesign(found)) return null;
+  const [found] = await db.select().from(question).where(eq(question.id, questionId));
+  if (!found) return null;
   const hash = hashOf.question(found);
+  // A correction can wait as a draft. Who has practised the question still gets to their notes and their report.
+  if (found.status !== "live" || !isOpenDesign(found)) return { question: found, hash, guided: undefined };
   const { guided } = (await getTexts(db, "question", [{ id: found.id, hash }], ["guided"])).get(found.id)!;
   return { question: found, hash, guided };
 }
@@ -125,31 +127,44 @@ export type Work = PhaseRef & { notes: string; seconds: number };
 
 /**
  * Changes the phase that the user is at. `change` gets what is stored about it
- * and its text, and returns what to store, or null to leave it as it is.
+ * and its text, and returns what to store, or null to leave it as it is. If the
+ * practice has ended because its question was corrected, only `work` is kept,
+ * and the result is false.
  */
 function changePhase(
   userId: string,
   { practiceId, phase }: PhaseRef,
   db: Database,
   change: (own: PhaseState, text: NonNullable<Guided["phases"][PhaseId]>) => PhaseState | null,
+  work?: Work,
 ) {
   return asUser(db, userId, async (tx: Tx) => {
     const [own] = await tx.select().from(practice).where(and(eq(practice.id, practiceId), eq(practice.userId, userId)));
     if (!own) throw new UserError("This practice does not exist any more. Load the page again.");
+    const store = (values: Partial<Practice>) => tx.update(practice).set(values).where(eq(practice.id, practiceId));
+    const before = own.phases[phase] ?? { notes: "", seconds: 0 };
     const found = await getGuided(tx, own.questionId);
-    if (!found?.guided || found.hash !== own.sourceHash) throw new UserError("This question was corrected in the meantime. Load the page again.");
+    if (!found?.guided || found.hash !== own.sourceHash) {
+      if (!work) return false;
+      if (own.finishedAt || before.points) throw new UserError(reload);
+      await store({ phases: { ...own.phases, [phase]: withWork(before, work) } });
+      return false;
+    }
     const text = found.guided.phases[phase];
-    const isScored = own.phases[phase]?.isScored;
+    const isScored = before.isScored;
     if (!text || (!isScored && phaseToDo(found.guided.phases, own.phases) !== phase)) throw new UserError(reload);
-    const changed = change(own.phases[phase] ?? { notes: "", seconds: 0 }, text);
-    if (!changed) return;
+    const changed = change(before, text);
+    if (!changed) return true;
     const phases = { ...own.phases, [phase]: changed };
     const isLast = !phaseToDo(found.guided.phases, phases);
-    await tx
-      .update(practice)
-      .set({ phases, ...(isLast && { finishedAt: new Date() }) })
-      .where(eq(practice.id, practiceId));
+    await store({ phases, ...(isLast && { finishedAt: new Date() }) });
+    return true;
   });
+}
+
+/** Outside of the transaction, so that the notes stay. */
+function checkOpen(isOpen: boolean) {
+  if (!isOpen) throw new UserError("This question was corrected in the meantime. Load the page again.");
 }
 
 const withWork = (own: PhaseState, { notes, seconds }: Work): PhaseState => ({
@@ -158,27 +173,32 @@ const withWork = (own: PhaseState, { notes, seconds }: Work): PhaseState => ({
   seconds: Math.min(maxSeconds, Math.max(own.seconds, seconds)),
 });
 
-/** Notes stay as they were when the user saw the answer. */
-export const saveNotes = (userId: string, work: Work, db: Database = getDb()) =>
-  changePhase(userId, work, db, (own) => {
+/** Notes stay as they were when the user saw the answer. Those of a practice that has ended are kept too: its page still shows them. */
+export async function saveNotes(userId: string, work: Work, db: Database = getDb()) {
+  const save = (own: PhaseState) => {
     if (own.points) throw new UserError(reload);
     return withWork(own, work);
-  });
+  };
+  await changePhase(userId, work, db, save, work);
+}
 
 /** Shows the answer of a phase. From now on its points are fixed, even if the text is replaced. */
-export const revealPhase = (userId: string, work: Work, db: Database = getDb()) =>
-  changePhase(userId, work, db, (own, { points }) =>
-    own.points ? null : { ...withWork(own, work), points: points.map((point) => ({ ...point, isCovered: false })) },
-  );
+export async function revealPhase(userId: string, work: Work, db: Database = getDb()) {
+  const reveal = (own: PhaseState, { points }: { points: Point[] }) =>
+    own.points ? null : { ...withWork(own, work), points: points.map((point) => ({ ...point, isCovered: false })) };
+  checkOpen(await changePhase(userId, work, db, reveal, work));
+}
 
 /** Stores what the user ticked and goes on to the next phase. The first time counts. */
-export const scorePhase = (userId: string, { ticked, ...ref }: PhaseRef & { ticked: number[] }, db: Database = getDb()) =>
-  changePhase(userId, ref, db, (own) => {
+export async function scorePhase(userId: string, { ticked, ...ref }: PhaseRef & { ticked: number[] }, db: Database = getDb()) {
+  const score = (own: PhaseState) => {
     if (!own.points) throw new UserError("Look at the answer first.");
     if (own.isScored) return null;
     if (ticked.some((i) => i >= own.points!.length)) throw new UserError(reload);
     return { ...own, isScored: true, points: own.points.map((point, i) => ({ ...point, isCovered: ticked.includes(i) })) };
-  });
+  };
+  checkOpen(await changePhase(userId, ref, db, score));
+}
 
 /** Every question that can be practised, and how far the user has come with it. */
 export async function getPractices(userId: string, db: Database = getDb()) {

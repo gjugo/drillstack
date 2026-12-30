@@ -218,6 +218,39 @@ describe("a correction", () => {
     expect(await db.$count(practice)).toBe(1);
   });
 
+  test("keeps the notes that are written before the user learns of it", async () => {
+    await save();
+    const practiceId = await start();
+    await correct();
+    await saveNotes("ann", work(practiceId, "requirements", "written later", 70), db);
+    expect(await see()).toMatchObject({ status: "outdated", notes: [{ id: "requirements", notes: "written later" }] });
+    await expect(revealPhase("ann", work(practiceId, "requirements", "the last words"), db)).rejects.toThrow("corrected");
+    expect(await see()).toMatchObject({ status: "outdated", notes: [{ id: "requirements", notes: "the last words" }] });
+    expect(JSON.stringify(await see())).not.toContain("Secret");
+  });
+
+  test("does not change notes whose answer the user has seen", async () => {
+    await save();
+    const practiceId = await start();
+    await revealPhase("ann", work(practiceId, "requirements", "mine"), db);
+    await correct();
+    await expect(saveNotes("ann", work(practiceId, "requirements", "copied"), db)).rejects.toThrow("moved on");
+    await expect(scorePhase("ann", { practiceId, phase: "requirements", ticked: [] }, db)).rejects.toThrow("corrected");
+    expect(await see()).toMatchObject({ notes: [{ notes: "mine" }] });
+  });
+
+  test.each([{ status: "draft" as const }, { status: "retired" as const }, { trackId: "java" }])("that hides the question leaves notes and reports: %o", async (change) => {
+    await save();
+    const practiceId = await start();
+    await saveNotes("ann", work(practiceId, "requirements", "mine"), db);
+    await finish("bob", [0]);
+    await db.update(question).set(change).where(eq(question.id, id));
+    expect(await see()).toMatchObject({ status: "outdated", start: "noText", notes: [{ notes: "mine" }] });
+    expect(await see("bob")).toMatchObject({ status: "finished", start: "noText", report: { covered: 5, total: 15 } });
+    expect(JSON.stringify([await see(), await see("bob")])).not.toContain("Secret answer");
+    expect(await see("eve")).toBeNull();
+  });
+
   test("leaves a finished report as it was", async () => {
     await save();
     await finish("ann", [0]);

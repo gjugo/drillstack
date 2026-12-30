@@ -79,6 +79,60 @@ test("notes that could not be saved stay on the screen and are saved later", asy
   expect(own.phases.requirements?.notes).toBe("Offline");
 });
 
+test("a save that failed late does not replace newer notes", async ({ signedInPage: page, user, db }) => {
+  await start(page);
+  let failFirst = () => {};
+  const isHeld = new Promise<void>((resolve) => (failFirst = resolve));
+  let posts = 0;
+  await page.route("**/*", async (route) => {
+    if (route.request().method() !== "POST" || ++posts > 1) return route.fallback();
+    await isHeld;
+    await route.abort();
+  });
+  const notes = page.getByLabel("Your notes");
+  await notes.pressSequentially("Old");
+  await expect.poll(() => posts).toBe(1);
+  await notes.pressSequentially(" and new");
+  await page.waitForTimeout(1500); // the second save is waiting behind the first
+  failFirst();
+  await expect.poll(() => posts).toBe(2);
+  await page.waitForTimeout(6000); // longer than the pause before another try
+  const [own] = await db.select().from(practice).where(eq(practice.userId, user.id));
+  expect(own.phases.requirements?.notes).toBe("Old and new");
+});
+
+test("the Back button brings the notes back, however far away the reader was", async ({ signedInPage: page }) => {
+  await start(page);
+  await page.getByLabel("Your notes").pressSequentially("Ten orders a second");
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Design", exact: true }).click();
+  await expect(page).toHaveURL(/\/design$/);
+  // Next.js keeps only the last few pages as they were.
+  for (const [label, url] of [["Today", /home/], ["Progress", /progress/], ["Settings", /settings/]] as const) {
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: label, exact: true }).click();
+    await expect(page).toHaveURL(url);
+    await expect(title(page)).toBeVisible();
+  }
+  for (const url of [/progress/, /home/, /\/design$/, /practice/]) {
+    await page.goBack();
+    await expect(page).toHaveURL(url);
+  }
+  await expect(page.getByLabel("Your notes")).toHaveValue("Ten orders a second");
+});
+
+test("a hint is not read aloud before it is opened", async ({ signedInPage: page }) => {
+  await page.addInitScript(() => {
+    const spoken: string[] = [];
+    Object.assign(window, { spoken });
+    window.speechSynthesis.speak = ({ text }) => void spoken.push(text);
+  });
+  await start(page);
+  await clickUntil(page, "Read aloud", () => expect(page.getByRole("button", { name: "Stop reading" })).toBeVisible({ timeout: 1000 }));
+  const spoken = await page.evaluate(() => (window as unknown as { spoken: string[] }).spoken.join(" "));
+  expect(spoken).toContain("Ask for requirements.");
+  expect(spoken).not.toContain("hint");
+});
+
 test("an answered open question leads to its practice", async ({ signedInPage: page, user, db }) => {
   await startMix(db, user.id, ["design-o01"]);
   await page.goto("/mix");

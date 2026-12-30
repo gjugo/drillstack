@@ -81,13 +81,13 @@ function Ready({ phases, start, children, ...about }: Props<"ready"> & { childre
   );
 }
 
-/** The question was corrected while somebody was working on it. */
+/** The question was corrected or withdrawn while somebody was working on it. */
 function Outdated({ notes, start, ...about }: Props<"outdated">) {
   return (
     <SectionPage section="design" back={toDesigns} band={<About {...about} />}>
       <p className="max-w-prose text-lg">
-        This question was corrected since you started, so your practice can’t go on.{" "}
-        {start === "yes" ? "You can start again with the new version. That deletes your old notes." : "The new version isn’t ready to practise yet."}
+        This question was changed or withdrawn since you started, so your practice can’t go on.{" "}
+        {start === "yes" ? "You can start again with the new version. That deletes your old notes." : "At the moment there is no version to practise."}
       </p>
       {notes.length > 0 && (
         <Folds className="pb-6">

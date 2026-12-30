@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef } from "react";
 export function focusTitle() {
   window.scrollTo(0, 0);
   // Next.js keeps the page that was left, hidden, and it has a title too.
-  const title = [...document.querySelectorAll<HTMLElement>("main h1")].find((h1) => h1.checkVisibility());
+  const title = [...document.querySelectorAll<HTMLElement>("main h1")].find((h1) => h1.getClientRects().length > 0);
   if (!title) return;
   title.tabIndex = -1;
   title.style.outline = "none"; // it is no control

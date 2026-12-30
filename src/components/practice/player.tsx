@@ -35,17 +35,31 @@ export function PracticePlayer(props: Props) {
   return <Phase key={key} {...props} />;
 }
 
+/**
+ * What this browser sent last for each phase. The Back button can bring back a
+ * page as the server sent it at first, without the notes written since then.
+ */
+const lastSent = new Map<string, { notes: string; seconds: number }>();
+const sentKey = (practiceId: string, phase: string) => `${practiceId} ${phase}`;
+
+/** The seconds only ever grow, so they tell which of the two is newer. */
+function newest(practiceId: string, { id, notes, seconds }: Props["phase"]) {
+  const sent = lastSent.get(sentKey(practiceId, id));
+  return sent && sent.seconds > seconds ? sent : { notes, seconds };
+}
+
 function Phase({ question, title, practiceId, number, total, next, phase, earlier }: Props) {
   const { id, prompt, hints, seconds, revealed } = phase;
   const isRunning = !revealed;
-  const clock = useClock(seconds, isRunning);
+  const [begin] = useState(() => ({ ...newest(practiceId, phase), wasRevealed: !isRunning }));
+  const clock = useClock(begin.seconds, isRunning);
   return (
     <SectionPage
       section="design"
       back={toDesigns}
       data-read-area
       data-phase={id}
-      corner={<Timer seconds={seconds} read={isRunning ? clock : undefined} minutes={phaseMinutes[id]} />}
+      corner={<Timer seconds={isRunning ? begin.seconds : seconds} read={isRunning ? clock : undefined} minutes={phaseMinutes[id]} />}
       band={
         <>
           <StepsBar done={number - (revealed ? 0 : 1)} total={total} />
@@ -67,9 +81,9 @@ function Phase({ question, title, practiceId, number, total, next, phase, earlie
       </div>
       <Prose className="max-w-prose text-lg font-medium">{prompt}</Prose>
       {revealed ? (
-        <Compare practiceId={practiceId} phase={id} notes={phase.notes} revealed={revealed} next={next} />
+        <Compare practiceId={practiceId} phase={id} notes={phase.notes} revealed={revealed} next={next} takesFocus={!begin.wasRevealed} />
       ) : (
-        <Write practiceId={practiceId} phase={id} saved={phase.notes} hints={hints} clock={clock} />
+        <Write practiceId={practiceId} phase={id} saved={begin.notes} hints={hints} clock={clock} />
       )}
       {earlier.length > 0 && (
         <Folds data-no-read>
@@ -93,7 +107,8 @@ function Phase({ question, title, practiceId, number, total, next, phase, earlie
 function useClock(seconds: number, isRunning: boolean) {
   const past = useRef(seconds);
   const since = useRef<number>(undefined);
-  const read = useCallback(() => past.current + (since.current === undefined ? 0 : (Date.now() - since.current) / 1000), []);
+  // The clock of the computer can be set back in the meantime.
+  const read = useCallback(() => past.current + (since.current === undefined ? 0 : Math.max(0, Date.now() - since.current) / 1000), []);
   useEffect(() => {
     if (!isRunning) return;
     since.current = Date.now();
@@ -111,7 +126,11 @@ function Write({ practiceId, phase, saved, hints, clock }: WriteProps) {
   const { run, isPending } = useAction();
   const [notes, setNotes] = useState(saved);
   const workWith = (notes: string) => ({ practiceId, phase, notes, seconds: Math.floor(clock()) });
-  const { state, change, drop } = useSavedNotes((notes) => saveNotesAction(workWith(notes)));
+  const { state, change, drop } = useSavedNotes((notes) => {
+    const work = workWith(notes);
+    lastSent.set(sentKey(practiceId, phase), work);
+    return saveNotesAction(work);
+  });
   const status = useId();
 
   function compare() {
@@ -147,7 +166,10 @@ function Write({ practiceId, phase, saved, hints, clock }: WriteProps) {
         />
         <SaveNote id={status} state={state} hasNotes={notes !== ""} />
       </div>
-      <Hints hints={hints} />
+      {/* "Read aloud" reads what is on the page, visible or not. A hint is only for those who open it. */}
+      <div data-no-read>
+        <Hints hints={hints} />
+      </div>
       <ActionBar>
         <Button variant={notes.trim() ? "section" : "outline"} size="lg" className="flex-1" disabled={isPending} onClick={compare}>
           {notes.trim() ? "Compare" : "Compare without notes"}
@@ -189,9 +211,9 @@ function Hints({ hints }: { hints: string[] }) {
 
 const Notes = ({ text }: { text: string }) => <Prose className="border-2 border-input p-4 break-words text-muted-foreground">{text}</Prose>;
 
-type CompareProps = Pick<Props, "practiceId" | "next"> & { phase: Props["phase"]["id"]; notes: string; revealed: Revealed };
+type CompareProps = Pick<Props, "practiceId" | "next"> & { phase: Props["phase"]["id"]; notes: string; revealed: Revealed; /** The answer was asked for just now. */ takesFocus: boolean };
 
-function Compare({ practiceId, phase, notes, revealed: { answer, diagram, points }, next }: CompareProps) {
+function Compare({ practiceId, phase, notes, revealed: { answer, diagram, points }, next, takesFocus }: CompareProps) {
   const { run, isPending } = useAction();
   const [ticked, setTicked] = useState<number[]>([]);
   const end = useId();
@@ -202,8 +224,10 @@ function Compare({ practiceId, phase, notes, revealed: { answer, diagram, points
 
   // The button that was pressed is gone. After a reload the focus stays where the browser puts it.
   const heading = useRef<HTMLHeadingElement>(null);
+  const isDue = useRef(takesFocus);
   useEffect(() => {
-    if (document.activeElement !== document.body || !heading.current) return;
+    if (!isDue.current || document.activeElement !== document.body || !heading.current) return;
+    isDue.current = false;
     if (window.scrollY > 0) heading.current.scrollIntoView({ block: "start" });
     heading.current.focus({ preventScroll: true });
   }, []);
