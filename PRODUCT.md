@@ -29,6 +29,7 @@ You read a topic first, then its questions join your daily review and return at 
 
 - Points, streaks, a badge per weekday, medals for full days in a week, trophies for full days in a month (a full day is everything there was to do that day), and an optional leaderboard under a nickname.
 - `GUESTS` and `REGISTRATION` can be switched off at run time. A page must not promise a start that is closed.
+- Some open system design questions can be practised in the phases of an interview, with own notes, a reference answer and a report. Readers judge themselves; never call it AI feedback. It is an extra: no points, and not part of a full day.
 - "Simplify", "Walk me through it", "Explain more simply" and "More details" show texts written in advance, and only where one exists. "Ask a question" copies a prompt with the reader's question and the open item, to paste into Claude, ChatGPT or another agent. The app itself answers nothing. "Write now" does not exist yet. Do not advertise a live AI feature.
 - The real questions and tutorials are private. Public pages and this repository show examples written for them.
 - English only.

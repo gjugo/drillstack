@@ -15,7 +15,8 @@ export default function PrivacyPage() {
       </Part>
       <Part title="What we store">
         <p>
-          <strong>Guests:</strong> the name we made up for you, your choices, your answers, points and finished tutorials.
+          <strong>Guests:</strong> the name we made up for you, your choices, your answers, points and finished tutorials, and the notes, times and
+          ticks of your design practices.
         </p>
         <p>
           <strong>With an account:</strong> also your e-mail address, your nickname if you join the leaderboard, and what you report about
