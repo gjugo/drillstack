@@ -173,7 +173,7 @@ describe("a whole practice", () => {
   test("leaves the interfaces out where there are none", async () => {
     const { interfaces, ...phases } = guided.phases;
     void interfaces;
-    expect(await save({ phases })).toBe("created");
+    expect(await save({ ...guided, phases })).toBe("created");
     await finish("ann", [], ["requirements", "data", "design", "deep"]);
     expect(await see()).toMatchObject({ status: "finished", report: { covered: 0, total: 12, reached: null } });
   });
@@ -190,14 +190,14 @@ describe("a whole practice", () => {
     await finish();
     expect(await see()).toMatchObject({ weakest: null });
     await start();
-    expect(await getPractices("ann", db)).toMatchObject([{ id, isOpen: true, isDone: true }]);
+    expect(await getPractices("ann", db)).toMatchObject([{ id, title: "Little shop", minutes: 40, open: { number: 1, total: 5 }, last: { covered: 15, total: 15 } }]);
     const practiceId = await start(); // goes on with the open one
     for (const phase of phaseIds) {
       await revealPhase("ann", work(practiceId, phase), db);
       await scorePhase("ann", { practiceId, phase, ticked: phase === "deep" ? [] : [0, 1, 2] }, db);
     }
     expect(await see()).toMatchObject({ status: "finished", weakest: "deep", practices: 2 });
-    expect(await getPractices("ann", db)).toMatchObject([{ isOpen: false, isDone: true }]);
+    expect(await getPractices("ann", db)).toMatchObject([{ open: null, last: { covered: 12, total: 15 } }]);
   });
 });
 
@@ -222,7 +222,9 @@ describe("a correction", () => {
     await finish("ann", [0]);
     const before = await see();
     await correct();
-    expect(await see()).toEqual({ ...before, canStart: false, question: { ...before!.question, prompt: "Design a bigger shop." } });
+    expect(before).toMatchObject({ title: "Little shop", answers: { data: "Secret answer for data." } });
+    // The answers belong to the old question.
+    expect(await see()).toEqual({ ...before, title: "Shops", answers: {}, canStart: false, question: { ...before!.question, prompt: "Design a bigger shop." } });
   });
 
   test("of the text between answer and score leaves the points that the user saw", async () => {
@@ -231,7 +233,7 @@ describe("a correction", () => {
     await revealPhase("ann", work(practiceId, "requirements"), db);
     const seen = await see();
     const points = [{ text: "Other", level: "mid" as const }, { text: "Points", level: "staff" as const }];
-    expect(await save({ phases: { ...guided.phases, requirements: { ...guided.phases.requirements, points } } }, { replace: true })).toBe("updated");
+    expect(await save({ ...guided, phases: { ...guided.phases, requirements: { ...guided.phases.requirements, points } } }, { replace: true })).toBe("updated");
     expect(await see()).toEqual(seen);
     await scorePhase("ann", { practiceId, phase: "requirements", ticked: [2] }, db);
     const [{ phases }] = await db.select().from(practice);
@@ -252,7 +254,7 @@ describe("whose practice", () => {
     ])
       await expect(change()).rejects.toThrow("does not exist");
     expect(await see("bob")).toMatchObject({ status: "ready" });
-    expect(await getPractices("bob", db)).toMatchObject([{ isOpen: false, isDone: false }]);
+    expect(await getPractices("bob", db)).toMatchObject([{ open: null, last: null }]);
     await start("bob");
     await deleteAccount("bob", db);
     expect(await db.select().from(practice)).toEqual(before);

@@ -34,7 +34,9 @@ export const SiteName = ({ className, ...props }: React.ComponentProps<typeof Li
 
 type SectionPageProps = React.ComponentProps<"main"> & {
   section: SectionId;
-  /** Instead of the way back to Today. */
+  /** Where the way back leads. */
+  back?: { href: string; label: string };
+  /** Instead of the way back. */
   top?: React.ReactNode;
   /** At the top right of the band, such as the number of the question. */
   corner?: React.ReactNode;
@@ -45,16 +47,16 @@ type SectionPageProps = React.ComponentProps<"main"> & {
 };
 
 /** A screen of one part of the day: a band in its colour, above the content on a phone and beside it on a laptop. */
-export function SectionPage({ section, top, corner, band, hasLetter, children, ...props }: SectionPageProps) {
+export function SectionPage({ section, back = { href: "/home", label: "Today" }, top, corner, band, hasLetter, children, ...props }: SectionPageProps) {
   return (
     <main data-section={section} className="flex flex-1 flex-col lg:grid lg:grid-cols-[calc(var(--margin)+var(--cell)*8)_minmax(0,1fr)]" {...props}>
       <div className="on-band">
         <div className="sheet-columns flex flex-col gap-3 px-margin pt-1 pb-5 lg:sticky lg:top-0 lg:min-h-[calc(100svh-4rem)] lg:gap-6 lg:pt-4 lg:pr-cell lg:pb-cell">
           {top ?? (
             <div className="flex min-h-11 items-center justify-between gap-4 font-bold" data-no-read>
-              <Link href="/home" className="inline-flex min-h-11 items-center gap-2 underline-offset-4 hover:underline active:underline">
+              <Link href={back.href} className="inline-flex min-h-11 items-center gap-2 underline-offset-4 hover:underline active:underline">
                 <ArrowLeft aria-hidden className="size-5" />
-                Today
+                {back.label}
               </Link>
               {corner}
             </div>

@@ -16,6 +16,8 @@ export type Point = { text: string; level: Bar };
 /** A phase as the reader judged it. It keeps the points themselves, so that a later correction leaves it as it was. */
 export type ScoredPhase = { id: PhaseId; seconds: number; points: (Point & { isCovered: boolean })[] };
 
+export const minutesOf = (ids: PhaseId[]) => ids.reduce((sum, id) => sum + phaseMinutes[id], 0);
+
 /** What is stored about a phase. The points are there once the reader has seen the answer. */
 export type PhaseState = { notes: string; seconds: number; points?: ScoredPhase["points"]; isScored?: boolean };
 export type PhaseStates = Partial<Record<PhaseId, PhaseState>>;

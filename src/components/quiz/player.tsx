@@ -21,7 +21,7 @@ import type { SectionId } from "@/config/sections";
 import { combos } from "@/config/phrases";
 import { questionMaterial } from "@/domain/ask-prompt";
 import { formatDay } from "@/domain/day";
-import { focusTitle } from "@/lib/focus-title";
+import { focusTitle, useFocusTitleAfter } from "@/lib/focus-title";
 import { scrollDown } from "@/lib/motion";
 import { useAction } from "@/lib/use-action";
 import { usePageKeys } from "@/lib/use-page-keys";
@@ -64,13 +64,7 @@ export function QuizPlayer(props: Props) {
   }, [q.id]);
 
   // After the last one the result takes the place of the player, and the button with the focus is gone.
-  const isFinishing = useRef(false);
-  useEffect(
-    () => () => {
-      if (isFinishing.current) focusTitle();
-    },
-    [],
-  );
+  const setIsFinishing = useFocusTitleAfter();
 
   /** `from` is what was tapped; the stars come from there. */
   function submit(given: GivenAnswer, from: Element, notes?: string) {
@@ -95,7 +89,7 @@ export function QuizPlayer(props: Props) {
 
   function next() {
     setHasMovedOn(true);
-    isFinishing.current = Boolean(answered?.result.isLast);
+    setIsFinishing(Boolean(answered?.result.isLast));
     router.refresh();
   }
 

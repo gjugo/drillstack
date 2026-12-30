@@ -11,6 +11,7 @@ const phase = (id: PhaseId) => ({
 
 /** A made-up guided practice. */
 export const guided: Guided = {
+  title: "Little shop",
   phases: {
     requirements: phase("requirements"),
     data: phase("data"),

@@ -4,6 +4,7 @@ import { AskQuestion } from "@/components/ask-question";
 import { Heading, PageTitle } from "@/components/page";
 import { Breakdown } from "@/components/explanation/breakdown";
 import { Helps } from "@/components/explanation/helps";
+import { PracticeList } from "@/components/practice/practice-list";
 import { SoonButton } from "@/components/soon-button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge } from "@/components/ui/badge";
@@ -116,6 +117,12 @@ const sampleBreakdown: BreakdownData = {
     { title: "The trade-off", text: "One weight an hour saves the battery, but a swarm is noticed up to an hour late." },
   ],
 };
+/** One that is new, one that was begun and one that is done. */
+const samplePractices = [
+  { id: "a", title: "Hive watch", prompt: "Design a system that weighs a thousand beehives every hour and calls the beekeeper when a swarm leaves.", level: 2 as const, minutes: 40, open: { number: 3, total: 5 }, last: null },
+  { id: "b", title: "Honey market", prompt: "Design a market where beekeepers sell honey by the glass.", level: 1 as const, minutes: 35, open: null, last: null },
+  { id: "c", title: "Meadow map", prompt: "Design a map that shows which meadows are in flower this week.", level: 3 as const, minutes: 40, open: null, last: { covered: 14, total: 22 } },
+];
 const sampleAnswer = "Scales send their weight to a mast once an hour. The mast passes batches on to a service, which stores them and calls the beekeeper when a hive suddenly gets lighter.";
 
 /** An answered question about beehives. */
@@ -212,6 +219,10 @@ export default function StyleguidePage() {
           ))}
         </div>
       </section>
+
+      <div data-section="design">
+        <PracticeList items={samplePractices} />
+      </div>
     </main>
   );
 }

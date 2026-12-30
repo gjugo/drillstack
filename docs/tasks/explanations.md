@@ -31,6 +31,7 @@ Only for open system design questions. Readers work through the phases one after
 | `design` | 15 min | the parts and the main path through them |
 | `deep` | 10 min | the two or three hard problems of this question |
 
+- `title`: names the task in at most 40 characters, such as "Online shop". It gives nothing of the answer away.
 - `prompt`: 1 to 3 sentences, what an interviewer would say at this point. It must not give away anything of the answer to its own phase or a later one.
 - `hints`: 1 to 3, from a nudge to a clear pointer. A hint asks or points, it does not answer.
 - `answer`: 80 to 180 words, what a strong candidate says in this phase. It never contradicts the model answer or the breakdown, and it uses the same names for the parts. Assumed numbers are named as assumptions and calculated through.

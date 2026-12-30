@@ -4,7 +4,8 @@ import type { Guided } from "@/content/explanation";
 import { getDb, type Database } from "@/db/client";
 import { explanation, practice, question } from "@/db/schema";
 import { questionVariants } from "@/domain/explanations";
-import { makeReport, phasesOf, scoredPhases, weakestPhase, type PhaseId, type PhaseState } from "@/domain/practice";
+import { makeReport, minutesOf, phasesOf, scoredPhases, weakestPhase, type PhaseId, type PhaseState } from "@/domain/practice";
+import type { QuestionLevel } from "@/domain/scoring";
 
 import { UserError } from "./errors";
 import { getTexts, hashOf } from "./explanations";
@@ -41,6 +42,7 @@ function progressOf(own: Practice, { phases }: Guided, id: PhaseId) {
   const { notes = "", seconds = 0, points } = own.phases[id] ?? {};
   return {
     status: "phase" as const,
+    next: ids[at + 1] ?? null,
     practiceId: own.id,
     number: at + 1,
     total: ids.length,
@@ -64,16 +66,21 @@ export async function getPractice(userId: string, questionId: string, db: Databa
   // An open one has no end yet, and nulls come first.
   const [own] = await db.select().from(practice).where(isMine).orderBy(desc(practice.finishedAt)).limit(1);
   if (!guided && !own) return null;
-  const about = { id: q.id, tag: q.tag, level: q.level, prompt: q.prompt };
+  const about = { id: q.id, tag: q.tag, level: q.level as QuestionLevel, prompt: q.prompt };
+  // The writers give a task a short name; its tag has to do when there is no text.
+  const title = guided?.title ?? q.tag;
   const canStart = Boolean(guided) && (await mayStart(db, userId, own));
 
   if (own?.finishedAt) {
     const finished = await db.select({ phases: practice.phases }).from(practice).where(and(eq(practice.userId, userId), isNotNull(practice.finishedAt)));
     return {
       question: about,
+      title,
       status: "finished" as const,
       report: makeReport(scoredPhases(own.phases)),
       notes: notesOf(own),
+      /** Only as long as they belong to the question that was practised. */
+      answers: guided && own.sourceHash === hash ? Object.fromEntries(phasesOf(guided.phases).filter((id) => own.phases[id]?.isScored).map((id) => [id, guided.phases[id]!.answer])) : {},
       weakest: weakestPhase(finished.map((p) => scoredPhases(p.phases))),
       practices: finished.length,
       canStart,
@@ -81,10 +88,10 @@ export async function getPractice(userId: string, questionId: string, db: Databa
   }
   if (own) {
     const id = guided && own.sourceHash === hash ? phaseToDo(guided, own) : undefined;
-    if (guided && id) return { question: about, ...progressOf(own, guided, id) };
-    return { question: about, status: "outdated" as const, notes: notesOf(own), canStart };
+    if (guided && id) return { question: about, title, ...progressOf(own, guided, id) };
+    return { question: about, title, status: "outdated" as const, notes: notesOf(own), canStart };
   }
-  return { question: about, status: "ready" as const, phases: phasesOf(guided!.phases), canStart };
+  return { question: about, title, status: "ready" as const, phases: phasesOf(guided!.phases), canStart };
 }
 
 export type PracticePage = NonNullable<Awaited<ReturnType<typeof getPractice>>>;
@@ -175,19 +182,34 @@ export const scorePhase = (userId: string, { ticked, ...ref }: PhaseRef & { tick
 export async function getPractices(userId: string, db: Database = getDb()) {
   const [rows, own] = await Promise.all([
     db
-      .select({ question, sourceHash: explanation.sourceHash })
+      .select({ question, sourceHash: explanation.sourceHash, body: explanation.body })
       .from(question)
       .innerJoin(explanation, and(eq(explanation.contentType, "question"), eq(explanation.contentId, question.id), eq(explanation.variant, "guided")))
       .where(and(eq(question.status, "live"), eq(explanation.status, "live")))
       .orderBy(question.level, question.createdAt, question.id),
-    db.select({ questionId: practice.questionId, finishedAt: practice.finishedAt }).from(practice).where(eq(practice.userId, userId)),
+    db.select().from(practice).where(eq(practice.userId, userId)).orderBy(desc(practice.finishedAt)),
   ]);
   return rows
     .filter(({ question: q, sourceHash }) => canBePractised(q) && sourceHash === hashOf.question(q))
-    .map(({ question: { id, tag, level, prompt } }) => {
+    .map(({ question: { id, level, prompt }, body }) => {
+      const { title, phases } = body as Guided; // by its variant
+      const ids = phasesOf(phases);
       const mine = own.filter((p) => p.questionId === id);
-      return { id, tag, level, prompt, isOpen: mine.some((p) => !p.finishedAt), isDone: mine.some((p) => p.finishedAt) };
-    });
+      const open = mine.find((p) => !p.finishedAt);
+      const last = mine.find((p) => p.finishedAt);
+      const { covered, total } = makeReport(scoredPhases(last?.phases ?? {}));
+      return {
+        id,
+        title,
+        prompt,
+        level: level as QuestionLevel,
+        minutes: minutesOf(ids),
+        open: open ? { number: Math.min(ids.length, scoredPhases(open.phases).length + 1), total: ids.length } : null,
+        last: last ? { covered, total } : null,
+      };
+    })
+    // What was begun comes first.
+    .sort((a, b) => Number(Boolean(b.open)) - Number(Boolean(a.open)));
 }
 
 export type PracticeItem = Awaited<ReturnType<typeof getPractices>>[number];

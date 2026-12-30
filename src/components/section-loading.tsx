@@ -1,12 +1,11 @@
-import type { SectionId } from "@/config/sections";
-
 import { SectionPage } from "./page";
 import { Skeleton } from "./ui/skeleton";
 
 /** The band is there at once, in its colour; only the words are still on their way. */
-export const SectionLoading = ({ section }: { section: SectionId }) => (
+export const SectionLoading = ({ section, back }: Pick<React.ComponentProps<typeof SectionPage>, "section" | "back">) => (
   <SectionPage
     section={section}
+    back={back}
     aria-busy
     band={
       <>

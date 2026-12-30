@@ -100,6 +100,7 @@ const phase = (id: PhaseId, about: string) =>
 /** An open design question in the phases of an interview. */
 export const guidedSchema = z
   .strictObject({
+    title: text.max(40).describe("a short name for the task, such as Online shop; readers see it in the list and above every phase"),
     phases: z.strictObject({
       requirements: phase("requirements", "what the system must do, and the numbers that matter"),
       data: phase("data", "what is stored, its keys, and how it is read"),

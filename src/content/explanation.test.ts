@@ -81,7 +81,7 @@ const phase = (change: object = {}) => ({
   points: [{ text: "One", level: "mid" }, { text: "Two", level: "senior" }, { text: "Three", level: "staff" }],
   ...change,
 });
-const guided = (change: object = {}) => ({ phases: { requirements: phase(), data: phase(), interfaces: phase(), design: phase({ diagram: line(3) }), deep: phase(), ...change } });
+const guided = (change: object = {}) => ({ title: "Shop", phases: { requirements: phase(), data: phase(), interfaces: phase(), design: phase({ diagram: line(3) }), deep: phase(), ...change } });
 const guidedProblems = (change?: object) => problems(guided(change), guidedSchema);
 
 test("a guided practice has five phases, or four without interfaces", () => {
@@ -98,6 +98,10 @@ test("no phase is empty, and its picture is whole", () => {
   expect(guidedProblems({ data: phase({ points: [{ text: "One", level: "mid" }] }) })).toEqual([expect.stringMatching(/^phases.data.points: /)]);
   expect(guidedProblems({ data: phase({ points: [{ text: "One", level: "junior" }, { text: "Two", level: "mid" }] }) })).toEqual([expect.stringMatching(/^phases.data.points.0.level: /)]);
   expect(guidedProblems({ design: phase({ diagram: { ...line(3), edges: [{ from: "n0", to: "cache" }] } }) })).toEqual(['phases.design.diagram.edges.0: box "cache" does not exist']);
+});
+
+test("a guided practice has a title that fits a phone", () => {
+  expect(problems({ ...guided(), title: "x".repeat(41) }, guidedSchema)).toEqual([expect.stringMatching(/^title: /)]);
 });
 
 test("a guided practice has something for every level", () => {

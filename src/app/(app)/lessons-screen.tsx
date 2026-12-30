@@ -1,9 +1,11 @@
 import { GuestNote } from "@/components/guest-note";
 import { ItemRow } from "@/components/learning/item-row";
 import { Areas, LibraryPage, MoreToCome } from "@/components/learning/library";
+import { PracticeList } from "@/components/practice/practice-list";
 import { SoonRow } from "@/components/soon-row";
 import { categoryNames, topicLevelNames } from "@/config/labels";
 import { requireUser } from "@/lib/session";
+import { getPractices } from "@/services/practice";
 import { getLessons, type LessonKind } from "@/services/learning";
 
 type Lesson = Awaited<ReturnType<typeof getLessons>>["tracks"][number]["lessons"][number];
@@ -32,7 +34,7 @@ export const lessonMeta = (l: Pick<Lesson, "category" | "level" | "minutes"> & {
 
 export async function LessonsScreen({ kind, searchParams }: { kind: LessonKind; searchParams: Promise<{ track?: string | string[] }> }) {
   const user = await requireUser();
-  const { doneToday, next, isUsedUp, tracks } = await getLessons(user.id, kind);
+  const [{ doneToday, next, isUsedUp, tracks }, practices] = await Promise.all([getLessons(user.id, kind), kind === "design" ? getPractices(user.id) : []]);
   const { href, word, about, empty, all } = lessonTexts[kind];
   const { track } = await searchParams;
   const open = tracks.find((t) => t.id === track);
@@ -71,6 +73,7 @@ export async function LessonsScreen({ kind, searchParams }: { kind: LessonKind; 
         )}
       </Areas>
       {user.isAnonymous && <GuestNote>Guests open one of these a day. With an account you can open all of them.</GuestNote>}
+      <PracticeList items={practices} />
       <SoonRow features={["writeNow"]} />
     </LibraryPage>
   );
