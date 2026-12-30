@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 
 import { z } from "zod";
 
+import { bars, phaseMinutes, type PhaseId } from "@/domain/practice";
+
 import { code, note, text } from "./common";
 import { diagramSchema, issue, missingBoxes, sequenceSchema, tableModelSchema, type CodeBody, type DesignBody, type LessonBody } from "./lesson";
 
@@ -79,6 +81,40 @@ export const breakdownSchema = z
     });
   });
 
+/** One phase of a guided practice. The answer and the points leave the server only when the reader has asked for them. */
+const phase = (id: PhaseId, about: string) =>
+  z
+    .strictObject({
+      prompt: text.describe("what the interviewer asks in this phase; it gives nothing of the answer away"),
+      hints: z.array(text).min(1).max(3).describe("from a nudge to a clear pointer; readers can open them before they answer"),
+      answer: text,
+      diagram: sizedDiagram(2, 11, "a picture of the answer").optional(),
+      points: z
+        .array(z.strictObject({ text, level: z.enum(bars) }))
+        .min(2)
+        .max(6)
+        .describe("what a good answer covers, each with the lowest level that is expected to say it"),
+    })
+    .describe(`${about}; about ${phaseMinutes[id]} minutes`);
+
+/** An open design question in the phases of an interview. */
+export const guidedSchema = z
+  .strictObject({
+    title: text.max(40).describe("a short name for the task, such as Online shop; readers see it in the list and above every phase"),
+    phases: z.strictObject({
+      requirements: phase("requirements", "what the system must do, and the numbers that matter"),
+      data: phase("data", "what is stored, its keys, and how it is read"),
+      interfaces: phase("interfaces", "the calls or events between the parts").optional().describe("leave it out if the question has none to design"),
+      design: phase("design", "the parts and the main path through them"),
+      deep: phase("deep", "the two or three hard problems of this question"),
+    }),
+  })
+  .superRefine(({ phases }, ctx) => {
+    const levels = new Set(Object.values(phases).flatMap((p) => p?.points.map((point) => point.level) ?? []));
+    for (const level of bars)
+      if (!levels.has(level)) ctx.addIssue(issue(["phases"], `no point has the level "${level}"; the report compares all three`));
+  });
+
 const item = {
   id: text, // of the item that is explained
   sourceHash: text, // from get_content
@@ -90,12 +126,14 @@ export const explanationSchema = z.discriminatedUnion("variant", [
   z.strictObject({ ...item, type: z.enum(["question", "tutorial"]), variant: z.literal("walkthrough"), body: walkthroughSchema }),
   z.strictObject({ ...item, type: z.enum(["code", "design"]), variant: z.literal("steps"), body: stepTextsSchema }),
   z.strictObject({ ...item, type: question, variant: z.literal("breakdown"), body: breakdownSchema }),
+  z.strictObject({ ...item, type: question, variant: z.literal("guided"), body: guidedSchema }),
 ]);
 
 export type Walkthrough = z.infer<typeof walkthroughSchema>;
 export type Screen = z.infer<typeof screenSchema>;
 export type StepText = z.infer<typeof stepTextsSchema>["steps"][number];
 export type Breakdown = z.infer<typeof breakdownSchema>;
+export type Guided = z.infer<typeof guidedSchema>;
 type Explanation = z.infer<typeof explanationSchema>;
 export type ExplanationBody = Explanation["body"];
 type VariantBody<E> = E extends Explanation ? Pick<E, "variant" | "body"> : never;

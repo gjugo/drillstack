@@ -4,7 +4,7 @@ import type { z } from "zod";
 import { sourceTypes } from "@/config/settings";
 import { possibleVariants, variants } from "@/domain/explanations";
 
-import { breakdownSchema, explanationSchema, hashSource, walkthroughSchema } from "./explanation";
+import { breakdownSchema, explanationSchema, guidedSchema, hashSource, walkthroughSchema } from "./explanation";
 
 const screen = (change: object = {}) => ({ title: "Title", text: "Text", ...change });
 const problems = (body: object, schema: z.ZodType = walkthroughSchema) =>
@@ -74,6 +74,42 @@ test("the parts of a breakdown have a useful size", () => {
   expect(breakdownProblems({ simpleArch: line(4) })).toEqual([expect.stringContaining('"simpleArch"')]);
 });
 
+const phase = (change: object = {}) => ({
+  prompt: "Ask",
+  hints: ["Nudge"],
+  answer: "Answer",
+  points: [{ text: "One", level: "mid" }, { text: "Two", level: "senior" }, { text: "Three", level: "staff" }],
+  ...change,
+});
+const guided = (change: object = {}) => ({ title: "Shop", phases: { requirements: phase(), data: phase(), interfaces: phase(), design: phase({ diagram: line(3) }), deep: phase(), ...change } });
+const guidedProblems = (change?: object) => problems(guided(change), guidedSchema);
+
+test("a guided practice has five phases, or four without interfaces", () => {
+  expect(guidedProblems()).toEqual([]);
+  expect(guidedProblems({ interfaces: undefined })).toEqual([]);
+  expect(guidedProblems({ deep: undefined })).toEqual([expect.stringMatching(/^phases.deep: /)]);
+  expect(guidedProblems({ testing: phase() })).toEqual([expect.stringContaining('"testing"')]);
+});
+
+test("no phase is empty, and its picture is whole", () => {
+  expect(guidedProblems({ data: phase({ prompt: " " }) })).toEqual(["phases.data.prompt: must not be empty"]);
+  expect(guidedProblems({ data: phase({ answer: "" }) })).toEqual(["phases.data.answer: must not be empty"]);
+  expect(guidedProblems({ data: phase({ hints: [] }) })).toEqual([expect.stringMatching(/^phases.data.hints: /)]);
+  expect(guidedProblems({ data: phase({ points: [{ text: "One", level: "mid" }] }) })).toEqual([expect.stringMatching(/^phases.data.points: /)]);
+  expect(guidedProblems({ data: phase({ points: [{ text: "One", level: "junior" }, { text: "Two", level: "mid" }] }) })).toEqual([expect.stringMatching(/^phases.data.points.0.level: /)]);
+  expect(guidedProblems({ design: phase({ diagram: { ...line(3), edges: [{ from: "n0", to: "cache" }] } }) })).toEqual(['phases.design.diagram.edges.0: box "cache" does not exist']);
+});
+
+test("a guided practice has a title that fits a phone", () => {
+  expect(problems({ ...guided(), title: "x".repeat(41) }, guidedSchema)).toEqual([expect.stringMatching(/^title: /)]);
+});
+
+test("a guided practice has something for every level", () => {
+  const points = [{ text: "One", level: "mid" }, { text: "Two", level: "senior" }];
+  const all = Object.fromEntries(["requirements", "data", "interfaces", "design", "deep"].map((id) => [id, phase({ points })]));
+  expect(guidedProblems(all)).toEqual([expect.stringContaining('no point has the level "staff"')]);
+});
+
 test("each type has its own variants", () => {
   const item = { id: "x", sourceHash: "h" };
   const isValid = (type: string, variant: string, body: object) => explanationSchema.safeParse({ ...item, type, variant, body }).success;
@@ -84,6 +120,8 @@ test("each type has its own variants", () => {
   expect(isValid("design", "steps", steps)).toBe(true);
   expect(isValid("question", "breakdown", breakdown())).toBe(true);
   expect(isValid("design", "breakdown", breakdown())).toBe(false);
+  expect(isValid("question", "guided", guided())).toBe(true);
+  expect(isValid("tutorial", "guided", guided())).toBe(false);
   expect(isValid("tutorial", "simple", { text: "Simple" })).toBe(false);
   expect(isValid("code", "walkthrough", walkthrough)).toBe(false);
   expect(isValid("question", "steps", steps)).toBe(false);
@@ -98,7 +136,7 @@ test("the hash follows the content, not the order of its keys", () => {
 test("what can be saved for a type is what readers can be shown", () => {
   const screens = [screen(), screen(), screen()];
   const steps = [{ title: "Title", simple: "Text", details: "Text" }];
-  const bodies = { simple: { text: "Text" }, walkthrough: { screens }, steps: { steps }, breakdown: breakdown() };
+  const bodies = { simple: { text: "Text" }, walkthrough: { screens }, steps: { steps }, breakdown: breakdown(), guided: guided() };
   for (const type of sourceTypes)
     for (const variant of variants) {
       const { success } = explanationSchema.safeParse({ type, id: "x", variant, sourceHash: "x", body: bodies[variant] });

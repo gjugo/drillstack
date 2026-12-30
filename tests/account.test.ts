@@ -4,20 +4,25 @@ import { beforeEach, describe, expect, test } from "vitest";
 import type { Database } from "@/db/client";
 import * as schema from "@/db/schema";
 import { deleteAccount, exportAccount } from "@/services/account";
-import { retireContent } from "@/services/authoring";
+import { retireContent, saveExplanations } from "@/services/authoring";
 import { chooseTrack, getChosenTracks, getTopicStates, setTopicState, startAccount } from "@/services/choices";
 import { countUse } from "@/services/limits";
 import { finishContent, getDoneOn, getLessons, getTutorials } from "@/services/learning";
+import { getPractice, startPractice } from "@/services/practice";
 import { getAccuracy, getProgress } from "@/services/progress";
 import { extendQuiz, getQuiz, getQuizShares, revealSolution, startQuiz, submitAnswer } from "@/services/quiz";
 import { getOpenReports, reportQuestion, resolveReports } from "@/services/reports";
+import { getSource } from "@/services/explanations";
 import { getSettings, hasSettings, saveSettings } from "@/services/users";
 
 import { createFilledDb, dump, personalTables as personal } from "./db";
+import { guided } from "./fixtures/guided";
 
 let db: Database;
 beforeEach(async () => {
   db = await createFilledDb();
+  const { sourceHash } = (await getSource(db, "question", "design-o01"))!;
+  await saveExplanations([{ type: "question", id: "design-o01", variant: "guided", sourceHash, body: guided }], {}, db);
 });
 
 /** At least one row in every table that can hold something about a user. */
@@ -31,6 +36,7 @@ async function live(userId: string) {
   if (quiz.status !== "question") throw new Error(quiz.status);
   const { sessionId, question: q } = quiz;
   await submitAnswer(userId, { sessionId, questionId: q.id, given: { option: 0 } }, db);
+  await startPractice(userId, "design-o01", db);
   await reportQuestion(userId, q.id, `Typo, says ${userId}`, db);
   await countUse("action", userId, db);
   await countUse("link", email, db);
@@ -60,6 +66,7 @@ const see = async (userId: string) => ({
   lessons: [await getLessons(userId, "code", db), await getLessons(userId, "design", db)],
   doneOn: await getDoneOn(userId, "tutorial", "java-01", db),
   quiz: [await getQuiz(userId, "daily", db), await getQuiz(userId, "mix", db)],
+  practice: await getPractice(userId, "design-o01", db),
   shares: await getQuizShares(userId, db),
   progress: await getProgress(userId, db),
   accuracy: await getAccuracy(userId, db),
@@ -129,6 +136,7 @@ describe("the export", () => {
       "content_done",
       "daily_progress",
       "oauth_consent",
+      "practice",
       "question_report",
       "quiz_session",
       "review_card",

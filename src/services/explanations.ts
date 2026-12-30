@@ -8,6 +8,7 @@ import {
   stepTitles,
   type Breakdown,
   type ExplanationText,
+  type Guided,
   type StepText,
   type Walkthrough,
 } from "@/content/explanation";
@@ -16,7 +17,7 @@ import { explanation, lesson, question, topic, tutorial } from "@/db/schema";
 import { possibleVariants, questionVariants, type Variant } from "@/domain/explanations";
 
 /** What readers get to see about one item. */
-export type Texts = { simple?: string; walkthrough?: Walkthrough; steps?: StepText[]; breakdown?: Breakdown };
+export type Texts = { simple?: string; walkthrough?: Walkthrough; steps?: StepText[]; breakdown?: Breakdown; guided?: Guided };
 
 type Question = typeof question.$inferSelect;
 type Tutorial = typeof tutorial.$inferSelect;
@@ -30,8 +31,8 @@ export const hashOf = {
 };
 
 /** The released texts of these items, without those that belong to an older version. */
-export async function getTexts(db: Database, type: SourceType, items: { id: string; hash: string }[]) {
-  const ids = items.flatMap(({ id }) => possibleVariants[type].map((variant) => makeExplanationId(type, id, variant)));
+export async function getTexts(db: Database, type: SourceType, items: { id: string; hash: string }[], variants = possibleVariants[type]) {
+  const ids = items.flatMap(({ id }) => variants.map((variant) => makeExplanationId(type, id, variant)));
   const rows = ids.length
     ? await db.select().from(explanation).where(and(inArray(explanation.id, ids), eq(explanation.status, "live")))
     : [];
@@ -44,7 +45,8 @@ export async function getTexts(db: Database, type: SourceType, items: { id: stri
     if (variant === "simple") own.simple = body.text;
     else if (variant === "walkthrough") own.walkthrough = body;
     else if (variant === "steps") own.steps = body.steps;
-    else own.breakdown = body;
+    else if (variant === "breakdown") own.breakdown = body;
+    else own.guided = body;
   }
   return texts;
 }

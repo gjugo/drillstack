@@ -16,7 +16,7 @@ import {
   tutorial,
 } from "@/db/schema";
 import { addDays, localDay, type Day } from "@/domain/day";
-import { questionVariants } from "@/domain/explanations";
+import { isOpenDesign } from "@/domain/explanations";
 import { isPlausible } from "@/domain/leaderboard";
 import {
   covers,
@@ -75,6 +75,8 @@ export type Solution = {
   simple?: string;
   walkthrough?: Walkthrough;
   breakdown?: Breakdown;
+  /** There is a guided practice for this question. Its text stays on the server. */
+  practice?: { questionId: string };
 };
 
 export type ScoredAnswer = {
@@ -266,10 +268,7 @@ async function getSolutions(db: Database, read: ReadTutorials, questions: Questi
   return new Map(questions.map((q) => [q.id, toSolution(q, read, texts.get(q.id)!)]));
 }
 
-/** A question can move to another track and keep its version, and with it a breakdown that it should not show any more. */
-const canHaveParts = (q: Question) => questionVariants(q).includes("breakdown");
-
-function toSolution(q: Question, read: ReadTutorials, { simple, walkthrough, breakdown }: Texts = {}): Solution {
+function toSolution(q: Question, read: ReadTutorials, { simple, walkthrough, breakdown, guided }: Texts = {}): Solution {
   const { answer: text, why, about, example, doc } = q.body;
   const source = read.find((t) => covers(t, q));
   return {
@@ -282,7 +281,8 @@ function toSolution(q: Question, read: ReadTutorials, { simple, walkthrough, bre
     tutorial: source ? { id: source.id, title: source.title } : null,
     simple,
     walkthrough,
-    breakdown: canHaveParts(q) ? breakdown : undefined,
+    breakdown: isOpenDesign(q) ? breakdown : undefined,
+    practice: isOpenDesign(q) && guided ? { questionId: q.id } : undefined,
   };
 }
 
@@ -293,8 +293,8 @@ function toSolution(q: Question, read: ReadTutorials, { simple, walkthrough, bre
  */
 async function getRevealed(db: Database, userId: string, q: Question) {
   const read = await getReadTutorials(db, userId);
-  if (!canHaveParts(q)) return toSolution(q, read);
-  const { breakdown, simple } = (await getTexts(db, "question", [{ id: q.id, hash: hashOf.question(q) }])).get(q.id)!;
+  if (!isOpenDesign(q)) return toSolution(q, read);
+  const { breakdown, simple } = (await getTexts(db, "question", [{ id: q.id, hash: hashOf.question(q) }], ["breakdown", "simple"])).get(q.id)!;
   return toSolution(q, read, breakdown && { breakdown, simple });
 }
 

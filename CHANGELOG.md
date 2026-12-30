@@ -2,6 +2,11 @@
 
 One dated entry of 2–3 lines per implementation, newest first.
 
+## 2026-12-30: Guided design practice
+
+Open system design questions with a `guided` text can be practised at `/design/practice/[id]`: up to five phases with saved notes, hints, a reference answer and points to tick, then a report by phase and level (ADR 0018).
+No points and no part of the day. Migration `0010` adds the table `practice`. Until the first text is written, readers see no change.
+
 ## 2026-12-29: Ask a question, in your own agent
 
 "Ask a question" works on answered and missed questions, tutorials, coding examples and system designs: it copies a prompt with the question and the whole item, to paste into Claude, ChatGPT or another agent.

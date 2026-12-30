@@ -4,8 +4,9 @@ import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
 
-import { areas, contentKinds, defaultTimezone, levels, maxReportLength, modes, quizKinds, topicStates } from "@/config/settings";
+import { areas, contentKinds, defaultTimezone, levels, maxNotesLength, maxReportLength, modes, quizKinds, topicStates } from "@/config/settings";
 import { anyId as id, printable, topicId } from "@/content/common";
+import { phaseIds } from "@/domain/practice";
 import { runAction } from "@/lib/action";
 import { deleteAccount, deletionPhrase } from "@/services/account";
 import { getMaterial } from "@/services/ask";
@@ -14,6 +15,7 @@ import { chooseTrack, setTopicState, startAccount } from "@/services/choices";
 import { UserError } from "@/services/errors";
 import { joinBoard, leaveBoard } from "@/services/leaderboard";
 import { getTutorials, reopenContent } from "@/services/learning";
+import { revealPhase, saveNotes, scorePhase, startPractice } from "@/services/practice";
 import { extendQuiz, revealSolution, startQuiz } from "@/services/quiz";
 import { reportQuestion } from "@/services/reports";
 import { answerQuestion, finishItem } from "@/services/today";
@@ -50,6 +52,37 @@ const answerInput = questionRef.extend({ given: givenAnswer });
 /** Does not refresh the page: the user reads the explanation first. */
 export async function answerAction(input: z.input<typeof answerInput>) {
   return runAction(answerInput, input, ({ id: userId }, answer) => answerQuestion(userId, answer));
+}
+
+export async function startPracticeAction(input: { questionId: string }) {
+  const result = await runAction(z.object({ questionId: id }), input, ({ id: userId }, { questionId }) => startPractice(userId, questionId));
+  refresh();
+  return result;
+}
+
+const phaseRef = z.object({ practiceId: z.uuid(), phase: z.enum(phaseIds) });
+const phaseWork = phaseRef.extend({
+  // Only the writer reads them. Postgres stores neither of these in JSON, and a pasted one must not cost the notes.
+  notes: z.string().max(maxNotesLength).transform((notes) => notes.toWellFormed().replaceAll("\0", "")),
+  seconds: z.int().min(0),
+});
+const phaseScore = phaseRef.extend({ ticked: z.array(z.int().min(0).max(50)).max(50) });
+
+/** Runs while the user types, so it does not refresh the page. */
+export async function saveNotesAction(input: z.input<typeof phaseWork>) {
+  return runAction(phaseWork, input, ({ id: userId }, work) => saveNotes(userId, work));
+}
+
+export async function revealPhaseAction(input: z.input<typeof phaseWork>) {
+  const result = await runAction(phaseWork, input, ({ id: userId }, work) => revealPhase(userId, work));
+  refresh();
+  return result;
+}
+
+export async function scorePhaseAction(input: z.input<typeof phaseScore>) {
+  const result = await runAction(phaseScore, input, ({ id: userId }, score) => scorePhase(userId, score));
+  refresh();
+  return result;
 }
 
 const contentRef = z.object({ kind: contentKind, id });

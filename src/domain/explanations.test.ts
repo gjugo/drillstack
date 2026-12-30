@@ -9,9 +9,9 @@ test("open and design questions get simple words and a walkthrough", () => {
   expect(variantsOf("choice", "design", 1)).toEqual(["simple", "walkthrough"]);
 });
 
-test("only an open design question also gets its answer in four parts", () => {
-  expect(variantsOf("open", "design", 1)).toEqual(["simple", "walkthrough", "breakdown"]);
-  expect(variantsOf("open", "design", 3)).toEqual(["simple", "walkthrough", "breakdown"]);
+test("only an open design question also gets its answer in four parts and a guided practice", () => {
+  expect(variantsOf("open", "design", 1)).toEqual(["simple", "walkthrough", "breakdown", "guided"]);
+  expect(variantsOf("open", "design", 3)).toEqual(["simple", "walkthrough", "breakdown", "guided"]);
 });
 
 test("other questions get a walkthrough only when they are hard", () => {

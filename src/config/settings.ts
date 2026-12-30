@@ -10,6 +10,8 @@ export const contentTypes = [...sourceTypes, "explanation"] as const;
 export const quizKinds = ["daily", "mix"] as const;
 export const topicStates = ["off", "priority"] as const;
 export const maxReportLength = 1000;
+/** Notes on one phase of a design practice. */
+export const maxNotesLength = 5000;
 export const defaultTimezone = "Europe/Zagreb";
 
 export type SourceType = (typeof sourceTypes)[number];

@@ -30,7 +30,7 @@ export const lessonTexts = {
 export const lessonMeta = (l: Pick<Lesson, "category" | "level" | "minutes"> & { trackTitle: string }) =>
   [l.trackTitle, l.category && categoryNames[l.category], topicLevelNames[l.level], l.minutes && `${l.minutes} min`].filter(Boolean).join(" · ");
 
-export async function LessonsScreen({ kind, searchParams }: { kind: LessonKind; searchParams: Promise<{ track?: string | string[] }> }) {
+export async function LessonsScreen({ kind, searchParams, children }: { kind: LessonKind; searchParams: Promise<{ track?: string | string[] }>; /** Below the areas. */ children?: React.ReactNode }) {
   const user = await requireUser();
   const { doneToday, next, isUsedUp, tracks } = await getLessons(user.id, kind);
   const { href, word, about, empty, all } = lessonTexts[kind];
@@ -71,6 +71,7 @@ export async function LessonsScreen({ kind, searchParams }: { kind: LessonKind; 
         )}
       </Areas>
       {user.isAnonymous && <GuestNote>Guests open one of these a day. With an account you can open all of them.</GuestNote>}
+      {children}
       <SoonRow features={["writeNow"]} />
     </LibraryPage>
   );

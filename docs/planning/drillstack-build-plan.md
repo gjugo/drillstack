@@ -343,6 +343,7 @@ Today the tasks follow one user's reading (`want` lists). With several users tha
 | Simplify | Open and design questions, after the answer | The answer in simple words |
 | Walk me through it | Open, design and level 3 questions after the answer, and tutorials | Screens with diagrams, sequences and table models |
 | Explain more simply, More details | Steps of coding examples and system designs | Simpler or longer version of one step |
+| Practise it yourself | Open design questions, from `/design` and after the answer | The question in the phases of an interview, with hints, a reference answer and points for each level (ADR 0018) |
 
 **Asked elsewhere (ADR 0017).** "Ask a question" is on answered questions, missed questions in the result, tutorials, coding examples and system designs. The reader writes a question and copies a prompt that has the open item in it, then goes on in Claude, ChatGPT or another agent.
 

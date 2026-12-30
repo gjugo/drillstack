@@ -5,6 +5,7 @@ import {
   answer,
   contentDone,
   dailyProgress,
+  practice,
   quizSession,
   reviewCard,
   session,
@@ -18,7 +19,7 @@ import { UserError } from "./errors";
 import { asUser, isGuest } from "./users";
 
 /** What a guest takes along. A new table with a `user_id` belongs in here or in the list in `tests/guests.test.ts`. */
-const progress = [userSettings, trackChoice, topicChoice, contentDone, quizSession, answer, reviewCard, dailyProgress];
+const progress = [userSettings, trackChoice, topicChoice, contentDone, quizSession, answer, reviewCard, dailyProgress, practice];
 
 /** For what needs an account. The page hides it too, but anyone could send the request. */
 export async function refuseGuest(userId: string, message: string, db: Database = getDb()) {

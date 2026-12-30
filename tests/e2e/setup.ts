@@ -8,6 +8,7 @@ import { getSource } from "@/services/explanations";
 import { importContent } from "@/services/import/content";
 
 import { fullExport } from "../fixtures/export";
+import { guided } from "../fixtures/guided";
 
 import { adminDatabaseUrl, databaseName, databaseUrl } from "./env";
 
@@ -24,6 +25,7 @@ export default async function setup() {
   await saveExplanations(
     [
       explain("question", "design-o01", "simple", { text: "A shop in simple words." }, await getSource(db, "question", "design-o01")),
+      explain("question", "design-o01", "guided", guided, await getSource(db, "question", "design-o01")),
       explain(
         "code",
         "java-01",

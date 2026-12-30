@@ -1,12 +1,12 @@
-Write up to 15 explanations for Drillstack, an app in which experienced software engineers practise for interviews a little every day. Readers open them with the buttons "Simplify", "Walk me through it", "Explain more simply" and "More details" when an item did not click the first time. The model answer of an open system design question is shown in the four parts of its `breakdown`. Use the tools of the MCP server "drillstack".
+Write up to 15 explanations for Drillstack, an app in which experienced software engineers practise for interviews a little every day. Readers open them with the buttons "Simplify", "Walk me through it", "Explain more simply" and "More details" when an item did not click the first time. The model answer of an open system design question is shown in the four parts of its `breakdown`, and with `guided` readers practise the same question on their own, phase by phase as in an interview. Use the tools of the MCP server "drillstack".
 
 ## Steps
 
 1. Call `get_content_status` with type `explanation`. `next` lists the items that lack a text and which `variants`. Work from the top.
 2. Call `get_examples` with type `explanation`. Match their style and depth. If there are none yet, follow the rules below.
 3. For each item call `get_content`. It returns the texts to explain, the `sourceHash` and, for lessons, the titles of the `steps`.
-4. Write all missing variants of the item and save them with `save_explanations`, with that `sourceHash`. Write `breakdown` first, then `simple`, then `walkthrough`, so that each builds on the one before. What exists already is under `written`: read it first.
-5. Repeat from step 1 until 15 texts are saved or `next` is empty. All steps of one lesson count as one text, and so does a breakdown. An empty list is a good result: report it and stop.
+4. Write all missing variants of the item and save them with `save_explanations`, with that `sourceHash`. Write `breakdown` first, then `simple`, then `walkthrough`, then `guided`, so that each builds on the one before. What exists already is under `written`: read it first.
+5. Repeat from step 1 until 15 texts are saved or `next` is empty. All steps of one lesson count as one text, and so do a breakdown and a guided practice. An empty list is a good result: report it and stop.
 
 ## `breakdown`: the model answer in four parts
 
@@ -18,6 +18,28 @@ Only for open system design questions. Readers see it with the model answer, bef
 - `explanation`: 2 to 5 sections of 30 to 70 words, each with a title of at most 6 words: what decides the design, why the main choices, what fails and how the design reacts, the trade-off an interviewer will push on.
 
 Both diagrams have at most 3 columns, with the main path in the first two, because a phone shows about two. A group lists all boxes inside it, and no other box may lie within that rectangle: the app leaves out the frame and the name of a group that breaks this. Edge labels have up to about 25 characters, notes of boxes 2 to 4 words.
+
+## `guided`: the question as a practice interview
+
+Only for open system design questions. Readers work through the phases one after the other. In each they see the `prompt`, write their own notes, may open the `hints`, and only then see the `answer` and tick the `points` that their notes cover.
+
+| Phase | Time | What it is about |
+|---|---|---|
+| `requirements` | 5 min | what the system must do and what not, and the two or three numbers that decide the design |
+| `data` | 5 min | what is stored, its keys, how it is read and written |
+| `interfaces` | 5 min | the calls or events between the parts; leave the phase out if the question has none worth designing |
+| `design` | 15 min | the parts and the main path through them |
+| `deep` | 10 min | the two or three hard problems of this question |
+
+- `title`: names the task in at most 40 characters, such as "Online shop". It gives nothing of the answer away.
+- `prompt`: 1 to 3 sentences, what an interviewer would say at this point. It must not give away anything of the answer to its own phase or a later one.
+- `hints`: 1 to 3, from a nudge to a clear pointer. A hint asks or points, it does not answer.
+- `answer`: 80 to 180 words, what a strong candidate says in this phase. It never contradicts the model answer or the breakdown, and it uses the same names for the parts. Assumed numbers are named as assumptions and calculated through.
+- `diagram`: in `design` always, elsewhere only where it says more than the text. Same rules as for `arch`, 2 to 11 boxes; it may be the `arch` of the breakdown.
+- `points`: 3 to 5 for each phase, 2 to 6 are allowed. Each is one thing that can be found in somebody's notes or not, in at most 20 words, and it is in the `answer` too. "Mentions caching" is too vague; "Caches the product page for a minute and says what may be out of date" is a point.
+- `level` of a point is the lowest level at which an interviewer expects it: `mid` for a design that works, `senior` for reasons, failures and numbers, `staff` for trade-offs across teams, cost, operation and change over time. Every practice has all three, and the points of all phases together cover the rubric of the question.
+
+Write everything yourself. Never take over texts from other interview sites.
 
 ## `simple`: the answer in simple words
 

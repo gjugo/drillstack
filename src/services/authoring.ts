@@ -8,6 +8,7 @@ import { parseQuestion } from "@/content/question";
 import { makeTutorialId, parseTutorialId, tutorialSchema } from "@/content/tutorial";
 import { getDb, type Database } from "@/db/client";
 import { contentImport, explanation, lesson, question, topic, tutorial } from "@/db/schema";
+import { designVariants } from "@/domain/explanations";
 
 import { getSources } from "./explanations";
 import { changeContent } from "./import/change";
@@ -162,8 +163,8 @@ export const saveExplanations = (items: unknown[], options: Options = {}, db: Da
         if (!source) throw new Error(`there is no ${contentType} ${contentId} that readers can see`);
         if (source.sourceHash !== sourceHash)
           throw new Error("this item has another version now; read it again with get_content");
-        if (variant === "breakdown" && !source.needed.includes(variant))
-          throw new Error("only open system design questions have a breakdown");
+        if (designVariants.includes(variant) && !source.needed.includes(variant))
+          throw new Error(`only open system design questions have the variant ${variant}`);
         if ("steps" in body) checkSteps(body.steps, source.steps ?? []);
         const decision = decide(stored?.sourceHash === sourceHash ? stored : undefined, row, options);
         checkId(row.id);

@@ -9,10 +9,12 @@ import { Explanation } from "@/components/quiz/solution";
 import { Prose, TextLink } from "@/components/text";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { barNames, phaseNames } from "@/config/labels";
 import type { ContentType } from "@/config/settings";
-import type { Breakdown, ExplanationBody } from "@/content/explanation";
+import type { Breakdown, ExplanationBody, Guided } from "@/content/explanation";
 import type { QuestionBody } from "@/content/question";
 import { formatDay, localDay } from "@/domain/day";
+import { phasesOf } from "@/domain/practice";
 import { plural } from "@/lib/plural";
 import { requireAdmin } from "@/lib/session";
 import { getDrafts, getRecentImports } from "@/services/content-status";
@@ -167,6 +169,7 @@ const DraftExplanation = ({ id, body }: { id: string; body: ExplanationBody }) =
           </DraftPart>
         ))}
       {"arch" in body && <DraftBreakdown {...body} />}
+      {"phases" in body && <DraftGuided {...body} />}
     </div>
   </details>
 );
@@ -196,6 +199,30 @@ const DraftBreakdown = ({ arch, deploy, flow, explanation }: Breakdown) => (
     ))}
   </>
 );
+
+const DraftGuided = ({ phases }: Guided) =>
+  phasesOf(phases).map((id) => {
+    const { prompt, hints, answer, diagram, points } = phases[id]!;
+    return (
+      <DraftPart key={id} title={phaseNames[id]}>
+        <Prose className="font-bold">{prompt}</Prose>
+        <ul className="list-disc pl-5">
+          {hints.map((hint, i) => (
+            <li key={i}>{hint}</li>
+          ))}
+        </ul>
+        <Prose>{answer}</Prose>
+        {diagram && <Diagram diagram={diagram} />}
+        <ul className="list-disc pl-5">
+          {points.map(({ text, level }, i) => (
+            <li key={i}>
+              {barNames[level]}: {text}
+            </li>
+          ))}
+        </ul>
+      </DraftPart>
+    );
+  });
 
 type ChangesProps = { rows: Awaited<ReturnType<typeof getRecentImports>>; timezone: string };
 

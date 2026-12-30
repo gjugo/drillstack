@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { answerAction, revealAction } from "@/app/(app)/actions";
 import { AskQuestion } from "@/components/ask-question";
+import { CheckItem, toggled } from "@/components/check-item";
 import { CodeBlock } from "@/components/code-block";
 import { ActionBar, BandTitle, SectionPage } from "@/components/page";
 import { pickPhrase, throwStars, useCelebration } from "@/components/progress/celebration";
@@ -14,14 +15,13 @@ import { StepsBar } from "@/components/progress/steps-bar";
 import { ReadAloud } from "@/components/read-aloud";
 import { Prose } from "@/components/text";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { questionLevelNames } from "@/config/labels";
 import type { SectionId } from "@/config/sections";
 import { combos } from "@/config/phrases";
 import { questionMaterial } from "@/domain/ask-prompt";
 import { formatDay } from "@/domain/day";
-import { focusTitle } from "@/lib/focus-title";
+import { useFocusTitleAfter, useFocusTitleOnChange } from "@/lib/focus-title";
 import { scrollDown } from "@/lib/motion";
 import { useAction } from "@/lib/use-action";
 import { usePageKeys } from "@/lib/use-page-keys";
@@ -57,20 +57,10 @@ export function QuizPlayer(props: Props) {
   const given = isAnswered ? answered.given : isPending ? sent : undefined;
 
   // The next question starts at the top, wherever the last one was left.
-  const lastId = useRef(q.id);
-  useEffect(() => {
-    if (lastId.current !== q.id) focusTitle();
-    lastId.current = q.id;
-  }, [q.id]);
+  useFocusTitleOnChange(q.id);
 
   // After the last one the result takes the place of the player, and the button with the focus is gone.
-  const isFinishing = useRef(false);
-  useEffect(
-    () => () => {
-      if (isFinishing.current) focusTitle();
-    },
-    [],
-  );
+  const setIsFinishing = useFocusTitleAfter();
 
   /** `from` is what was tapped; the stars come from there. */
   function submit(given: GivenAnswer, from: Element, notes?: string) {
@@ -95,7 +85,7 @@ export function QuizPlayer(props: Props) {
 
   function next() {
     setHasMovedOn(true);
-    isFinishing.current = Boolean(answered?.result.isLast);
+    setIsFinishing(Boolean(answered?.result.isLast));
     router.refresh();
   }
 
@@ -214,14 +204,9 @@ function SelfJudged({ question: q, sessionId, answered, isJudged, onJudge }: Pro
             {answered ? `You covered ${ticked.length} of ${revealed.rubric.length} points.` : "Tick what your answer covered."}
           </legend>
           {revealed.rubric.map((point, i) => (
-            <label key={i} className="flex min-h-11 items-start gap-3 py-2.5 leading-snug">
-              <Checkbox
-                checked={ticked.includes(i)}
-                disabled={isJudged}
-                onCheckedChange={(on) => setTicked((all) => (on ? [...all, i] : all.filter((x) => x !== i)))}
-              />
-              <span data-read>{point}</span>
-            </label>
+            <CheckItem key={i} checked={ticked.includes(i)} disabled={isJudged} onChange={(on) => setTicked((all) => toggled(all, i, on))}>
+              {point}
+            </CheckItem>
           ))}
           <span id={endOfChecklist} />
         </fieldset>
