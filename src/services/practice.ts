@@ -68,12 +68,14 @@ export async function getPractice(userId: string, questionId: string, db: Databa
   if (!found || (!found.guided && !own)) return null;
   const { question: q, hash, guided } = found;
   const about = {
-    question: { id: q.id, tag: q.tag, level: q.level as QuestionLevel, prompt: q.prompt },
+    question: { id: q.id, tag: q.tag, level: q.level as QuestionLevel },
     // The writers give a task a short name; its tag has to do when there is no text.
     title: guided?.title ?? q.tag,
   };
+  // Only for a question that readers can see: a correction that waits as a draft is not theirs to read.
+  const withPrompt = { ...about, question: { ...about.question, prompt: q.prompt } };
   const current = own && !own.finishedAt && currentPhase(own, hash, guided);
-  if (guided && current) return { ...about, ...progressOf(own, guided, current) };
+  if (guided && current) return { ...withPrompt, ...progressOf(own, guided, current) };
 
   const start: Start = !guided ? "noText" : (await mayStart(db, userId, own)) ? "yes" : "guestLimit";
   if (own?.finishedAt) {
@@ -92,7 +94,7 @@ export async function getPractice(userId: string, questionId: string, db: Databa
     };
   }
   if (own) return { ...about, status: "outdated" as const, notes: notesOf(own), start };
-  return { ...about, status: "ready" as const, phases: phasesOf(guided!.phases), start };
+  return { ...withPrompt, status: "ready" as const, phases: phasesOf(guided!.phases), start };
 }
 
 /** Whether the user can start another practice of the question, and why not. */

@@ -244,10 +244,10 @@ describe("a correction", () => {
     const practiceId = await start();
     await saveNotes("ann", work(practiceId, "requirements", "mine"), db);
     await finish("bob", [0]);
-    await db.update(question).set(change).where(eq(question.id, id));
+    await db.update(question).set({ ...change, prompt: "Unreviewed wording" }).where(eq(question.id, id));
     expect(await see()).toMatchObject({ status: "outdated", start: "noText", notes: [{ notes: "mine" }] });
     expect(await see("bob")).toMatchObject({ status: "finished", start: "noText", report: { covered: 5, total: 15 } });
-    expect(JSON.stringify([await see(), await see("bob")])).not.toContain("Secret answer");
+    expect(JSON.stringify([await see(), await see("bob")])).not.toMatch(/Secret answer|Unreviewed wording/);
     expect(await see("eve")).toBeNull();
   });
 
@@ -260,7 +260,7 @@ describe("a correction", () => {
     expect(before).toMatchObject({ title: "Little shop", phases: expect.arrayContaining([expect.objectContaining({ id: "data", answer: "Secret answer for data." })]) });
     // The answers belong to the old question.
     const phases = before.phases.map((phase) => ({ ...phase, answer: undefined }));
-    expect(await see()).toEqual({ ...before, title: "Shops", phases, start: "noText", question: { ...before.question, prompt: "Design a bigger shop." } });
+    expect(await see()).toEqual({ ...before, title: "Shops", phases, start: "noText" });
   });
 
   test("of the text between answer and score leaves the points that the user saw", async () => {
