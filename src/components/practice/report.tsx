@@ -1,12 +1,13 @@
-import { Fold } from "@/components/fold";
+import { Fold, Folds } from "@/components/fold";
 import { LinkButton } from "@/components/link-button";
 import { ActionBar, BandTitle, Heading, SectionPage } from "@/components/page";
 import { Prose } from "@/components/text";
 import { barNames, phaseNames } from "@/config/labels";
-import { bars } from "@/domain/practice";
 import { plural } from "@/lib/plural";
 import { cn } from "@/lib/utils";
 import type { PracticePage } from "@/services/practice";
+
+import { toDesigns } from "./back";
 
 type Props = Extract<PracticePage, { status: "finished" }> & { /** Starts another one, or says why not. */ again: React.ReactNode };
 
@@ -22,13 +23,13 @@ const Cells = ({ covered, total }: { covered: number; total: number }) => (
 );
 
 /** What a finished practice says. Counts only: readers judged themselves, so it passes no verdict on them. */
-export function PracticeReport({ title, report, notes, answers, weakest, practices, again }: Props) {
-  const next = bars.flatMap((level) => report.phases.flatMap((p) => p.missed.filter((m) => m.level === level))).slice(0, 3);
+export function PracticeReport({ title, report, phases, weakest, practices, again }: Props) {
+  const { next } = report;
   return (
     <SectionPage
       section="design"
       hasLetter
-      back={{ href: "/design", label: "Design" }}
+      back={toDesigns}
       band={
         <div className="flex flex-col gap-2 pb-4">
           <p className="text-lg font-medium">{title}</p>
@@ -41,56 +42,52 @@ export function PracticeReport({ title, report, notes, answers, weakest, practic
     >
       <section className="flex flex-col gap-3">
         <Heading>Phase by phase</Heading>
-        <div className="flex flex-col [&>details+details]:border-t-0">
-          {report.phases.map(({ id, seconds, covered, total, missed }) => {
-            const own = notes.find((n) => n.id === id)?.notes;
-            const answer = answers[id];
-            return (
-              <Fold
-                key={id}
-                title={
-                  <span className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
-                    <span className="text-lg leading-tight">
-                      {phaseNames[id]}
-                      <span className="block text-sm font-normal text-muted-foreground">{minutes(seconds)}</span>
-                    </span>
-                    <span className="flex items-center gap-3">
-                      <Cells covered={covered} total={total} />
-                      <span className="w-14 text-right tabular-nums max-sm:text-left">
-                        {covered} of {total}
-                      </span>
+        <Folds>
+          {phases.map(({ id, seconds, covered, total, missed, notes, answer }) => (
+            <Fold
+              key={id}
+              title={
+                <span className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
+                  <span className="text-lg leading-tight">
+                    {phaseNames[id]}
+                    <span className="block text-sm font-normal text-muted-foreground">{minutes(seconds)}</span>
+                  </span>
+                  <span className="flex items-center gap-3">
+                    <Cells covered={covered} total={total} />
+                    <span className="w-14 text-right tabular-nums max-sm:text-left">
+                      {covered} of {total}
                     </span>
                   </span>
-                }
-              >
-                {missed.length > 0 && (
-                  <>
-                    <Heading size="sm">Missed</Heading>
-                    <ul className="list-disc pl-5">
-                      {missed.map(({ text, level }, i) => (
-                        <li key={i} className="max-w-prose">
-                          {text} <span className="text-muted-foreground">({barNames[level]})</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                )}
-                {own && (
-                  <>
-                    <Heading size="sm">Your notes</Heading>
-                    <Prose className="max-w-prose break-words text-muted-foreground">{own}</Prose>
-                  </>
-                )}
-                {answer && (
-                  <>
-                    <Heading size="sm">Reference answer</Heading>
-                    <Prose className="max-w-prose">{answer}</Prose>
-                  </>
-                )}
-              </Fold>
-            );
-          })}
-        </div>
+                </span>
+              }
+            >
+              {missed.length > 0 && (
+                <>
+                  <Heading size="sm">Missed</Heading>
+                  <ul className="list-disc pl-5">
+                    {missed.map(({ text, level }, i) => (
+                      <li key={i} className="max-w-prose">
+                        {text} <span className="text-muted-foreground">({barNames[level]})</span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {notes.trim() && (
+                <>
+                  <Heading size="sm">Your notes</Heading>
+                  <Prose className="max-w-prose break-words text-muted-foreground">{notes}</Prose>
+                </>
+              )}
+              {answer && (
+                <>
+                  <Heading size="sm">Reference answer</Heading>
+                  <Prose className="max-w-prose">{answer}</Prose>
+                </>
+              )}
+            </Fold>
+          ))}
+        </Folds>
       </section>
       <section className="flex flex-col gap-3">
         <Heading>By level</Heading>

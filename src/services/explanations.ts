@@ -31,8 +31,8 @@ export const hashOf = {
 };
 
 /** The released texts of these items, without those that belong to an older version. */
-export async function getTexts(db: Database, type: SourceType, items: { id: string; hash: string }[]) {
-  const ids = items.flatMap(({ id }) => possibleVariants[type].map((variant) => makeExplanationId(type, id, variant)));
+export async function getTexts(db: Database, type: SourceType, items: { id: string; hash: string }[], variants = possibleVariants[type]) {
+  const ids = items.flatMap(({ id }) => variants.map((variant) => makeExplanationId(type, id, variant)));
   const rows = ids.length
     ? await db.select().from(explanation).where(and(inArray(explanation.id, ids), eq(explanation.status, "live")))
     : [];

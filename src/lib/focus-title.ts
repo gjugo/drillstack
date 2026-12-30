@@ -11,6 +11,15 @@ export function focusTitle() {
   title.focus({ preventScroll: true });
 }
 
+/** For a component that shows one item after the other. */
+export function useFocusTitleOnChange(id: string) {
+  const lastId = useRef(id);
+  useEffect(() => {
+    if (lastId.current !== id) focusTitle();
+    lastId.current = id;
+  }, [id]);
+}
+
 /**
  * For a click that takes away the component itself, and with it the focus. The
  * returned function says before whether that will happen; then the title of

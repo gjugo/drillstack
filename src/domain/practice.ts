@@ -31,6 +31,9 @@ export const scoredPhases = (states: PhaseStates): ScoredPhase[] =>
 /** The phases that a text has, in the order of an interview. Not every question has interfaces to design. */
 export const phasesOf = (phases: Partial<Record<PhaseId, unknown>>) => phaseIds.filter((id) => phases[id] !== undefined);
 
+/** The first phase that is not scored yet, or null when all are. */
+export const phaseToDo = (phases: Partial<Record<PhaseId, unknown>>, states: PhaseStates) => phasesOf(phases).find((id) => !states[id]?.isScored) ?? null;
+
 const count = (points: ScoredPhase["points"]) => ({ covered: points.filter((p) => p.isCovered).length, total: points.length });
 
 /** What a finished practice says, by the reader's own judgement. */
@@ -39,6 +42,7 @@ export function makeReport(phases: ScoredPhase[]) {
   const levels = bars.map((level) => ({ level, ...count(all.filter((p) => p.level === level)) })).filter((l) => l.total > 0);
   const gap = levels.findIndex((l) => !isSolid(l.covered, l.total));
   const solid = gap < 0 ? levels : levels.slice(0, gap);
+  const missedOf = (points: ScoredPhase["points"]) => points.filter((p) => !p.isCovered).map(({ text, level }) => ({ text, level }));
   return {
     ...count(all),
     seconds: phases.reduce((sum, phase) => sum + phase.seconds, 0),
@@ -49,8 +53,10 @@ export function makeReport(phases: ScoredPhase[]) {
       id,
       seconds,
       ...count(points),
-      missed: points.filter((p) => !p.isCovered).map(({ text, level }) => ({ text, level })),
+      missed: missedOf(points),
     })),
+    /** What to learn first: a gap in the basics counts more than one further up. */
+    next: missedOf(all).sort((a, b) => bars.indexOf(a.level) - bars.indexOf(b.level)).slice(0, 3),
   };
 }
 

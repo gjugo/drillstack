@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 
-import { Fold } from "@/components/fold";
+import { Fold, Folds } from "@/components/fold";
 import { GuestNote } from "@/components/guest-note";
 import { NextPart } from "@/components/learning/next-part";
 import { TrackChips } from "@/components/learning/track-chips";
@@ -110,12 +110,12 @@ const Intro = ({ title, text, children }: { title: string; text: string; childre
 /** What the next set is made of. It stays as it is for most days, so it is folded away. */
 function Choices({ settings: { level, mode }, tracks, isOpen }: Pick<Props<"ready">["quiz"], "settings"> & { tracks: Tracks | null; isOpen?: boolean }) {
   return (
-    <div className="flex flex-col [&>details+details]:border-t-0">
+    <Folds>
       <Fold title={`${levelNames[level].label} · ${modeNames[mode]}`}>
         <QuizOptions level={level} mode={mode} />
       </Fold>
       {tracks && <AreaFold tracks={tracks} isOpen={isOpen} />}
-    </div>
+    </Folds>
   );
 }
 

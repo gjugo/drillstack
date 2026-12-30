@@ -149,7 +149,7 @@ describe("a whole practice", () => {
       report: { covered: 10, total: 15, reached: "senior", seconds: 300 },
       weakest: "requirements",
       practices: 1,
-      canStart: true,
+      start: "yes",
     });
     const { practice: rows, ...after } = await dump(db);
     expect(rows).toHaveLength(1);
@@ -209,10 +209,11 @@ describe("a correction", () => {
     const practiceId = await start();
     await saveNotes("ann", work(practiceId, "requirements", "mine"), db);
     await correct();
-    expect(await see()).toMatchObject({ status: "outdated", canStart: false, notes: [{ id: "requirements", notes: "mine" }] });
+    expect(await see()).toMatchObject({ status: "outdated", start: "noText", notes: [{ id: "requirements", notes: "mine" }] });
     await expect(revealPhase("ann", work(practiceId, "requirements"), db)).rejects.toThrow("corrected");
     await save();
-    expect(await see()).toMatchObject({ status: "outdated", canStart: true });
+    expect(await see()).toMatchObject({ status: "outdated", start: "yes" });
+    expect(await getPractices("ann", db)).toMatchObject([{ id, open: null }]); // the list does not promise to go on
     expect(await start()).not.toBe(practiceId);
     expect(await db.$count(practice)).toBe(1);
   });
@@ -222,9 +223,11 @@ describe("a correction", () => {
     await finish("ann", [0]);
     const before = await see();
     await correct();
-    expect(before).toMatchObject({ title: "Little shop", answers: { data: "Secret answer for data." } });
+    if (before?.status !== "finished") throw new Error(before?.status);
+    expect(before).toMatchObject({ title: "Little shop", phases: expect.arrayContaining([expect.objectContaining({ id: "data", answer: "Secret answer for data." })]) });
     // The answers belong to the old question.
-    expect(await see()).toEqual({ ...before, title: "Shops", answers: {}, canStart: false, question: { ...before!.question, prompt: "Design a bigger shop." } });
+    const phases = before.phases.map((phase) => ({ ...phase, answer: undefined }));
+    expect(await see()).toEqual({ ...before, title: "Shops", phases, start: "noText", question: { ...before.question, prompt: "Design a bigger shop." } });
   });
 
   test("of the text between answer and score leaves the points that the user saw", async () => {
@@ -270,12 +273,12 @@ describe("whose practice", () => {
   test("a guest starts one a day, and takes it along when registering", async () => {
     await save();
     await db.update(user).set({ isAnonymous: true }).where(eq(user.id, "ann"));
-    expect(await see()).toMatchObject({ status: "ready", canStart: true });
+    expect(await see()).toMatchObject({ status: "ready", start: "yes" });
     await finish();
-    expect(await see()).toMatchObject({ status: "finished", canStart: false });
+    expect(await see()).toMatchObject({ status: "finished", start: "guestLimit" });
     await expect(startPractice("ann", id, db)).rejects.toThrow("one practice a day");
     await db.update(practice).set({ day: "2026-01-01" });
-    expect(await see()).toMatchObject({ canStart: true });
+    expect(await see()).toMatchObject({ start: "yes" });
     await start();
     await keepProgress("ann", "bob", db);
     expect(await db.$count(practice, eq(practice.userId, "bob"))).toBe(2);

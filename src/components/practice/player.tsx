@@ -4,23 +4,24 @@ import { ArrowDown } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { revealPhaseAction, saveNotesAction, scorePhaseAction } from "@/app/(app)/actions";
+import { CheckItem, toggled } from "@/components/check-item";
 import { Diagram } from "@/components/diagram/diagram";
-import { Fold } from "@/components/fold";
+import { Fold, Folds } from "@/components/fold";
 import { ActionBar, BandTitle, Heading, SectionPage } from "@/components/page";
 import { StepsBar } from "@/components/progress/steps-bar";
 import { ReadAloud } from "@/components/read-aloud";
 import { Prose } from "@/components/text";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { barNames, phaseNames } from "@/config/labels";
 import { maxNotesLength } from "@/config/settings";
 import { bars, phaseMinutes } from "@/domain/practice";
-import { focusTitle, useFocusTitleAfter } from "@/lib/focus-title";
+import { useFocusTitleAfter, useFocusTitleOnChange } from "@/lib/focus-title";
 import { useAction } from "@/lib/use-action";
 import { useReadToEnd } from "@/lib/use-read-to-end";
 import type { PracticePage } from "@/services/practice";
 
+import { toDesigns } from "./back";
 import { Timer } from "./timer";
 import { useSavedNotes, type SaveState } from "./use-saved-notes";
 
@@ -29,13 +30,9 @@ type Revealed = NonNullable<Props["phase"]["revealed"]>;
 
 /** One phase after the other. The server says which one, so a reload goes on where the user was. */
 export function PracticePlayer(props: Props) {
-  const { id } = props.phase;
-  const lastId = useRef(id);
-  useEffect(() => {
-    if (lastId.current !== id) focusTitle();
-    lastId.current = id;
-  }, [id]);
-  return <Phase key={`${props.practiceId} ${id}`} {...props} />;
+  const key = `${props.practiceId} ${props.phase.id}`;
+  useFocusTitleOnChange(key);
+  return <Phase key={key} {...props} />;
 }
 
 function Phase({ question, title, practiceId, number, total, next, phase, earlier }: Props) {
@@ -45,7 +42,7 @@ function Phase({ question, title, practiceId, number, total, next, phase, earlie
   return (
     <SectionPage
       section="design"
-      back={{ href: "/design", label: "Design" }}
+      back={toDesigns}
       data-read-area
       data-phase={id}
       corner={<Timer seconds={seconds} read={isRunning ? clock : undefined} minutes={phaseMinutes[id]} />}
@@ -75,7 +72,7 @@ function Phase({ question, title, practiceId, number, total, next, phase, earlie
         <Write practiceId={practiceId} phase={id} saved={phase.notes} hints={hints} clock={clock} />
       )}
       {earlier.length > 0 && (
-        <div className="flex flex-col [&>details+details]:border-t-0" data-no-read>
+        <Folds data-no-read>
           {earlier.map((e) => (
             <Fold key={e.id} title={`Look back: ${phaseNames[e.id]}`}>
               {e.notes.trim() && <Notes text={e.notes} />}
@@ -83,7 +80,7 @@ function Phase({ question, title, practiceId, number, total, next, phase, earlie
               <Prose className="max-w-prose">{e.answer}</Prose>
             </Fold>
           ))}
-        </div>
+        </Folds>
       )}
       <div className="-ml-4 pb-4" data-no-read>
         <ReadAloud />
@@ -250,10 +247,9 @@ function Compare({ practiceId, phase, notes, revealed: { answer, diagram, points
               <div key={level} role="group" aria-label={barNames[level]} className="pt-2">
                 <p className="font-bold text-muted-foreground">{barNames[level]}</p>
                 {own.map(({ text, i }) => (
-                  <label key={i} className="flex min-h-11 items-start gap-3 py-2.5 leading-snug">
-                    <Checkbox checked={ticked.includes(i)} disabled={isPending} onCheckedChange={(on) => setTicked((all) => (on ? [...all, i] : all.filter((x) => x !== i)))} />
-                    <span data-read>{text}</span>
-                  </label>
+                  <CheckItem key={i} checked={ticked.includes(i)} disabled={isPending} onChange={(on) => setTicked((all) => toggled(all, i, on))}>
+                    {text}
+                  </CheckItem>
                 ))}
               </div>
             )

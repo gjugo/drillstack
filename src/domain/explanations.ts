@@ -21,12 +21,15 @@ export const possibleVariants: Record<SourceType, readonly Variant[]> = {
   design: ["steps"],
 };
 
+/** A question can move to another track and keep its version, and with it texts that it should not show any more. */
+export const isOpenDesign = ({ type, trackId }: { type: "choice" | "open"; trackId: string }) => type === "open" && trackId === designTrack;
+
 /** What is written for a question. The easier ones explain themselves with their reason, background and example. */
 export function questionVariants({ type, trackId, level }: { type: "choice" | "open"; trackId: string; level: number }): readonly Variant[] {
-  if (type === "open" && trackId === designTrack) return possibleVariants.question;
+  if (isOpenDesign({ type, trackId })) return possibleVariants.question;
   if (type === "open" || trackId === designTrack) return ["simple", "walkthrough"];
   return level === hard ? ["walkthrough"] : [];
 }
 
-/** Can move to a question that is not of this kind any more, because the track is no part of the version. */
+/** Only for open design questions. */
 export const designVariants: readonly Variant[] = ["breakdown", "guided"];

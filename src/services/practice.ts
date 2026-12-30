@@ -3,8 +3,8 @@ import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import type { Guided } from "@/content/explanation";
 import { getDb, type Database } from "@/db/client";
 import { explanation, practice, question } from "@/db/schema";
-import { questionVariants } from "@/domain/explanations";
-import { makeReport, minutesOf, phasesOf, scoredPhases, weakestPhase, type PhaseId, type PhaseState } from "@/domain/practice";
+import { isOpenDesign } from "@/domain/explanations";
+import { makeReport, minutesOf, phasesOf, phaseToDo, scoredPhases, weakestPhase, type PhaseId, type PhaseState } from "@/domain/practice";
 import type { QuestionLevel } from "@/domain/scoring";
 
 import { UserError } from "./errors";
@@ -12,27 +12,25 @@ import { getTexts, hashOf } from "./explanations";
 import type { Tx } from "./import/ids";
 import { asUser, getToday, isGuest } from "./users";
 
-type Question = typeof question.$inferSelect;
 type Practice = typeof practice.$inferSelect;
 
 /** Nobody works longer on one phase; a tab that was left open would. */
 const maxSeconds = 4 * 60 * 60;
+export const guestLimit = "Guests can start one practice a day. With an account you can start as many as you like.";
 const reload = "This practice has moved on, perhaps in another tab. Load the page again.";
-
-/** The track is no part of the version, so a text can outlive the kind of question it was written for. */
-const canBePractised = (q: Question) => questionVariants(q).includes("guided");
 
 /** A question that readers can see, and its guided text if there is one for the present version. */
 async function getGuided(db: Database, questionId: string) {
   const [found] = await db.select().from(question).where(and(eq(question.id, questionId), eq(question.status, "live")));
-  if (!found || !canBePractised(found)) return null;
+  if (!found || !isOpenDesign(found)) return null;
   const hash = hashOf.question(found);
-  const { guided } = (await getTexts(db, "question", [{ id: found.id, hash }])).get(found.id)!;
+  const { guided } = (await getTexts(db, "question", [{ id: found.id, hash }], ["guided"])).get(found.id)!;
   return { question: found, hash, guided };
 }
 
-/** The first phase that is not finished, or undefined if the text does not fit the practice any more. */
-const phaseToDo = ({ phases }: Guided, own: Practice) => phasesOf(phases).find((id) => !own.phases[id]?.isScored);
+/** The phase that an open practice is at, or null if it cannot go on because its question was corrected. */
+const currentPhase = (own: Practice, hash: string, guided: Guided | undefined) =>
+  guided && own.sourceHash === hash ? phaseToDo(guided.phases, own.phases) : null;
 
 /** The present state of a practice. Of each phase only as much as the user has asked for. */
 function progressOf(own: Practice, { phases }: Guided, id: PhaseId) {
@@ -59,40 +57,44 @@ const notesOf = (own: Practice) => phasesOf(own.phases).flatMap((id) => (own.pha
  * practise. The open practice comes first, then the report of the last one.
  */
 export async function getPractice(userId: string, questionId: string, db: Database = getDb()) {
-  const found = await getGuided(db, questionId);
-  if (!found) return null;
-  const { question: q, hash, guided } = found;
   const isMine = and(eq(practice.userId, userId), eq(practice.questionId, questionId));
-  // An open one has no end yet, and nulls come first.
-  const [own] = await db.select().from(practice).where(isMine).orderBy(desc(practice.finishedAt)).limit(1);
-  if (!guided && !own) return null;
-  const about = { id: q.id, tag: q.tag, level: q.level as QuestionLevel, prompt: q.prompt };
-  // The writers give a task a short name; its tag has to do when there is no text.
-  const title = guided?.title ?? q.tag;
-  const canStart = Boolean(guided) && (await mayStart(db, userId, own));
+  const [found, [own]] = await Promise.all([
+    getGuided(db, questionId),
+    // An open one has no end yet, and nulls come first.
+    db.select().from(practice).where(isMine).orderBy(desc(practice.finishedAt)).limit(1),
+  ]);
+  if (!found || (!found.guided && !own)) return null;
+  const { question: q, hash, guided } = found;
+  const about = {
+    question: { id: q.id, tag: q.tag, level: q.level as QuestionLevel, prompt: q.prompt },
+    // The writers give a task a short name; its tag has to do when there is no text.
+    title: guided?.title ?? q.tag,
+  };
+  const current = own && !own.finishedAt && currentPhase(own, hash, guided);
+  if (guided && current) return { ...about, ...progressOf(own, guided, current) };
 
+  const start: Start = !guided ? "noText" : (await mayStart(db, userId, own)) ? "yes" : "guestLimit";
   if (own?.finishedAt) {
     const finished = await db.select({ phases: practice.phases }).from(practice).where(and(eq(practice.userId, userId), isNotNull(practice.finishedAt)));
+    const { phases, ...report } = makeReport(scoredPhases(own.phases));
+    // The answers belong to the question as it was practised.
+    const answers = own.sourceHash === hash ? guided?.phases : undefined;
     return {
-      question: about,
-      title,
+      ...about,
       status: "finished" as const,
-      report: makeReport(scoredPhases(own.phases)),
-      notes: notesOf(own),
-      /** Only as long as they belong to the question that was practised. */
-      answers: guided && own.sourceHash === hash ? Object.fromEntries(phasesOf(guided.phases).filter((id) => own.phases[id]?.isScored).map((id) => [id, guided.phases[id]!.answer])) : {},
+      report,
+      phases: phases.map((phase) => ({ ...phase, notes: own.phases[phase.id]!.notes, answer: answers?.[phase.id]?.answer })),
       weakest: weakestPhase(finished.map((p) => scoredPhases(p.phases))),
       practices: finished.length,
-      canStart,
+      start,
     };
   }
-  if (own) {
-    const id = guided && own.sourceHash === hash ? phaseToDo(guided, own) : undefined;
-    if (guided && id) return { question: about, title, ...progressOf(own, guided, id) };
-    return { question: about, title, status: "outdated" as const, notes: notesOf(own), canStart };
-  }
-  return { question: about, title, status: "ready" as const, phases: phasesOf(guided!.phases), canStart };
+  if (own) return { ...about, status: "outdated" as const, notes: notesOf(own), start };
+  return { ...about, status: "ready" as const, phases: phasesOf(guided!.phases), start };
 }
+
+/** Whether the user can start another practice of the question, and why not. */
+type Start = "yes" | "guestLimit" | "noText";
 
 export type PracticePage = NonNullable<Awaited<ReturnType<typeof getPractice>>>;
 
@@ -112,8 +114,8 @@ export const startPractice = (userId: string, questionId: string, db: Database =
       .select()
       .from(practice)
       .where(and(eq(practice.userId, userId), eq(practice.questionId, questionId), isNull(practice.finishedAt)));
-    if (open && open.sourceHash === found.hash && phaseToDo(found.guided, open)) return;
-    if (!(await mayStart(tx, userId, open))) throw new UserError("Guests can start one practice a day. With an account you can start as many as you like.");
+    if (open && currentPhase(open, found.hash, found.guided)) return;
+    if (!(await mayStart(tx, userId, open))) throw new UserError(guestLimit);
     if (open) await tx.delete(practice).where(eq(practice.id, open.id));
     await tx.insert(practice).values({ userId, questionId, sourceHash: found.hash, day: await getToday(userId, tx) });
   });
@@ -138,11 +140,11 @@ function changePhase(
     if (!found?.guided || found.hash !== own.sourceHash) throw new UserError("This question was corrected in the meantime. Load the page again.");
     const text = found.guided.phases[phase];
     const isScored = own.phases[phase]?.isScored;
-    if (!text || (!isScored && phaseToDo(found.guided, own) !== phase)) throw new UserError(reload);
+    if (!text || (!isScored && phaseToDo(found.guided.phases, own.phases) !== phase)) throw new UserError(reload);
     const changed = change(own.phases[phase] ?? { notes: "", seconds: 0 }, text);
     if (!changed) return;
     const phases = { ...own.phases, [phase]: changed };
-    const isLast = !phaseToDo(found.guided, { ...own, phases });
+    const isLast = !phaseToDo(found.guided.phases, phases);
     await tx
       .update(practice)
       .set({ phases, ...(isLast && { finishedAt: new Date() }) })
@@ -190,21 +192,22 @@ export async function getPractices(userId: string, db: Database = getDb()) {
     db.select().from(practice).where(eq(practice.userId, userId)).orderBy(desc(practice.finishedAt)),
   ]);
   return rows
-    .filter(({ question: q, sourceHash }) => canBePractised(q) && sourceHash === hashOf.question(q))
-    .map(({ question: { id, level, prompt }, body }) => {
-      const { title, phases } = body as Guided; // by its variant
-      const ids = phasesOf(phases);
+    .filter(({ question: q, sourceHash }) => isOpenDesign(q) && sourceHash === hashOf.question(q))
+    .map(({ question: { id, level, prompt }, sourceHash, body }) => {
+      const guided = body as Guided; // by its variant
+      const ids = phasesOf(guided.phases);
       const mine = own.filter((p) => p.questionId === id);
       const open = mine.find((p) => !p.finishedAt);
+      const current = open && currentPhase(open, sourceHash, guided);
       const last = mine.find((p) => p.finishedAt);
       const { covered, total } = makeReport(scoredPhases(last?.phases ?? {}));
       return {
         id,
-        title,
+        title: guided.title,
         prompt,
         level: level as QuestionLevel,
         minutes: minutesOf(ids),
-        open: open ? { number: Math.min(ids.length, scoredPhases(open.phases).length + 1), total: ids.length } : null,
+        open: current ? { number: ids.indexOf(current) + 1, total: ids.length } : null,
         last: last ? { covered, total } : null,
       };
     })

@@ -3,6 +3,8 @@
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 
+import { cn } from "@/lib/utils";
+
 type Props = { title: React.ReactNode; /** Only how it begins. */ open?: boolean; children: React.ReactNode };
 
 /** Something that is needed now and then: one line until it is opened. */
@@ -20,3 +22,6 @@ export function Fold({ title, open, children }: Props) {
     </details>
   );
 }
+
+/** Folds below each other, with one line between two of them. */
+export const Folds = ({ className, ...props }: React.ComponentProps<"div">) => <div className={cn("flex flex-col [&>details+details]:border-t-0", className)} {...props} />;

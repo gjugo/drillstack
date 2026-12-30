@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { makeReport, phaseIds, phasesOf, weakestPhase, type Bar, type ScoredPhase } from "./practice";
+import { makeReport, phaseIds, phasesOf, phaseToDo, weakestPhase, type Bar, type ScoredPhase } from "./practice";
 
 /** 'M' is a covered point of the level mid, 'm' one that was missed; the same for senior (s) and staff (x). */
 const scored = (id: ScoredPhase["id"], points: string, seconds = 60): ScoredPhase => ({
@@ -57,6 +57,23 @@ test("the report names what was missed in each phase", () => {
     { id: "requirements", seconds: 90, covered: 1, total: 2, missed: [{ text: "requirements 1", level: "senior" }] },
     { id: "data", seconds: 60, covered: 1, total: 1, missed: [] },
   ]);
+});
+
+test("the next points to learn are at most three, from the lowest level up", () => {
+  const { next } = makeReport([scored("requirements", "Mxs"), scored("data", "ms")]);
+  expect(next).toEqual([
+    { text: "data 0", level: "mid" },
+    { text: "requirements 2", level: "senior" },
+    { text: "data 1", level: "senior" },
+  ]);
+});
+
+test("the phase to do is the first one without a score", () => {
+  const phases = { requirements: 1, data: 1, design: 1, deep: 1 };
+  const done = { notes: "", seconds: 0, points: [], isScored: true };
+  expect(phaseToDo(phases, {})).toBe("requirements");
+  expect(phaseToDo(phases, { requirements: done, data: { ...done, isScored: false } })).toBe("data");
+  expect(phaseToDo(phases, { requirements: done, data: done, design: done, deep: done })).toBeNull();
 });
 
 test("the weakest phase has the smallest share over all practices", () => {
