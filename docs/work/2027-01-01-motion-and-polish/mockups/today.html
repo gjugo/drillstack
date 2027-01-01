@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Today</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700;800&display=swap" rel="stylesheet"><style>
+:root{--ease-out:cubic-bezier(.16,1,.3,1);--bg:#fff;--fg:#0a0a0a;--muted:#636363;--input:#808080;--line:rgb(35 70 200/.17);
+--review:#2346c8;--tutorial:#0a6c7c;--mix:#7434a6;--code:#ad4508;--design:#a3215c;--gold:#f0b92e;--ink:#1b1a16;--success:#17704a;--destructive:#e7000b;
+--cell:round(down,100vw/12,1px);--margin:calc((100vw - 11*var(--cell))/2);--unit:calc(var(--cell)/2)}
+.dark{--bg:#0a0a0a;--fg:#fafafa;--muted:#a1a1a1;--input:rgb(255 255 255/.45);--line:rgb(142 167 255/.16);--success:#5fd39b;--destructive:#ff6467}
+@media(min-width:768px){:root{--cell:max(2rem,round(down,min(100vw/24,100svh/15.5),1px));--margin:calc((100vw - 22*var(--cell))/2)}}
+*{box-sizing:border-box;margin:0}body{font:16px/1.5 Figtree,sans-serif;background:var(--bg);color:var(--fg);overflow-x:hidden}ul{list-style:none;padding:0}button{font:inherit;color:inherit;cursor:pointer;border-radius:0}
+.demo{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px var(--margin);background:#eee;color:#111;font-size:14px}.demo button{border:1px solid #111;background:#fff;min-height:36px;padding:0 12px}
+.sheet{background-image:linear-gradient(to right,var(--line) 1px,transparent 1px),linear-gradient(var(--line) 1px,transparent 1px);background-size:var(--cell) var(--cell);background-position:var(--margin) 0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:56px;padding:0 24px;border:0;font-size:18px;font-weight:800;transition:scale .12s var(--ease-out)}.btn:active{scale:.98}
+h1{font-weight:800;letter-spacing:-.04em;line-height:1}svg{display:block}
+@media(prefers-reduced-motion:reduce){*,::before,::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
+
+.page{padding:24px var(--margin) 40px;display:grid;gap:20px}@media(min-width:1024px){.page{grid-template-columns:calc(var(--cell)*11) minmax(0,1fr);column-gap:var(--cell);align-items:start}.parts{grid-column:2;grid-row:1/3}.week{grid-column:1;grid-row:2;margin-top:12px}.page{grid-template-rows:auto 1fr}}
+.top{display:flex;flex-direction:column;gap:20px}header{display:flex;justify-content:space-between;align-items:end;flex-wrap:wrap}h1{font-size:clamp(36px,4vw,48px)}
+#word{width:calc(var(--unit)*22);height:calc(var(--unit)*7)}.fill{transition:clip-path .6s var(--ease-out)}
+.sweep{animation:sweep .45s var(--ease-out) both}@keyframes sweep{0%,100%{opacity:0}35%{opacity:1}}
+.state{display:flex;gap:12px;align-items:center;line-height:1.35}.badge{width:48px;height:48px;flex:none}.badge.off{filter:grayscale(1);opacity:.35}.badge.on{animation:wake .35s var(--ease-out) backwards}@keyframes wake{from{filter:grayscale(1);opacity:.35;scale:.9}}
+.parts li+li{margin-top:4px}.part{display:flex;align-items:center;gap:16px;min-height:64px;padding:8px 16px;border:2px solid var(--c);color:#fff;background:var(--c);transition:background-color .15s var(--ease-out)}
+.part b{display:block;font-size:18px;font-weight:800;line-height:1.35;letter-spacing:-.02em}.part small{font-size:14px;display:block}.part>span{flex:1}.part.done{background:var(--bg);color:var(--fg)}.part.done b{color:var(--c)}.dark .part.done b{color:color-mix(in oklab,var(--c),white 45%)}
+.part.next{min-height:144px}.part.next b{font-size:24px}.part .btn{background:#fff;color:var(--ink)}.arrow{transition:translate .15s var(--ease-out)}@media(hover:hover){.part:hover .arrow{translate:4px}.part:not(.done):hover{background:color-mix(in oklab,var(--c) 85%,black)}}
+.week{display:grid;grid-template-columns:1fr auto;gap:20px;border-top:2px solid var(--fg);padding-top:16px;align-items:end}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;max-width:340px}.day{text-align:center;font-size:14px;font-weight:700}.day i{display:block;height:12px;margin-bottom:2px;background:color-mix(in oklab,var(--fg) 13%,transparent);transition:background-color .3s var(--ease-out)}.day span{display:block;margin-top:4px}.day.now span{background:var(--fg);color:var(--bg)}
+.figs{display:flex;gap:24px}.figs b{display:block;font-size:30px;line-height:1;font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+</style></head><body><div class="demo"><b>Mockup</b><button onclick="finish()">Come back from the last part</button><button onclick="reset()">Start again</button><button onclick="document.documentElement.classList.toggle('dark')">Dark</button><span>The sweep plays once, when the last part was finished.</span></div>
+<main class="page"><div class="top"><header><h1>Today</h1><p>Friday 1 January</p></header><svg id="word" viewBox="0 0 22 7"></svg><div class="state"><svg id="badge" class="badge" viewBox="0 0 48 48"><path d="M11 2H37L46 11V37L37 46H11L2 37V11Z" fill="var(--design)"/><path d="M25 8c1 7 9 9 9 18a10 10 0 0 1-20 0c0-5 3-7 5-10c0 4 1 5 3 6c3-4 1-9 3-14z" fill="var(--bg)" transform="translate(24 24) scale(.8) translate(-24 -24)"/></svg><div><b id="s1"></b><p id="s2"></p></div></div></div>
+<ul class="parts" id="parts"></ul>
+<section class="week"><div><b style="display:block;padding-bottom:10px">This week</b><div class="days" id="days"></div></div><div class="figs"><p><b id="pts">760</b>points</p><p><b>6</b>day streak</p></div></section></main><script>
+const P=[[0,"M0 0H3.5L5 1.5V5.5L3.5 7H0ZM1.5 1.5V5.5H2.9L3.5 4.9V2.1L2.9 1.5Z","review"],[5.5,"M0 0H4L5 1V3L4 4L5.5 6.25V7H3.5L1.5 4V7H0ZM1.5 1.5V2.5H3.5V1.5Z","tutorial"],[11.5,"M0 0H1L1.5 0.5V7H0Z","mix"],[13.5,"M0 0H1.5V5.5H3.5L4 6V7H0Z","code"],[18,"M0 0H1.5V5.5H3.5L4 6V7H0Z","design"]];
+const grid=(w,h)=>'<path d="'+[...Array(Math.ceil(w)).keys()].map(x=>`M${x} 0V${h}`).join('')+[...Array(h).keys()].map(y=>`M0 ${y}H${w}`).join('')+'" vector-effect="non-scaling-stroke" fill="none" stroke="var(--bg)" stroke-opacity=".45"/>';
+const less=matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+const N=["Daily review","Tutorials","Mixed practice","Practical coding","System design"],S=["review","tutorial","mix","code","design"];
+const arrow='<svg class="arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>',check=c=>`<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg>`;
+word.innerHTML='<defs><clipPath id="dr">'+P.map(p=>`<path d="${p[1]}" clip-rule="evenodd" transform="translate(${p[0]})"/>`).join('')+'</clipPath></defs>'+P.map(p=>`<path d="${p[1]}" fill-rule="evenodd" transform="translate(${p[0]})" fill="var(--fg)" fill-opacity=".12"/><path class="fill" d="${p[1]}" fill-rule="evenodd" transform="translate(${p[0]})" fill="var(--${p[2]})"/>`).join('')+'<g id="gold" clip-path="url(#dr)"></g>'+grid(22,7);
+const wk=[[1,1,1,1,1],[1,1,0,1,0],[1,1,1,1,1],[1,0,1,0,0]];
+function draw(n){document.querySelectorAll('.fill').forEach((e,i)=>e.style.clipPath=`inset(${i<n?0:100}% 0 0)`);
+parts.innerHTML=N.map((t,i)=>{const d=i<n,x=i===n;return `<li><a class="part ${d?'done':''} ${x?'next':''}" style="--c:var(--${S[i]})"><span><b>${t}</b><small>${d?'Done':'An online shop that survives a sale'}</small></span>${d?check('var(--'+S[i]+')'):x?`<span class="btn" style="flex:none">Start ${arrow}</span>`:arrow}</a></li>`}).join('');
+days.innerHTML=[..."MTWTFSS"].map((d,i)=>{const v=i===4?S.map((_,k)=>k<n):(wk[i]||[]);const full=v.length===5&&v.every(Boolean);return `<div class="day ${i===4?'now':''}">${S.map((s,k)=>`<i style="${v[k]?`background:var(--${full?'gold':s})`:''}"></i>`).join('')}<span>${d}</span></div>`}).join('');
+const f=n===5;s1.textContent=f?'Everything done. A perfect day!':`${n} of 5 done, 1 section to go.`;s2.textContent=f?'Flame badge earned!':'A full day earns the Flame badge.'}
+let t;function reset(){clearTimeout(t);gold.innerHTML='';badge.setAttribute('class','badge off');draw(4)}
+function finish(){reset();void word.getBoundingClientRect();requestAnimationFrame(()=>{draw(5);if(less){badge.setAttribute('class','badge');return}
+t=setTimeout(()=>{gold.innerHTML=[...Array(154).keys()].map(i=>{const x=i%22,y=i/22|0;return `<rect class="sweep" x="${x}" y="${y}" width="1" height="1" fill="var(--gold)" style="animation-delay:${(x+6-y)*22}ms"/>`}).join('');badge.setAttribute('class','badge on')},450)})}
+reset()</script></body></html>
