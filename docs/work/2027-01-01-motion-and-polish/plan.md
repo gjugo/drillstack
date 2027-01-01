@@ -1,7 +1,7 @@
 ---
 id: 2027-01-01-motion-and-polish
 type: feature
-status: building
+status: qa
 size: M
 ---
 # Motion and polish
