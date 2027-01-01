@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test";
+import { eq } from "drizzle-orm";
 
 import { defaultTimezone } from "@/config/settings";
-import { contentDone, dailyProgress } from "@/db/schema";
+import { contentDone, dailyProgress, userSettings } from "@/db/schema";
 import { localDay, weekOf } from "@/domain/day";
 
 import { clickUntil, expect, markAsRead, startMix, test } from "./fixtures";
@@ -135,4 +136,95 @@ test("the check and the cross are drawn while the next question can already be o
     expect(end).toBeLessThanOrEqual(300);
     expect(canGoOn).toBe(true);
   }
+});
+
+/** Counts the cells of gold that have run across DRILL, and how often the badge has taken its colour. */
+async function recordGold(page: Page) {
+  await page.addInitScript(() => {
+    const played = { gold: 0, badge: 0 };
+    Object.assign(window, { played });
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (frames, options) {
+      if (this instanceof SVGRectElement) played.gold++;
+      if (Array.isArray(frames) && frames[0]?.filter) played.badge++;
+      return animate.call(this, frames, options);
+    };
+  });
+  return () => page.evaluate(() => (window as unknown as { played: { gold: number; badge: number } }).played);
+}
+const once = { gold: 22 * 7, badge: 1 };
+const never = { gold: 0, badge: 0 };
+
+type Db = Parameters<typeof startMix>[0];
+/** Everything of today but its tutorial, and with `without` one part less. */
+async function finishAllButTutorial(db: Db, userId: string, without?: "design") {
+  const day = localDay(defaultTimezone);
+  await db.insert(dailyProgress).values({ userId, day, reviewDone: true, mixDone: true });
+  const kinds = (["code", "design"] as const).filter((kind) => kind !== without);
+  await db.insert(contentDone).values(kinds.map((kind) => ({ userId, kind, contentId: "made-up", doneOn: day })));
+}
+
+const heading = (page: Page) => page.getByRole("heading", { name: "Today", exact: true });
+
+/** From Today to its tutorial, and back with a link of the app. */
+async function readTodaysTutorial(page: Page, { isLast = true } = {}) {
+  await page.goto("/home");
+  await expect(heading(page)).toBeVisible();
+  await page.locator("main").getByRole("link", { name: /^Tutorials/ }).click();
+  const great = page.getByRole("dialog").getByRole("button");
+  await markAsRead(page, () => expect(isLast ? great : page.getByRole("status").filter({ hasText: "Read" })).toBeVisible({ timeout: 2000 }));
+  if (isLast) await great.click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await page.locator("main").getByRole("link", { name: "Today", exact: true }).click();
+  await expect(heading(page)).toBeVisible();
+}
+const perfect = (page: Page) => expect(page.getByText("Everything done. A perfect day!")).toBeVisible();
+
+test("gold runs across DRILL once, when the last part of the day is done", async ({ signedInPage: page, user, db }) => {
+  const played = await recordGold(page);
+  await finishAllButTutorial(db, user.id);
+  await readTodaysTutorial(page);
+  await perfect(page);
+  await expect.poll(played).toEqual(once);
+  await expect(page.locator("main g.fill-gold > rect")).toHaveCount(0); // gone once it has run
+
+  await page.getByRole("link", { name: "Library" }).click();
+  await expect(heading(page)).toBeHidden();
+  await page.getByRole("link", { name: "Today", exact: true }).last().click();
+  await perfect(page);
+  await page.getByRole("link", { name: "Library" }).click();
+  await expect(heading(page)).toBeHidden();
+  await page.goBack();
+  await perfect(page);
+  expect(await played()).toEqual(once);
+
+  await page.reload();
+  await perfect(page);
+  expect(await played()).toEqual(never);
+});
+
+test("no gold when another part than the last is done", async ({ signedInPage: page, user, db }) => {
+  const played = await recordGold(page);
+  await finishAllButTutorial(db, user.id, "design");
+  await readTodaysTutorial(page, { isLast: false });
+  await expect(page.getByText("4 of 5 done")).toBeVisible();
+  expect(await played()).toEqual(never);
+});
+
+test("no gold for who wants it quiet", async ({ signedInPage: page, user, db }) => {
+  const played = await recordGold(page);
+  await db.update(userSettings).set({ quiet: true }).where(eq(userSettings.userId, user.id));
+  await finishAllButTutorial(db, user.id);
+  await readTodaysTutorial(page);
+  await perfect(page);
+  expect(await played()).toEqual(never);
+});
+
+test("no gold with reduced motion", async ({ signedInPage: page, user, db }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const played = await recordGold(page);
+  await finishAllButTutorial(db, user.id);
+  await readTodaysTutorial(page);
+  await perfect(page);
+  expect(await played()).toEqual(never);
 });

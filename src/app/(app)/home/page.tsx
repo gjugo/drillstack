@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { WakingBadge } from "@/components/day-gold";
 import { GuestNote } from "@/components/guest-note";
 import { DayWord } from "@/components/letters";
 import { Heading, Page, PageTitle } from "@/components/page";
@@ -18,7 +19,7 @@ import { plural } from "@/lib/plural";
 import { requireUser } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { getTodaysParts } from "@/services/today";
-import { hasSettings } from "@/services/users";
+import { getSettings, hasSettings } from "@/services/users";
 
 export const metadata: Metadata = { title: "Today" };
 
@@ -38,7 +39,7 @@ const arrow = "transition-[translate] motion-safe:group-hover:translate-x-1";
 
 export default async function HomePage() {
   const user = await requireUser();
-  const [hasStarted, { progress, parts, available, next }] = await Promise.all([hasSettings(user.id), getTodaysParts(user.id)]);
+  const [hasStarted, { quiet }, { progress, parts, available, next }] = await Promise.all([hasSettings(user.id), getSettings(user.id), getTodaysParts(user.id)]);
   if (!hasStarted) redirect("/welcome");
   const { today, done, points, streak } = progress;
   const count = sectionsDone(done, today);
@@ -54,9 +55,11 @@ export default async function HomePage() {
           <PageTitle>Today</PageTitle>
           <p className="font-medium">{formatDay(today, { weekday: "long", day: "numeric", month: "long" })}</p>
         </header>
-        <DayWord shares={shares} />
+        <DayWord shares={shares} isFull={isFull} quiet={quiet} />
         <div className="flex items-center gap-3">
-          <BadgeArt weekday={weekday(today)} isLocked={!isFull} className="size-12" />
+          <WakingBadge isFull={isFull} quiet={quiet}>
+            <BadgeArt weekday={weekday(today)} isLocked={!isFull} className="size-12" />
+          </WakingBadge>
           <div className="leading-snug">
             <p className="font-bold">{isFull ? "Everything done. A perfect day!" : left ? `${count} of ${available} done, ${plural(left, "section")} to go.` : "Nothing left to do today."}</p>
             <p>{isFull ? `${badge} badge earned!` : `A full day earns the ${badge} badge.`}</p>

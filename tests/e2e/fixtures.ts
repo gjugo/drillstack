@@ -108,3 +108,6 @@ export async function markAsRead(page: Page, result: () => Promise<void>) {
 /** From the page where visitors become guests to the first steps. */
 export const startAsGuest = (page: Page) =>
   clickUntil(page, "Start as a guest", () => expect(page).toHaveURL(/\/welcome$/, { timeout: 3000 }));
+
+/** One of the large numbers on Today. */
+export const figure = (page: Page, label: string) => page.locator("main dl > div").filter({ hasText: label }).locator("dd");

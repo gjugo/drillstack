@@ -46,10 +46,10 @@ Depends on: none
 Covers: AC1, AC2, AC3, AC4, AC5, AC6, AC7, AC8, AC9, AC10, AC11
 - [x] T1 Shared motion: keyframes and tokens in `globals.css`, drawn check and cross, step cells that fill, all shown on `/styleguide` | repo: drillstack | needs: - | files: src/app/globals.css, src/components/quiz/answer-option.tsx, src/components/progress/steps-bar.tsx, src/app/styleguide/page.tsx | model: opus
 - [x] T2 Today: week and figures, arrows | repo: drillstack | needs: T1 | files: src/app/(app)/home/page.tsx, src/components/progress/week-strip.tsx, tests/e2e/day.spec.ts | model: opus
-- [ ] T3 Gold across DRILL and the badge that wakes up | repo: drillstack | needs: T2 | files: src/components/letters.tsx, src/components/letter-fill.tsx, src/components/day-gold.tsx, src/app/(app)/home/page.tsx, tests/e2e/motion.spec.ts | model: opus
+- [x] T3 Gold across DRILL and the badge that wakes up | repo: drillstack | needs: T2 | files: src/components/letters.tsx, src/components/letter-fill.tsx, src/components/day-gold.tsx, src/app/(app)/home/page.tsx, tests/e2e/motion.spec.ts | model: opus
 - [ ] T4 Result cells | repo: drillstack | needs: T1 | files: src/components/quiz/score-cells.tsx, src/app/(app)/quiz-screen.tsx, src/components/quiz/player.tsx, tests/e2e/result.spec.ts | model: opus
 - [ ] T5 Badge from five cells | repo: drillstack | needs: T1 | files: src/components/progress/celebration.tsx, tests/e2e/celebration.spec.ts | model: opus
-- [ ] T6 Start page: fields and letters | repo: drillstack | needs: T1 | files: src/app/(public)/_landing/hero.tsx, src/app/(public)/_landing/day.tsx, tests/e2e/landing-motion.spec.ts | model: opus
+- [x] T6 Start page: fields and letters | repo: drillstack | needs: T1 | files: src/app/(public)/_landing/hero.tsx, src/app/(public)/_landing/day.tsx, tests/e2e/landing-motion.spec.ts | model: opus
 - [ ] T7 `DESIGN.md` (Motion, What appears, Today, sections of the start page), `CHANGELOG.md` | repo: drillstack | needs: T3, T4, T5, T6 | files: DESIGN.md, CHANGELOG.md | model: sonnet
 
 ### API and data

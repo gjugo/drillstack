@@ -24,11 +24,12 @@ export function Hero() {
         </div>
       </div>
       <ul className="sheet grid gap-1 px-(--margin) pb-(--cell) text-white md:grid-cols-5 md:pb-[calc(var(--cell)*0.5)]">
-        {sections.map(({ id, title }) => (
+        {sections.map(({ id, title }, i) => (
           <li
             key={id}
             data-section={id}
-            className="flex h-[calc(var(--cell)*1.5)] items-center bg-band px-4 text-xl font-extrabold tracking-[-0.02em] md:h-[calc(var(--cell)*2)] md:px-[calc(var(--cell)*0.35)] md:text-[length:calc(var(--cell)*0.42)]"
+            className="flex h-[calc(var(--cell)*1.5)] animate-uncover items-center bg-band px-4 text-xl font-extrabold tracking-[-0.02em] md:h-[calc(var(--cell)*2)] md:px-[calc(var(--cell)*0.35)] md:text-[length:calc(var(--cell)*0.42)]"
+            style={{ animationDelay: `${300 + i * 60}ms` }} // the cells of DRILL have started by then
           >
             {title}
           </li>

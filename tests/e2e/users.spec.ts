@@ -6,7 +6,7 @@ import { eq } from "drizzle-orm";
 import { answer, invitation, question, questionReport, session, tutorial, user as users, userSettings } from "@/db/schema";
 import { countUse } from "@/services/limits";
 
-import { clickUntil, expect, markAsRead, linkFor, startAsGuest, test } from "./fixtures";
+import { clickUntil, expect, figure, markAsRead, linkFor, startAsGuest, test } from "./fixtures";
 
 test("a new user chooses areas and level, then reads the first tutorial", async ({ newcomer: { page } }) => {
   await page.goto("/home");
@@ -43,11 +43,11 @@ test("two users side by side see only their own progress", async ({ signedInPage
   await expect(ann.getByText(/^Correct \+\d+ points$/)).toBeVisible();
   await ann.goto("/home");
   await expect(ann.getByText("1 of 5 done")).toBeVisible();
-  await expect(ann.getByText(/^0 points/)).toHaveCount(0);
+  await expect(figure(ann, "points")).toHaveText(/^[1-9]\d*$/);
 
   await bob.goto("/home");
   await expect(bob.getByText("0 of 4 done")).toBeVisible();
-  await expect(bob.getByText(/^0 points/)).toBeVisible();
+  await expect(figure(bob, "points")).toHaveText("0");
   await bob.goto("/tutorials/java-01");
   await expect(bob.getByRole("button", { name: /Mark as read|Continue/ })).toBeVisible();
 });

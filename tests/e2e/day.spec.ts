@@ -5,12 +5,9 @@ import { defaultTimezone } from "@/config/settings";
 import { answer as answers, contentDone, dailyProgress, question, sessionItem, trackChoice, tutorial } from "@/db/schema";
 import { formatDay, localDay, weekOf } from "@/domain/day";
 
-import { clickUntil, expect, markAsRead as readToEnd, startMix, test } from "./fixtures";
+import { clickUntil, expect, figure, markAsRead as readToEnd, startMix, test } from "./fixtures";
 
 const card = (page: Page) => page.locator("[data-question]");
-
-/** One of the large numbers on Today. */
-const figure = (page: Page, label: string) => page.locator("main dl > div").filter({ hasText: label }).locator("dd");
 
 const markAsRead = (page: Page) =>
   readToEnd(page, () => expect(page.getByRole("status")).toHaveText("Read", { timeout: 2000 }));
@@ -112,8 +109,7 @@ test("Today shows the week, and the next part stays above it", async ({ signedIn
   await page.goto("/home");
   const days = page.getByRole("region", { name: "This week" }).getByRole("listitem");
   const says = (day: string) => (day === full ? "a full day" : day > today ? "still to come" : day === other ? "1 of 5 parts" : "0 of 5 parts");
-  const names = (await days.locator(".sr-only").allTextContents()).map((text) => text.trim());
-  expect(names).toEqual(week.map((day) => `${formatDay(day, { weekday: "long" })}: ${says(day)}`));
+  await expect(days.locator(".sr-only")).toHaveText(week.map((day) => `${formatDay(day, { weekday: "long" })}: ${says(day)}`));
   await expect(page.locator("main [aria-current=date] .sr-only")).toContainText(formatDay(today, { weekday: "long" }));
   const colours = (day: string) => days.nth(week.indexOf(day)).locator("[data-section]").evaluateAll((cells) => cells.map((cell) => getComputedStyle(cell).backgroundColor));
   expect(new Set(await colours(full))).toEqual(new Set(["rgb(240, 185, 46)"]));

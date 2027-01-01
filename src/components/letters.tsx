@@ -1,6 +1,7 @@
 import { sections, type SectionId } from "@/config/sections";
 import { cn } from "@/lib/utils";
 
+import { DayGold } from "./day-gold";
 import { LetterFill } from "./letter-fill";
 
 /** DRILL on a grid of 22 x 7 cells: strokes 1.5 cells wide, corners cut once. */
@@ -30,11 +31,13 @@ const single: Record<SectionId, { width: number; path: string }> = {
   design: { width: 2.5, path: "M0 0H1V3H2L2.5 3.5V4H0Z" },
 };
 
-export function Letter({ id, className }: { id: SectionId; className?: string }) {
+/** With `rises` it fills from the bottom while it scrolls into view. */
+export function Letter({ id, rises, className }: { id: SectionId; rises?: boolean; className?: string }) {
   const { width, path } = single[id];
   return (
-    <Drawing width={width} height={4} className={className}>
-      <path d={path} fillRule="evenodd" />
+    <Drawing width={width} height={4} className={cn(rises && "rises-here", className)}>
+      {rises && <path d={path} fillRule="evenodd" className="fill-foreground/12" />}
+      <path d={path} fillRule="evenodd" className={cn(rises && "rises")} />
     </Drawing>
   );
 }
@@ -62,8 +65,8 @@ export function Drill() {
   );
 }
 
-/** DRILL as the user's day: each part of the day fills its letter from the bottom. Decoration: the parts stand below as text. */
-export function DayWord({ shares }: { shares: Record<SectionId, number> }) {
+/** DRILL as the user's day: each part of the day fills its letter from the bottom, and gold runs across a day that has just become full. Decoration: the parts stand below as text. */
+export function DayWord({ shares, isFull, quiet }: { shares: Record<SectionId, number>; isFull: boolean; quiet: boolean }) {
   return (
     <Drawing width={22} height={7} className="[--unit:calc(var(--cell)/2)]">
       {sections.map(({ id }, i) => {
@@ -76,6 +79,7 @@ export function DayWord({ shares }: { shares: Record<SectionId, number> }) {
           </g>
         );
       })}
+      <DayGold letters={word} isFull={isFull} quiet={quiet} />
     </Drawing>
   );
 }

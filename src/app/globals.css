@@ -43,6 +43,11 @@
   --animate-slide: slide 0.9s var(--ease-out) backwards;
   /* what an action brings; duration-* makes it slower */
   --animate-appear: appear var(--tw-duration, 150ms) var(--ease-out) backwards;
+  /* from the left, like a strip of paper that is pulled away */
+  --animate-uncover: uncover 500ms var(--ease-out) backwards;
+  /* the five cells of a new badge, and the badge that lands on them */
+  --animate-gather: gather 500ms var(--ease-out) both;
+  --animate-land: land 300ms 420ms var(--ease-out) backwards;
   /* for the paths of an icon: it is drawn like with a pen */
   --animate-draw: draw 200ms var(--ease-out) backwards;
   --color-sidebar-ring: var(--sidebar-ring);
@@ -91,6 +96,30 @@
   @keyframes appear {
     from {
       opacity: 0;
+    }
+  }
+  @keyframes uncover {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+  }
+  @keyframes gather {
+    from {
+      translate: var(--from);
+      opacity: 1;
+    }
+    85% {
+      opacity: 1;
+    }
+    to {
+      translate: var(--to);
+      opacity: 0;
+    }
+  }
+  @keyframes land {
+    from {
+      opacity: 0;
+      scale: 0.9;
     }
   }
   /* 24 is longer than any path of a check or a cross. Without the animation there are no dashes. */
@@ -251,6 +280,29 @@
   background-image: linear-gradient(to right, var(--line) 1px, transparent 1px);
   background-size: var(--cell) 100%;
   background-position: var(--margin) 0;
+}
+
+/* A letter that fills from the bottom while it scrolls into view. Its parent is `rises-here`.
+   Without scroll-driven animations it is simply full. The rule for reduced motion below does not stop one, so it asks itself. */
+@utility rises-here {
+  view-timeline: --letter;
+}
+@utility rises {
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      animation: rise linear both;
+      animation-timeline: --letter;
+      animation-range: entry 20% cover 42%;
+    }
+  }
+}
+@keyframes rise {
+  from {
+    clip-path: inset(100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
 }
 
 /* A large area in the colour of the section, with white text. */
