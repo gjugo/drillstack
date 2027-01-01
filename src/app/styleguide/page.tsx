@@ -22,6 +22,8 @@ import { sections } from "@/config/sections";
 import type { Breakdown as BreakdownData, Walkthrough } from "@/content/explanation";
 import { questionMaterial } from "@/domain/ask-prompt";
 
+import { MotionSample } from "./motion-sample";
+
 export const metadata: Metadata = { title: "Style guide" };
 
 const variants = [
@@ -179,6 +181,13 @@ export default function StyleguidePage() {
           ))}
           <Button disabled>Next (disabled for now)</Button>
         </div>
+      </section>
+
+      <section aria-labelledby="motion" data-section="review" className="flex flex-col gap-4">
+        <Heading id="motion">
+          Motion
+        </Heading>
+        <MotionSample />
       </section>
 
       <section aria-labelledby="helps" data-section="mix" className="flex flex-col gap-4">

@@ -114,3 +114,25 @@ test("an opened fold can be seen", async ({ signedInPage: page }) => {
   const opacity = () => page.locator("details[open]").first().evaluate((e) => getComputedStyle(e, "::details-content").opacity);
   await expect.poll(opacity).toBe("1");
 });
+
+test("the check and the cross are drawn while the next question can already be opened", async ({ signedInPage: page, user, db }) => {
+  await page.addInitScript(() => {
+    const drawn: { end: number; canGoOn: boolean }[] = [];
+    Object.assign(window, { drawn });
+    addEventListener("animationstart", (e) => {
+      if (e.animationName !== "draw") return;
+      const [animation] = (e.target as Element).getAnimations();
+      const next = [...document.querySelectorAll("button")].find((b) => b.textContent === "Next question");
+      drawn.push({ end: Number(animation.effect!.getComputedTiming().endTime), canGoOn: next?.disabled === false });
+    }, true);
+  });
+  await startMix(db, user.id, ["bulk-java-1", "bulk-java-2"]);
+  await page.goto("/mix");
+  await clickUntil(page, "Wrong 1", () => expect(page.getByRole("button", { name: "Next question" })).toBeVisible({ timeout: 2000 }));
+  const drawn = () => page.evaluate(() => (window as unknown as { drawn: { end: number; canGoOn: boolean }[] }).drawn);
+  await expect.poll(async () => (await drawn()).length).toBe(3); // one line for the check, two for the cross
+  for (const { end, canGoOn } of await drawn()) {
+    expect(end).toBeLessThanOrEqual(300);
+    expect(canGoOn).toBe(true);
+  }
+});
