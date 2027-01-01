@@ -1,9 +1,11 @@
 import { and, eq, isNotNull } from "drizzle-orm";
 import type { Page } from "@playwright/test";
 
-import { answer as answers, contentDone, question, sessionItem, trackChoice, tutorial } from "@/db/schema";
+import { defaultTimezone } from "@/config/settings";
+import { answer as answers, contentDone, dailyProgress, question, sessionItem, trackChoice, tutorial } from "@/db/schema";
+import { formatDay, localDay, weekOf } from "@/domain/day";
 
-import { clickUntil, expect, markAsRead as readToEnd, startMix, test } from "./fixtures";
+import { clickUntil, expect, figure, markAsRead as readToEnd, recordAnimations, startMix, test } from "./fixtures";
 
 const card = (page: Page) => page.locator("[data-question]");
 
@@ -78,7 +80,8 @@ test("a full day: all five sections, then the badge", async ({ signedInPage: pag
 
   await page.goto("/home");
   await expect(page.getByText("Everything done. A perfect day!")).toBeVisible();
-  await expect(page.getByText("1-day streak")).toBeVisible();
+  await expect(figure(page, "day streak")).toHaveText("1");
+  await expect(page.locator("[aria-current=date]")).toHaveText(/a full day$/);
   await page.goto("/progress?view=rewards");
   await expect(page.getByRole("heading", { name: "Badges: 1 of 7 collected" })).toBeVisible();
 });
@@ -93,6 +96,40 @@ test("the day leads from one part to the next", async ({ signedInPage: page }) =
   await markAsRead(page);
   await page.locator("main").getByRole("link", { name: "Daily review" }).click();
   await clickUntil(page, "Start today’s review", () => expect(card(page)).toBeVisible({ timeout: 2000 }));
+});
+
+test("Today shows the week, and the next part stays above it", async ({ signedInPage: page, user, db }) => {
+  const today = localDay(defaultTimezone);
+  const week = weekOf(today);
+  const [full, other] = week.filter((day) => day !== today);
+  await db.insert(dailyProgress).values([
+    { userId: user.id, day: full, isFull: true, mixDone: true },
+    { userId: user.id, day: other, mixDone: true, points: 40 },
+  ]);
+  await page.goto("/home");
+  const days = page.getByRole("region", { name: "This week" }).getByRole("listitem");
+  const says = (day: string) => (day === full ? "a full day" : day > today ? "still to come" : day === other ? "1 of 5 parts" : "0 of 5 parts");
+  await expect(days.locator(".sr-only")).toHaveText(week.map((day) => `${formatDay(day, { weekday: "long" })}: ${says(day)}`));
+  await expect(page.locator("main [aria-current=date] .sr-only")).toContainText(formatDay(today, { weekday: "long" }));
+  const colours = (day: string) => days.nth(week.indexOf(day)).locator("[data-section]").evaluateAll((cells) => cells.map((cell) => getComputedStyle(cell).backgroundColor));
+  expect(new Set(await colours(full))).toEqual(new Set(["rgb(240, 185, 46)"]));
+  expect((await colours(other))[2]).toBe("rgb(116, 52, 166)");
+  await expect(figure(page, "points")).toHaveText("40");
+
+  const top = async (width: number) => {
+    await page.setViewportSize({ width, height: 844 });
+    const [parts, strip, badge] = await Promise.all([
+      page.locator("main ul").first().boundingBox(),
+      page.getByRole("region", { name: "This week" }).boundingBox(),
+      page.getByText(/badge\.$/).boundingBox(),
+    ]);
+    return { parts: parts!, strip: strip!, badge: badge! };
+  };
+  const phone = await top(390);
+  expect(phone.strip.y).toBeGreaterThan(phone.parts.y + phone.parts.height);
+  const laptop = await top(1280);
+  expect(laptop.strip.y).toBeGreaterThan(laptop.badge.y + laptop.badge.height);
+  expect(laptop.strip.x + laptop.strip.width).toBeLessThan(laptop.parts.x);
 });
 
 test("the way on stays in reach on a phone", async ({ signedInPage: page }) => {
@@ -113,7 +150,7 @@ test("a double click scores once", async ({ signedInPage: page, user, db }) => {
   const shown = (await verdict.textContent())!.match(/\d+/)![0];
   expect(await db.select().from(answers).where(eq(answers.userId, user.id))).toHaveLength(1);
   await page.goto("/home");
-  await expect(page.getByText(`${shown} points`)).toBeVisible();
+  await expect(figure(page, "points")).toHaveText(shown);
 });
 
 test("the same answer sent several times at once scores once", async ({ signedInPage: page, user, db }) => {
@@ -134,7 +171,7 @@ test("the same answer sent several times at once scores once", async ({ signedIn
   expect(copies).toEqual([200, 200, 200, 200, 200]);
   expect(await db.select().from(answers).where(eq(answers.userId, user.id))).toHaveLength(1);
   await page.goto("/home");
-  await expect(page.getByText(new RegExp(`^${shown} points`))).toBeVisible();
+  await expect(figure(page, "points")).toHaveText(shown);
 });
 
 test("the chosen answer is marked while the server checks it", async ({ signedInPage: page }) => {
@@ -155,16 +192,8 @@ test("the chosen answer is marked while the server checks it", async ({ signedIn
 });
 
 test("a letter of the day rises once, when its part has progressed", async ({ signedInPage: page }) => {
-  await page.addInitScript(() => {
-    const rises: unknown[] = [];
-    Object.assign(window, { rises });
-    const animate = Element.prototype.animate;
-    Element.prototype.animate = function (frames, options) {
-      if (this instanceof SVGPathElement) rises.push((frames as Keyframe[]).map((f) => f.clipPath));
-      return animate.call(this, frames, options);
-    };
-  });
-  const rises = () => page.evaluate(() => (window as unknown as { rises: unknown[] }).rises);
+  const played = await recordAnimations(page);
+  const rises = async () => (await played()).filter(({ tag }) => tag === "path").map(({ frames }) => frames.map((f) => f.clipPath));
   const today = page.getByRole("heading", { name: "Today", exact: true });
   await page.goto("/home");
   await expect(today).toBeVisible();

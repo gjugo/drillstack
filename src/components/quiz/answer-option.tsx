@@ -11,6 +11,9 @@ type Props = Omit<React.ComponentProps<"button">, "children" | "type"> & {
   onBand?: boolean;
 };
 
+/** The check or the cross is drawn, the second line of the cross a little later. */
+const drawn = "size-4 [&>path]:animate-draw [&>path+path]:[animation-delay:80ms]";
+
 /** One answer of a quiz question. */
 export function AnswerOption({ number, text, state, onBand, className, ...props }: Props) {
   return (
@@ -33,7 +36,7 @@ export function AnswerOption({ number, text, state, onBand, className, ...props 
       {...props}
     >
       <span className={cn("grid size-6 shrink-0 place-items-center border text-sm font-bold", state === "chosen" ? "border-section bg-section text-section-foreground" : "text-muted-foreground")} aria-hidden>
-        {state === "right" ? <Check className="size-4 text-success" /> : state === "wrong" ? <X className="size-4 text-destructive" /> : number}
+        {state === "right" ? <Check className={cn(drawn, "text-success")} /> : state === "wrong" ? <X className={cn(drawn, "text-destructive")} /> : number}
       </span>
       <span className="min-w-0 break-words whitespace-pre-line" data-read>
         {text}

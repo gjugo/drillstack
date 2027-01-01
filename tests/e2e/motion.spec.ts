@@ -1,25 +1,14 @@
 import type { Page } from "@playwright/test";
+import { eq } from "drizzle-orm";
 
-import { defaultTimezone } from "@/config/settings";
-import { contentDone, dailyProgress } from "@/db/schema";
-import { localDay, weekOf } from "@/domain/day";
+import { userSettings } from "@/db/schema";
 
-import { clickUntil, expect, markAsRead, startMix, test } from "./fixtures";
-
-type Star = { x: number; y: number };
+import { clickUntil, expect, finishAllButTutorial, isStar, markAsRead, recordAnimations, startMix, test, winBadgeAndMedal } from "./fixtures";
 
 /** Collects the places from which stars fly. */
 async function recordStars(page: Page) {
-  await page.addInitScript(() => {
-    const stars: Star[] = [];
-    Object.assign(window, { stars });
-    const animate = Element.prototype.animate;
-    Element.prototype.animate = function (frames, options) {
-      if (this instanceof HTMLElement && this.tagName === "I") stars.push({ x: parseFloat(this.style.left), y: parseFloat(this.style.top) });
-      return animate.call(this, frames, options);
-    };
-  });
-  return () => page.evaluate(() => (window as unknown as { stars: Star[] }).stars);
+  const played = await recordAnimations(page);
+  return async () => (await played()).filter(isStar);
 }
 
 test("stars fly from the answer, and not for every right one", async ({ signedInPage: page, user, db }) => {
@@ -47,23 +36,8 @@ test("stars fly from the answer, and not for every right one", async ({ signedIn
 
 test("each reward of a day comes with its own stars", async ({ signedInPage: page, user, db }) => {
   const stars = await recordStars(page);
-  const today = localDay(defaultTimezone);
-  const others = weekOf(today).filter((day) => day !== today).slice(0, 2);
-  // Two full days of this week, and today without its tutorial: that one wins a badge and a medal.
-  await db.insert(dailyProgress).values([today, ...others].map((day) => ({ userId: user.id, day, reviewDone: true, mixDone: true })));
-  await db.insert(contentDone).values(
-    [today, ...others].flatMap((day) =>
-      (day === today ? (["code", "design"] as const) : (["tutorial", "code", "design"] as const)).map((kind) => ({
-        userId: user.id,
-        kind,
-        contentId: `made-up-${day}`,
-        doneOn: day,
-      })),
-    ),
-  );
-  await page.goto("/tutorials/java-01");
+  await winBadgeAndMedal(page, db, user.id);
   const dialog = page.getByRole("dialog");
-  await markAsRead(page, () => expect(dialog.getByRole("heading", { name: /badge!$/ })).toBeVisible({ timeout: 2000 }));
   await expect.poll(async () => (await stars()).length).toBe(60);
   await dialog.getByRole("button", { name: "And there is more…" }).click();
   await expect(dialog.getByRole("heading", { name: /medal!$/ })).toBeVisible();
@@ -113,4 +87,102 @@ test("an opened fold can be seen", async ({ signedInPage: page }) => {
   await page.getByText("Choose topics").click();
   const opacity = () => page.locator("details[open]").first().evaluate((e) => getComputedStyle(e, "::details-content").opacity);
   await expect.poll(opacity).toBe("1");
+});
+
+test("the check and the cross are drawn while the next question can already be opened", async ({ signedInPage: page, user, db }) => {
+  await page.addInitScript(() => {
+    const drawn: { end: number; canGoOn: boolean }[] = [];
+    Object.assign(window, { drawn });
+    addEventListener("animationstart", (e) => {
+      if (e.animationName !== "draw") return;
+      const [animation] = (e.target as Element).getAnimations();
+      const next = [...document.querySelectorAll("button")].find((b) => b.textContent === "Next question");
+      drawn.push({ end: Number(animation.effect!.getComputedTiming().endTime), canGoOn: next?.disabled === false });
+    }, true);
+  });
+  await startMix(db, user.id, ["bulk-java-1", "bulk-java-2"]);
+  await page.goto("/mix");
+  await clickUntil(page, "Wrong 1", () => expect(page.getByRole("button", { name: "Next question" })).toBeVisible({ timeout: 2000 }));
+  const drawn = () => page.evaluate(() => (window as unknown as { drawn: { end: number; canGoOn: boolean }[] }).drawn);
+  await expect.poll(async () => (await drawn()).length).toBe(3); // one line for the check, two for the cross
+  for (const { end, canGoOn } of await drawn()) {
+    expect(end).toBeLessThanOrEqual(300);
+    expect(canGoOn).toBe(true);
+  }
+});
+
+/** Counts the diagonals of gold that have run across DRILL, and how often the badge has taken its colour. */
+async function recordGold(page: Page) {
+  const played = await recordAnimations(page);
+  return async () => {
+    const all = await played();
+    return { gold: all.filter(({ tag, frames }) => tag === "path" && "opacity" in frames[0]).length, badge: all.filter(({ frames }) => frames[0].filter).length };
+  };
+}
+const once = { gold: 22 + 7 - 1, badge: 1 };
+const never = { gold: 0, badge: 0 };
+
+const heading = (page: Page) => page.getByRole("heading", { name: "Today", exact: true });
+
+/** From Today to its tutorial, and back with a link of the app. */
+async function readTodaysTutorial(page: Page, { isLast = true } = {}) {
+  await page.goto("/home");
+  await expect(heading(page)).toBeVisible();
+  await page.locator("main").getByRole("link", { name: /^Tutorials/ }).click();
+  const great = page.getByRole("dialog").getByRole("button");
+  await markAsRead(page, () => expect(isLast ? great : page.getByRole("status").filter({ hasText: "Read" })).toBeVisible({ timeout: 2000 }));
+  if (isLast) await great.click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await page.locator("main").getByRole("link", { name: "Today", exact: true }).click();
+  await expect(heading(page)).toBeVisible();
+}
+const perfect = (page: Page) => expect(page.getByText("Everything done. A perfect day!")).toBeVisible();
+
+test("gold runs across DRILL once, when the last part of the day is done", async ({ signedInPage: page, user, db }) => {
+  const played = await recordGold(page);
+  await finishAllButTutorial(db, user.id);
+  await readTodaysTutorial(page);
+  await perfect(page);
+  await expect.poll(played).toEqual(once);
+  await expect(page.locator("main g.fill-gold > path")).toHaveCount(0); // gone once it has run
+
+  await page.getByRole("link", { name: "Library" }).click();
+  await expect(heading(page)).toBeHidden();
+  await page.getByRole("link", { name: "Today", exact: true }).last().click();
+  await perfect(page);
+  await page.getByRole("link", { name: "Library" }).click();
+  await expect(heading(page)).toBeHidden();
+  await page.goBack();
+  await perfect(page);
+  expect(await played()).toEqual(once);
+
+  await page.reload();
+  await perfect(page);
+  expect(await played()).toEqual(never);
+});
+
+test("no gold when another part than the last is done", async ({ signedInPage: page, user, db }) => {
+  const played = await recordGold(page);
+  await finishAllButTutorial(db, user.id, "design");
+  await readTodaysTutorial(page, { isLast: false });
+  await expect(page.getByText("4 of 5 done")).toBeVisible();
+  expect(await played()).toEqual(never);
+});
+
+test("no gold for who wants it quiet", async ({ signedInPage: page, user, db }) => {
+  const played = await recordGold(page);
+  await db.update(userSettings).set({ quiet: true }).where(eq(userSettings.userId, user.id));
+  await finishAllButTutorial(db, user.id);
+  await readTodaysTutorial(page);
+  await perfect(page);
+  expect(await played()).toEqual(never);
+});
+
+test("no gold with reduced motion", async ({ signedInPage: page, user, db }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const played = await recordGold(page);
+  await finishAllButTutorial(db, user.id);
+  await readTodaysTutorial(page);
+  await perfect(page);
+  expect(await played()).toEqual(never);
 });

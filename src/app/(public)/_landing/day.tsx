@@ -32,7 +32,7 @@ const parts: Record<SectionId, { text: string; letter: string; indent: string }>
   },
 };
 
-/** The word of the first screen taken apart: five letters, one for each part of the day. */
+/** The word of the first screen taken apart: five letters, one for each part of the day. They fill as they come into view. */
 export function Day() {
   return (
     <ul className="flex flex-col gap-(--cell)">
@@ -42,7 +42,7 @@ export function Day() {
           data-section={id}
           className={cn("relative flex min-h-[calc(var(--cell)*4)] flex-col justify-center pl-[calc(var(--cell)*3.5)]", parts[id].indent)}
         >
-          <Letter id={id} className={cn("absolute top-0 left-0", parts[id].letter)} />
+          <Letter id={id} rises className={cn("absolute top-0 left-0", parts[id].letter)} />
           <h3 className="text-2xl leading-none font-extrabold tracking-[-0.035em] md:text-[length:max(1.75rem,calc(var(--cell)*0.8))]">{title}</h3>
           <p className="mt-3 text-lg leading-snug font-medium text-pretty md:max-w-[min(26em,calc(var(--cell)*9))] md:text-xl">{parts[id].text}</p>
         </li>

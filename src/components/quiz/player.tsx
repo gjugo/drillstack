@@ -32,6 +32,7 @@ import type { AnswerResult } from "@/services/today";
 
 import { AnswerOption } from "./answer-option";
 import { ReportButton } from "./report-button";
+import { noteFinished } from "./score-cells";
 import { Explanation, ModelAnswer } from "./solution";
 
 type Props = Extract<Quiz, { status: "question" }> & { section: SectionId; canReport: boolean };
@@ -86,6 +87,7 @@ export function QuizPlayer(props: Props) {
   function next() {
     setHasMovedOn(true);
     setIsFinishing(Boolean(answered?.result.isLast));
+    if (answered?.result.isLast) noteFinished(props.section);
     router.refresh();
   }
 

@@ -1,0 +1,35 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Landing page</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700;800&display=swap" rel="stylesheet"><style>
+:root{--ease-out:cubic-bezier(.16,1,.3,1);--bg:#fff;--fg:#0a0a0a;--muted:#636363;--input:#808080;--line:rgb(35 70 200/.17);
+--review:#2346c8;--tutorial:#0a6c7c;--mix:#7434a6;--code:#ad4508;--design:#a3215c;--gold:#f0b92e;--ink:#1b1a16;--success:#17704a;--destructive:#e7000b;
+--cell:round(down,100vw/12,1px);--margin:calc((100vw - 11*var(--cell))/2);--unit:calc(var(--cell)/2)}
+.dark{--bg:#0a0a0a;--fg:#fafafa;--muted:#a1a1a1;--input:rgb(255 255 255/.45);--line:rgb(142 167 255/.16);--success:#5fd39b;--destructive:#ff6467}
+@media(min-width:768px){:root{--cell:max(2rem,round(down,min(100vw/24,100svh/15.5),1px));--margin:calc((100vw - 22*var(--cell))/2)}}
+*{box-sizing:border-box;margin:0}body{font:16px/1.5 Figtree,sans-serif;background:var(--bg);color:var(--fg);overflow-x:hidden}ul{list-style:none;padding:0}button{font:inherit;color:inherit;cursor:pointer;border-radius:0}
+.demo{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px var(--margin);background:#eee;color:#111;font-size:14px}.demo button{border:1px solid #111;background:#fff;min-height:36px;padding:0 12px}
+.sheet{background-image:linear-gradient(to right,var(--line) 1px,transparent 1px),linear-gradient(var(--line) 1px,transparent 1px);background-size:var(--cell) var(--cell);background-position:var(--margin) 0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:56px;padding:0 24px;border:0;font-size:18px;font-weight:800;transition:scale .12s var(--ease-out)}.btn:active{scale:.98}
+h1{font-weight:800;letter-spacing:-.04em;line-height:1}svg{display:block}
+@media(prefers-reduced-motion:reduce){*,::before,::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
+
+.hero{padding:0 var(--margin)}#drill{width:calc(var(--u)*22);height:calc(var(--u)*7);--u:calc(var(--cell)/2)}@media(min-width:768px){#drill{--u:var(--cell)}}
+#drill rect{animation:slide .9s var(--ease-out) backwards}@keyframes slide{from{translate:var(--from)}}
+.claim{padding:var(--cell) var(--margin);font-size:clamp(36px,5vw,64px)}
+.fields{display:grid;gap:4px;padding:0 var(--margin) var(--cell)}@media(min-width:768px){.fields{grid-template-columns:repeat(5,1fr)}}
+.fields li{display:flex;align-items:center;height:calc(var(--cell)*1.5);padding:0 16px;color:#fff;font-weight:800;font-size:20px;animation:uncover .5s var(--ease-out) backwards}@media(min-width:768px){.fields li{height:calc(var(--cell)*2)}}@keyframes uncover{from{clip-path:inset(0 100% 0 0)}}
+.note{padding:40vh var(--margin) 10vh;color:var(--muted)}.five{padding:calc(var(--cell)*2) var(--margin);display:flex;flex-direction:column;gap:var(--cell)}
+.five li{position:relative;min-height:calc(var(--cell)*4);padding-left:calc(var(--cell)*3.5);display:flex;flex-direction:column;justify-content:center}.five svg{position:absolute;top:0;left:0;height:calc(var(--cell)*4)}.five h3{font-size:clamp(24px,3vw,44px);font-weight:800;letter-spacing:-.035em;line-height:1}
+@media(min-width:768px){.five li{padding-left:calc(var(--ind)*var(--cell))}.five svg{left:calc(var(--at)*var(--cell))}}
+@keyframes rise{from{clip-path:inset(100% 0 0)}to{clip-path:inset(0)}}
+@media(prefers-reduced-motion:no-preference){@supports(animation-timeline:view()){.five .ink{animation:rise linear both;animation-timeline:--letter;animation-range:entry 20% cover 42%}.five svg{view-timeline:--letter}}}
+</style></head><body><div class="demo"><b>Mockup</b><button onclick="location.reload()">Play again</button><button onclick="document.documentElement.classList.toggle('dark')">Dark</button><span>Then scroll: the five letters fill as they come into view.</span></div>
+<div class="sheet hero"><svg id="drill" viewBox="0 0 22 7"></svg></div><h1 class="claim">Five blocks a day<br>keep you sharp.</h1><ul class="sheet fields" id="fields"></ul><p class="note">The sections in between stay as they are.</p><ul class="sheet five" id="five"></ul><div style="height:50vh"></div><script>
+const P=[[0,"M0 0H3.5L5 1.5V5.5L3.5 7H0ZM1.5 1.5V5.5H2.9L3.5 4.9V2.1L2.9 1.5Z","review"],[5.5,"M0 0H4L5 1V3L4 4L5.5 6.25V7H3.5L1.5 4V7H0ZM1.5 1.5V2.5H3.5V1.5Z","tutorial"],[11.5,"M0 0H1L1.5 0.5V7H0Z","mix"],[13.5,"M0 0H1.5V5.5H3.5L4 6V7H0Z","code"],[18,"M0 0H1.5V5.5H3.5L4 6V7H0Z","design"]];
+const grid=(w,h)=>'<path d="'+[...Array(Math.ceil(w)).keys()].map(x=>`M${x} 0V${h}`).join('')+[...Array(h).keys()].map(y=>`M0 ${y}H${w}`).join('')+'" vector-effect="non-scaling-stroke" fill="none" stroke="var(--bg)" stroke-opacity=".45"/>';
+const less=matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+const C=[["tutorial",0,5,"0 -4px"],["mix",9,2,"-3px 0"],["code",12,3,"0 3px"],["design",16,6,"-2px 0"],["gold",18,1,"0 4px"]];
+drill.innerHTML=P.map(p=>`<path d="${p[1]}" fill-rule="evenodd" transform="translate(${p[0]})" fill="var(--review)"/>`).join('')+C.map((c,i)=>`<rect x="${c[1]}" y="${c[2]}" width="1" height="1" fill="var(--${c[0]})" style="--from:${c[3]};animation-delay:${i*90}ms"/>`).join('')+grid(22,7);
+const L=[["review","Daily review",3,"M0 0H2L3 1V3L2 4H0ZM1 1V3H1.75L2 2.75V1.25L1.75 1Z",0,4],["tutorial","Tutorials",3,"M0 0H2.5L3 0.5V2L2.5 2.5L3 3.5V4H2L1 2.5V4H0ZM1 1V1.5H2V1Z",5,9],["mix","Mixed practice",1,"M0 0H0.5L1 0.5V4H0Z",10,12],["code","Practical coding",2.5,"M0 0H1V3H2L2.5 3.5V4H0Z",14,4],["design","System design",2.5,"M0 0H1V3H2L2.5 3.5V4H0Z",18,8]];
+fields.innerHTML=L.map((l,i)=>`<li style="background:var(--${l[0]});animation-delay:${300+i*60}ms">${l[1]}</li>`).join('');
+five.innerHTML=L.map(l=>`<li style="--at:${l[4]};--ind:${l[5]}"><svg viewBox="0 0 ${l[2]} 4"><path d="${l[3]}" fill-rule="evenodd" fill="var(--fg)" fill-opacity=".12"/><path class="ink" d="${l[3]}" fill-rule="evenodd" fill="var(--${l[0]})"/>${grid(l[2],4)}</svg><h3>${l[1]}</h3></li>`).join('')</script></body></html>

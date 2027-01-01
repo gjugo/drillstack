@@ -6,12 +6,12 @@ import { drizzle } from "drizzle-orm/node-postgres";
 
 import { defaultTimezone } from "@/config/settings";
 import * as schema from "@/db/schema";
-import { localDay } from "@/domain/day";
+import { localDay, weekOf } from "@/domain/day";
 import { createAuth } from "@/services/auth";
 
 import { authSecret, baseURL, databaseUrl } from "./env";
 
-type Db = ReturnType<typeof connect>;
+export type Db = ReturnType<typeof connect>;
 const connect = () => drizzle(databaseUrl, { schema });
 
 /** Every test comes from an address of its own, so that they do not use up each other's limit. */
@@ -90,6 +90,44 @@ export async function startMix(db: Db, userId: string, questionIds: string[]) {
   return sessionId;
 }
 
+/** Everything of today but its tutorial, and with `without` one part less. */
+export async function finishAllButTutorial(db: Db, userId: string, without?: "design") {
+  const day = localDay(defaultTimezone);
+  await db.insert(schema.dailyProgress).values({ userId, day, reviewDone: true, mixDone: true });
+  const kinds = (["code", "design"] as const).filter((kind) => kind !== without);
+  await db.insert(schema.contentDone).values(kinds.map((kind) => ({ userId, kind, contentId: "made-up", doneOn: day })));
+}
+
+/** Reads the last tutorial of a third full day in this week: that wins a badge and a medal. */
+export async function winBadgeAndMedal(page: Page, db: Db, userId: string) {
+  const today = localDay(defaultTimezone);
+  const others = weekOf(today).filter((day) => day !== today).slice(0, 2);
+  await db.insert(schema.dailyProgress).values(others.map((day) => ({ userId, day, isFull: true })));
+  await finishAllButTutorial(db, userId);
+  await page.goto("/tutorials/java-01");
+  await markAsRead(page, () => expect(page.getByRole("dialog").getByRole("heading", { name: /badge!$/ })).toBeVisible({ timeout: 2000 }));
+}
+
+type Played = { tag: string; frames: Keyframe[]; delay: number; /** Where it was placed, as the stars are. */ x: number; y: number };
+
+/** Notes every animation that code starts from the next page load on. A reload begins a new list. */
+export async function recordAnimations(page: Page) {
+  await page.addInitScript(() => {
+    const played: Played[] = [];
+    Object.assign(window, { played });
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (frames, options) {
+      const { left = "", top = "" } = (this as HTMLElement).style;
+      const delay = Number((options as KeyframeAnimationOptions).delay ?? 0);
+      played.push({ tag: this.tagName.toLowerCase(), frames: frames as Keyframe[], delay, x: parseFloat(left), y: parseFloat(top) });
+      return animate.call(this, frames, options);
+    };
+  });
+  return () => page.evaluate(() => (window as unknown as { played: Played[] }).played);
+}
+/** The stars among them. */
+export const isStar = ({ tag }: Played) => tag === "i";
+
 /** Clicks until the page has reacted: before hydration a click does nothing. */
 export async function clickUntil(page: Page, name: string | RegExp, result: () => Promise<void>) {
   await expect(async () => {
@@ -108,3 +146,6 @@ export async function markAsRead(page: Page, result: () => Promise<void>) {
 /** From the page where visitors become guests to the first steps. */
 export const startAsGuest = (page: Page) =>
   clickUntil(page, "Start as a guest", () => expect(page).toHaveURL(/\/welcome$/, { timeout: 3000 }));
+
+/** One of the large numbers on Today. */
+export const figure = (page: Page, label: string) => page.locator("main dl > div").filter({ hasText: label }).locator("dd");

@@ -45,7 +45,8 @@ export function asUser<T>(db: Database, userId: string, change: (tx: Tx) => Prom
   });
 }
 
-export async function getSettings(userId: string, db: Database = getDb()): Promise<Settings> {
+/** `null` until the user has been through the first steps, unless there are settings from an import. */
+export async function findSettings(userId: string, db: Database = getDb()): Promise<Settings | null> {
   const [row] = await db
     .select({
       level: userSettings.level,
@@ -55,8 +56,11 @@ export async function getSettings(userId: string, db: Database = getDb()): Promi
     })
     .from(userSettings)
     .where(eq(userSettings.userId, userId));
-  return row ?? { level: "senior", mode: "quiz", timezone: defaultTimezone, quiet: false };
+  return row ?? null;
 }
+
+export const getSettings = async (userId: string, db: Database = getDb()): Promise<Settings> =>
+  (await findSettings(userId, db)) ?? { level: "senior", mode: "quiz", timezone: defaultTimezone, quiet: false };
 
 /** Whether the user has been through the first steps, or has settings from an import. */
 export const hasSettings = async (userId: string, db: Database = getDb()) =>
