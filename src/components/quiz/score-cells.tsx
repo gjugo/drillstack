@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef } from "react";
 
 import type { SectionId } from "@/config/sections";
-import { prefersLessMotion } from "@/lib/motion";
+import { play } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 /** The set whose last question was answered just now. In memory only: after a reload its cells are simply there. */
@@ -21,10 +21,8 @@ export function ScoreCells({ section, right, total }: { section: SectionId; righ
   useLayoutEffect(() => {
     if (justFinished !== section) return;
     justFinished = undefined; // or they would fill again after Back
-    if (!cells.current || prefersLessMotion()) return;
-    const easing = getComputedStyle(cells.current).getPropertyValue("--ease-out");
-    [...cells.current.children].slice(0, right).forEach((cell, i) => {
-      cell.animate([{ backgroundColor: "transparent" }, {}], { duration: 200, delay: i * 40, fill: "backwards", easing });
+    [...cells.current!.children].slice(0, right).forEach((cell, i) => {
+      play(cell, [{ backgroundColor: "transparent" }, {}], { duration: 200, delay: i * 40, fill: "backwards" });
     });
   }, [section, right]);
   return (

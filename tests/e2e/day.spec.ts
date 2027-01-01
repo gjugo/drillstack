@@ -5,7 +5,7 @@ import { defaultTimezone } from "@/config/settings";
 import { answer as answers, contentDone, dailyProgress, question, sessionItem, trackChoice, tutorial } from "@/db/schema";
 import { formatDay, localDay, weekOf } from "@/domain/day";
 
-import { clickUntil, expect, figure, markAsRead as readToEnd, startMix, test } from "./fixtures";
+import { clickUntil, expect, figure, markAsRead as readToEnd, recordAnimations, startMix, test } from "./fixtures";
 
 const card = (page: Page) => page.locator("[data-question]");
 
@@ -192,16 +192,8 @@ test("the chosen answer is marked while the server checks it", async ({ signedIn
 });
 
 test("a letter of the day rises once, when its part has progressed", async ({ signedInPage: page }) => {
-  await page.addInitScript(() => {
-    const rises: unknown[] = [];
-    Object.assign(window, { rises });
-    const animate = Element.prototype.animate;
-    Element.prototype.animate = function (frames, options) {
-      if (this instanceof SVGPathElement) rises.push((frames as Keyframe[]).map((f) => f.clipPath));
-      return animate.call(this, frames, options);
-    };
-  });
-  const rises = () => page.evaluate(() => (window as unknown as { rises: unknown[] }).rises);
+  const played = await recordAnimations(page);
+  const rises = async () => (await played()).filter(({ tag }) => tag === "path").map(({ frames }) => frames.map((f) => f.clipPath));
   const today = page.getByRole("heading", { name: "Today", exact: true });
   await page.goto("/home");
   await expect(today).toBeVisible();

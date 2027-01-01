@@ -1,26 +1,14 @@
 import type { Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 
-import { defaultTimezone } from "@/config/settings";
-import { contentDone, dailyProgress, userSettings } from "@/db/schema";
-import { localDay, weekOf } from "@/domain/day";
+import { userSettings } from "@/db/schema";
 
-import { clickUntil, expect, markAsRead, startMix, test } from "./fixtures";
-
-type Star = { x: number; y: number };
+import { clickUntil, expect, finishAllButTutorial, isStar, markAsRead, recordAnimations, startMix, test, winBadgeAndMedal } from "./fixtures";
 
 /** Collects the places from which stars fly. */
 async function recordStars(page: Page) {
-  await page.addInitScript(() => {
-    const stars: Star[] = [];
-    Object.assign(window, { stars });
-    const animate = Element.prototype.animate;
-    Element.prototype.animate = function (frames, options) {
-      if (this instanceof HTMLElement && this.tagName === "I") stars.push({ x: parseFloat(this.style.left), y: parseFloat(this.style.top) });
-      return animate.call(this, frames, options);
-    };
-  });
-  return () => page.evaluate(() => (window as unknown as { stars: Star[] }).stars);
+  const played = await recordAnimations(page);
+  return async () => (await played()).filter(isStar);
 }
 
 test("stars fly from the answer, and not for every right one", async ({ signedInPage: page, user, db }) => {
@@ -48,23 +36,8 @@ test("stars fly from the answer, and not for every right one", async ({ signedIn
 
 test("each reward of a day comes with its own stars", async ({ signedInPage: page, user, db }) => {
   const stars = await recordStars(page);
-  const today = localDay(defaultTimezone);
-  const others = weekOf(today).filter((day) => day !== today).slice(0, 2);
-  // Two full days of this week, and today without its tutorial: that one wins a badge and a medal.
-  await db.insert(dailyProgress).values([today, ...others].map((day) => ({ userId: user.id, day, reviewDone: true, mixDone: true })));
-  await db.insert(contentDone).values(
-    [today, ...others].flatMap((day) =>
-      (day === today ? (["code", "design"] as const) : (["tutorial", "code", "design"] as const)).map((kind) => ({
-        userId: user.id,
-        kind,
-        contentId: `made-up-${day}`,
-        doneOn: day,
-      })),
-    ),
-  );
-  await page.goto("/tutorials/java-01");
+  await winBadgeAndMedal(page, db, user.id);
   const dialog = page.getByRole("dialog");
-  await markAsRead(page, () => expect(dialog.getByRole("heading", { name: /badge!$/ })).toBeVisible({ timeout: 2000 }));
   await expect.poll(async () => (await stars()).length).toBe(60);
   await dialog.getByRole("button", { name: "And there is more…" }).click();
   await expect(dialog.getByRole("heading", { name: /medal!$/ })).toBeVisible();
@@ -138,31 +111,16 @@ test("the check and the cross are drawn while the next question can already be o
   }
 });
 
-/** Counts the cells of gold that have run across DRILL, and how often the badge has taken its colour. */
+/** Counts the diagonals of gold that have run across DRILL, and how often the badge has taken its colour. */
 async function recordGold(page: Page) {
-  await page.addInitScript(() => {
-    const played = { gold: 0, badge: 0 };
-    Object.assign(window, { played });
-    const animate = Element.prototype.animate;
-    Element.prototype.animate = function (frames, options) {
-      if (this instanceof SVGRectElement) played.gold++;
-      if (Array.isArray(frames) && frames[0]?.filter) played.badge++;
-      return animate.call(this, frames, options);
-    };
-  });
-  return () => page.evaluate(() => (window as unknown as { played: { gold: number; badge: number } }).played);
+  const played = await recordAnimations(page);
+  return async () => {
+    const all = await played();
+    return { gold: all.filter(({ tag, frames }) => tag === "path" && "opacity" in frames[0]).length, badge: all.filter(({ frames }) => frames[0].filter).length };
+  };
 }
-const once = { gold: 22 * 7, badge: 1 };
+const once = { gold: 22 + 7 - 1, badge: 1 };
 const never = { gold: 0, badge: 0 };
-
-type Db = Parameters<typeof startMix>[0];
-/** Everything of today but its tutorial, and with `without` one part less. */
-async function finishAllButTutorial(db: Db, userId: string, without?: "design") {
-  const day = localDay(defaultTimezone);
-  await db.insert(dailyProgress).values({ userId, day, reviewDone: true, mixDone: true });
-  const kinds = (["code", "design"] as const).filter((kind) => kind !== without);
-  await db.insert(contentDone).values(kinds.map((kind) => ({ userId, kind, contentId: "made-up", doneOn: day })));
-}
 
 const heading = (page: Page) => page.getByRole("heading", { name: "Today", exact: true });
 
@@ -186,7 +144,7 @@ test("gold runs across DRILL once, when the last part of the day is done", async
   await readTodaysTutorial(page);
   await perfect(page);
   await expect.poll(played).toEqual(once);
-  await expect(page.locator("main g.fill-gold > rect")).toHaveCount(0); // gone once it has run
+  await expect(page.locator("main g.fill-gold > path")).toHaveCount(0); // gone once it has run
 
   await page.getByRole("link", { name: "Library" }).click();
   await expect(heading(page)).toBeHidden();

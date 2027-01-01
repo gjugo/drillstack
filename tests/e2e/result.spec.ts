@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 
 import { answer, question } from "@/db/schema";
 
-import { clickUntil, expect, startMix, test } from "./fixtures";
+import { clickUntil, expect, recordAnimations, startMix, test } from "./fixtures";
 
 const title = (page: Page) => page.getByRole("heading", { level: 1 });
 const cells = (page: Page) => page.locator("main h1 + span > span");
@@ -11,16 +11,8 @@ const filled = (page: Page) => cells(page).evaluateAll((all) => all.filter((cell
 
 /** When each cell of a result starts to fill, in milliseconds. */
 async function recordFills(page: Page) {
-  await page.addInitScript(() => {
-    const fills: number[] = [];
-    Object.assign(window, { fills });
-    const animate = Element.prototype.animate;
-    Element.prototype.animate = function (frames, options) {
-      if (Array.isArray(frames) && frames[0]?.backgroundColor) fills.push(Number((options as KeyframeAnimationOptions).delay));
-      return animate.call(this, frames, options);
-    };
-  });
-  return () => page.evaluate(() => (window as unknown as { fills: number[] }).fills);
+  const played = await recordAnimations(page);
+  return async () => (await played()).filter(({ frames }) => frames[0].backgroundColor).map(({ delay }) => delay);
 }
 
 /** Answers three questions, the first one wrong. */

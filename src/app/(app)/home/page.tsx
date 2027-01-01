@@ -19,7 +19,7 @@ import { plural } from "@/lib/plural";
 import { requireUser } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { getTodaysParts } from "@/services/today";
-import { getSettings, hasSettings } from "@/services/users";
+import { findSettings } from "@/services/users";
 
 export const metadata: Metadata = { title: "Today" };
 
@@ -39,8 +39,9 @@ const arrow = "transition-[translate] motion-safe:group-hover:translate-x-1";
 
 export default async function HomePage() {
   const user = await requireUser();
-  const [hasStarted, { quiet }, { progress, parts, available, next }] = await Promise.all([hasSettings(user.id), getSettings(user.id), getTodaysParts(user.id)]);
-  if (!hasStarted) redirect("/welcome");
+  const [settings, { progress, parts, available, next }] = await Promise.all([findSettings(user.id), getTodaysParts(user.id)]);
+  if (!settings) redirect("/welcome");
+  const { quiet } = settings;
   const { today, done, points, streak } = progress;
   const count = sectionsDone(done, today);
   const left = available - count;

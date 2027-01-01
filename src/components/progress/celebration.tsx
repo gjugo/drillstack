@@ -9,7 +9,6 @@ import { phrases, type PhraseKind } from "@/config/phrases";
 import { sections, type SectionId } from "@/config/sections";
 import type { NewReward } from "@/domain/rewards";
 import { prefersLessMotion } from "@/lib/motion";
-import { cn } from "@/lib/utils";
 import type { Celebration } from "@/services/progress";
 
 import { BadgeArt, badgeName, MedalArt, TrophyArt } from "./art";
@@ -55,15 +54,18 @@ export function throwStars(from: Element | null, count: number, reach: number) {
   void Promise.allSettled(flights).then(() => layer.remove());
 }
 
+/** How a medal or a trophy comes up. A badge has an entrance of its own. */
+const entrance = "size-28 animate-in duration-350 ease-out fade-in-0 zoom-in-90";
+
 function describe(reward: NewReward) {
   const days = "fullDays" in reward ? `${reward.fullDays} full days` : "";
   switch (reward.kind) {
     case "badge":
       return { art: <BadgeFromCells weekday={reward.weekday} />, title: `${badgeName(reward.weekday)} badge!`, text: "A full day: everything there was to do." };
     case "medal":
-      return { art: <MedalArt tier={reward.tier} className="size-28" />, title: `${reward.tier} medal!`, text: `${days} this week.` };
+      return { art: <MedalArt tier={reward.tier} className={entrance} />, title: `${reward.tier} medal!`, text: `${days} this week.` };
     case "trophy":
-      return { art: <TrophyArt tier={reward.tier} className="size-28" />, title: `${reward.tier} trophy!`, text: `${days} this month.` };
+      return { art: <TrophyArt tier={reward.tier} className={entrance} />, title: `${reward.tier} trophy!`, text: `${days} this month.` };
   }
 }
 
@@ -92,17 +94,13 @@ const BadgeFromCells = ({ weekday }: { weekday: number }) => (
   </div>
 );
 
-/** The picture of a reward. It comes with stars, unless the user wants it quiet. A badge has an entrance of its own. */
-function Prize({ quiet, hasEntrance, children }: { quiet: boolean; hasEntrance: boolean; children: React.ReactNode }) {
+/** The picture of a reward. It comes with stars, unless the user wants it quiet. */
+function Prize({ quiet, children }: { quiet: boolean; children: React.ReactNode }) {
   const art = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!quiet) throwStars(art.current, 60, 360);
   }, [quiet]);
-  return (
-    <div ref={art} className={cn(!hasEntrance && "animate-in duration-350 ease-out fade-in-0 zoom-in-90")}>
-      {children}
-    </div>
-  );
+  return <div ref={art}>{children}</div>;
 }
 
 /**
@@ -135,7 +133,7 @@ export function useCelebration(quiet: boolean) {
     <Dialog open={Boolean(reward)} onOpenChange={(isOpen) => !isOpen && next()}>
       {shown && (
         <DialogContent className="justify-items-center text-center" showCloseButton={false}>
-          <Prize key={rewards.length} quiet={quiet} hasEntrance={reward.kind === "badge"}>
+          <Prize key={rewards.length} quiet={quiet}>
             {shown.art}
           </Prize>
           <DialogTitle className="pr-0 text-3xl first-letter:uppercase">{shown.title}</DialogTitle>
