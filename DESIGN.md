@@ -241,17 +241,17 @@ Large, flat and square, with one main action per section.
 ### Grid letters
 `Drill` and `Letter` in `src/components/letters.tsx` draw the letters as SVG, one unit for each cell. On phones the word uses half cells, so it still fills the width.
 
-In the word, five single cells have other colours: teal, purple, orange, magenta and yellow. When the page loads, they slide along the grid to their places, once (0.9s, `cubic-bezier(0.16, 1, 0.3, 1)`, 90ms apart). With reduced motion they are simply there. The letters are decoration and hidden from screen readers; the names next to them are real text.
+In the word, five single cells have other colours: teal, purple, orange, magenta and yellow. When the page loads, they slide along the grid to their places, once (0.9s, `cubic-bezier(0.16, 1, 0.3, 1)`, 90ms apart). With reduced motion they are simply there. The single letters of the day list fill from the bottom as they scroll into view, over the same letter in grey. Browsers without scroll-driven animations show them full. The letters are decoration and hidden from screen readers; the names next to them are real text.
 
 ### Section fields
-Five flat fields in the section colours with the names in white, 4px apart. From 768px they stand in one row, 2 cells high. On phones they are stacked, each 1.5 cells high. They are a list, not links.
+Five flat fields in the section colours with the names in white, 4px apart. From 768px they stand in one row, 2 cells high. On phones they are stacked, each 1.5 cells high. They are a list, not links. When the page loads they are uncovered from the left (500ms, 60ms apart), once the cells of the word have started. The headline does not wait for anything.
 
 ### Answer option
 One answer of a quiz question, the same on the landing page and in the app.
 - **Style:** card colour, a 2px border (none on a band), 12px of padding, with a small outlined number box at the left.
 - **Hover / Focus:** on hover a border in the section colour and a slightly darker, solid background; a 2px outline on focus, white on a band.
 - **Chosen:** while the server checks the answer, a border and a filled number box in the section colour.
-- **Right / Wrong:** a border and a 10% tint of success or destructive, and a check or a cross in place of the number. Text for screen readers says which is which. The other answers get muted text.
+- **Right / Wrong:** a border and a 10% tint of success or destructive, and a check or a cross in place of the number, drawn in less than 300ms while the way on can already be used. Text for screen readers says which is which. The other answers get muted text.
 
 ### Calendar
 14 weeks as a grid of days, each day one cell, with white lines at 40%. Today is a yellow cell. The days on which the question returns are white cells with the number of days waited in blue. The weeks run from left to right from 768px and from top to bottom on phones.
@@ -270,10 +270,10 @@ Phone first. Every screen answers one question: what do I do now?
 
 - **Type:** fixed sizes in rem. Page title 2.25rem (3rem from 768px), title on a band 1.875rem (3rem from 1024px), a question 1.5rem, part of a page 1.25rem, text 1rem, notes 0.875rem. Titles are 800 and tight, buttons and names 700.
 - **Navigation:** Today, Library, Progress, Settings. On phones a bar at the bottom with icons and names, 60px high; from 768px in the header. The current one is a block in the foreground colour. On screens with a task (a question, a tutorial, a lesson) the bar makes room for the action, and "← Today" leads back.
-- **Today:** the word DRILL, where each letter stands for a part of the day and fills with its colour as that part gets done. When there is more than on the last look, the colour rises (600ms). Below it the five parts as coloured fields. Only the next one is large and has a button. A part that is done, or has nothing to do, is paper with a border in its colour.
+- **Today:** the word DRILL, where each letter stands for a part of the day and fills with its colour as that part gets done. When there is more than on the last look, the colour rises (600ms). When the day has just become full, gold then runs once across the word, cell by cell, and the grey badge takes its colour; not after a reload or Back, and not in quiet mode. Below it the five parts as coloured fields. Only the next one is large and has a button. A part that is done, or has nothing to do, is paper with a border in its colour. "This week" (`WeekStrip`) has five cells for each day, all gold on a full day, with points and streak as figures beside it: below the parts on a phone, below the badge from 1024px.
 - **Section page** (`SectionPage`): a band in the colour of the part with the title in white. On phones above the content, from 1024px 8 cells wide at the left, with the letter of the part. Text and lists stand on plain paper.
 - **Action bar** (`ActionBar`): the main action, at the lower edge of the screen however long the page is, below a strong line. After an answer it also says whether the answer was right. An action that needs something to be read first is a quiet "Continue", which scrolls on, until the end has been in view (`useReadToEnd`).
-- **After an answer:** the reason first, then the joke and the date in muted text. On a phone the reason scrolls up to the middle, with the right answer still in view. The result lists what was missed.
+- **After an answer:** the reason first, then the joke and the date in muted text. On a phone the reason scrolls up to the middle, with the right answer still in view. The result has one cell for each question, the right ones filled and first, and lists what was missed. The cells fill 40ms apart right after the last question only.
 - **Focus:** where the content is replaced without a new page, the focus goes to the new title (`focusTitle`), the shown answer or the way on, never to the top.
 - **After a part:** the button leads to the next part of the day, in the colour of that part.
 - **Library:** today's item on the band, all areas below as rows between strong lines. A row opens in place; its switch says whether the area takes turns. What is not written yet is only counted.
@@ -287,8 +287,8 @@ Phone first. Every screen answers one question: what do I do now?
 - **Parts of a page:** `Card` has no box, only a strong line above.
 - **Controls:** 44px high or more, 2px borders. A chosen toggle or switch is filled with the band colour.
 - **Press:** what is tapped shows it at once, because a phone has no hover. Buttons shrink; fields, answers, toggles and tabs get darker and keep their size, so they stay on the grid. The colours are `bg-press` and, on a field in colour, `bg-band-press`.
-- **Motion:** one curve, `--ease-out`, for everything except the flight of the stars. Name the properties of a transition, never `transition-all`. Lesson steps, navigation and tabs change without animation. With reduced motion nothing moves; animations started by code ask `prefersLessMotion`.
-- **What appears:** text that an action brings (an explanation, an open fold or area) fades in within 150ms and does not move; that is `animate-appear`. The main action is there at once. Only "Read" (200ms) and a reward (350ms) also grow a little.
+- **Motion:** one curve, `--ease-out`, for everything except the flight of the stars. Name the properties of a transition, never `transition-all`. Lesson steps, navigation and tabs change without animation. A step cell fills from the left (200ms), and an arrow on Today moves 4px on hover. With reduced motion nothing moves; animations started by code ask `prefersLessMotion`, and scroll-driven ones need their own media query. What may play only once starts from code: Next.js keeps a page that was left, and an animation in CSS plays again when it is shown.
+- **What appears:** text that an action brings (an explanation, an open fold or area) fades in within 150ms and does not move; that is `animate-appear`. The main action is there at once. Only "Read" (200ms) and a reward (350ms) also grow a little. A badge comes from five cells in the section colours that slide together (500ms) before it lands (300ms); that shows what it is, so it plays in quiet mode too.
 - **Stars:** they fly from what was tapped, and only for a hard question, a comeback, several right answers in a row, a finished part or a reward.
 - **Public pages** (`Gate`): sign-in, the start as a guest and the consent page show the word DRILL above one task, with a magenta action.
 

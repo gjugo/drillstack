@@ -2,6 +2,11 @@
 
 One dated entry of 2–3 lines per implementation, newest first.
 
+## 2027-01-01: Motion and polish
+
+Today shows the week as cells, with points and streak as figures, and gold runs across DRILL once when the day becomes full. A quiz result has one cell for each question, a new badge is put together from five cells, and the start page moves as it loads and scrolls.
+"Quiet" switches the gold off, and with reduced motion nothing moves. No migration and no new settings.
+
 ## 2026-12-30: Guided design practice
 
 Open system design questions with a `guided` text can be practised at `/design/practice/[id]`: up to five phases with saved notes, hints, a reference answer and points to tick, then a report by phase and level (ADR 0018).

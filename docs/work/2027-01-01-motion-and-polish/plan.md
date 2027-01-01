@@ -50,7 +50,7 @@ Covers: AC1, AC2, AC3, AC4, AC5, AC6, AC7, AC8, AC9, AC10, AC11
 - [x] T4 Result cells | repo: drillstack | needs: T1 | files: src/components/quiz/score-cells.tsx, src/app/(app)/quiz-screen.tsx, src/components/quiz/player.tsx, tests/e2e/result.spec.ts | model: opus
 - [x] T5 Badge from five cells | repo: drillstack | needs: T1 | files: src/components/progress/celebration.tsx, tests/e2e/celebration.spec.ts | model: opus
 - [x] T6 Start page: fields and letters | repo: drillstack | needs: T1 | files: src/app/(public)/_landing/hero.tsx, src/app/(public)/_landing/day.tsx, tests/e2e/landing-motion.spec.ts | model: opus
-- [ ] T7 `DESIGN.md` (Motion, What appears, Today, sections of the start page), `CHANGELOG.md` | repo: drillstack | needs: T3, T4, T5, T6 | files: DESIGN.md, CHANGELOG.md | model: sonnet
+- [x] T7 `DESIGN.md` (Motion, What appears, Today, sections of the start page), `CHANGELOG.md` | repo: drillstack | needs: T3, T4, T5, T6 | files: DESIGN.md, CHANGELOG.md | model: sonnet
 
 ### API and data
 No endpoint, migration or new query. `getTodaysParts` already returns `progress.done` for every day; the week comes from `weekOf(today)` and `isFullDay`. Today also reads `quiet` with `getSettings`. The result has `right` and `total` only, so its cells are sorted, right ones first, and do not claim which question was which.
