@@ -6,9 +6,10 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { phrases, type PhraseKind } from "@/config/phrases";
-import { sections } from "@/config/sections";
+import { sections, type SectionId } from "@/config/sections";
 import type { NewReward } from "@/domain/rewards";
 import { prefersLessMotion } from "@/lib/motion";
+import { cn } from "@/lib/utils";
 import type { Celebration } from "@/services/progress";
 
 import { BadgeArt, badgeName, MedalArt, TrophyArt } from "./art";
@@ -58,7 +59,7 @@ function describe(reward: NewReward) {
   const days = "fullDays" in reward ? `${reward.fullDays} full days` : "";
   switch (reward.kind) {
     case "badge":
-      return { art: <BadgeArt weekday={reward.weekday} className="size-28" />, title: `${badgeName(reward.weekday)} badge!`, text: "A full day: everything there was to do." };
+      return { art: <BadgeFromCells weekday={reward.weekday} />, title: `${badgeName(reward.weekday)} badge!`, text: "A full day: everything there was to do." };
     case "medal":
       return { art: <MedalArt tier={reward.tier} className="size-28" />, title: `${reward.tier} medal!`, text: `${days} this week.` };
     case "trophy":
@@ -66,14 +67,39 @@ function describe(reward: NewReward) {
   }
 }
 
-/** The picture of a reward. It comes with stars, unless the user wants it quiet. */
-function Prize({ quiet, children }: { quiet: boolean; children: React.ReactNode }) {
+/** Where the cell of each part comes from, and its place in the badge. The last one lies in the middle. */
+const ways: Record<SectionId, { from: string; to: string }> = {
+  review: { from: "-84px 0", to: "-28px 0" },
+  tutorial: { from: "0 -84px", to: "0 -28px" },
+  mix: { from: "84px 0", to: "28px 0" },
+  code: { from: "0 84px", to: "0 28px" },
+  design: { from: "-84px -84px", to: "0 0" },
+};
+
+/** Five parts make a badge: their cells slide together, then the badge lands on them. */
+const BadgeFromCells = ({ weekday }: { weekday: number }) => (
+  <div className="relative grid size-28 place-items-center">
+    {sections.map(({ id }, i) => (
+      <span
+        key={id}
+        aria-hidden
+        data-section={id}
+        className="absolute size-7 animate-gather bg-band motion-reduce:hidden"
+        style={{ "--from": ways[id].from, "--to": ways[id].to, animationDelay: `${i * 30}ms` } as React.CSSProperties}
+      />
+    ))}
+    <BadgeArt weekday={weekday} className="size-28 animate-land" />
+  </div>
+);
+
+/** The picture of a reward. It comes with stars, unless the user wants it quiet. A badge has an entrance of its own. */
+function Prize({ quiet, hasEntrance, children }: { quiet: boolean; hasEntrance: boolean; children: React.ReactNode }) {
   const art = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!quiet) throwStars(art.current, 60, 360);
   }, [quiet]);
   return (
-    <div ref={art} className="animate-in duration-350 ease-out fade-in-0 zoom-in-90">
+    <div ref={art} className={cn(!hasEntrance && "animate-in duration-350 ease-out fade-in-0 zoom-in-90")}>
       {children}
     </div>
   );
@@ -109,7 +135,7 @@ export function useCelebration(quiet: boolean) {
     <Dialog open={Boolean(reward)} onOpenChange={(isOpen) => !isOpen && next()}>
       {shown && (
         <DialogContent className="justify-items-center text-center" showCloseButton={false}>
-          <Prize key={rewards.length} quiet={quiet}>
+          <Prize key={rewards.length} quiet={quiet} hasEntrance={reward.kind === "badge"}>
             {shown.art}
           </Prize>
           <DialogTitle className="pr-0 text-3xl first-letter:uppercase">{shown.title}</DialogTitle>
