@@ -10,6 +10,7 @@ import { Figures } from "@/components/progress/figures";
 import { QuizOptions } from "@/components/quiz/options-panel";
 import { QuizPlayer } from "@/components/quiz/player";
 import { Misses } from "@/components/quiz/misses";
+import { ScoreCells } from "@/components/quiz/score-cells";
 import { StartButton } from "@/components/quiz/start-button";
 import { levelNames, modeNames } from "@/config/labels";
 import { plural } from "@/lib/plural";
@@ -141,6 +142,7 @@ function Finished({ kind, quiz: { right, total, pointsToday, streak, comingBack,
           <BandTitle className="text-5xl tabular-nums">
             {right} of {total} right
           </BandTitle>
+          <ScoreCells section={texts[kind].section} right={right} total={total} />
         </div>
       }
     >
