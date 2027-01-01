@@ -27,6 +27,21 @@ test("the five fields are uncovered one after the other, without moving the page
   expect((await seen()).shift).toBeLessThan(0.01);
 });
 
+test("a field is uncovered bit by bit, not all at once", async ({ page }) => {
+  await page.addInitScript(() => {
+    addEventListener("animationstart", (e) => {
+      if (e.animationName !== "uncover") return;
+      const [animation] = (e.target as Element).getAnimations();
+      animation.pause();
+      animation.currentTime = Number(animation.effect!.getTiming().delay) + 50;
+    }, true);
+  });
+  await page.goto("/");
+  const right = () => fields(page).first().evaluate((e) => parseFloat(getComputedStyle(e).clipPath.split(" ")[1]));
+  await expect.poll(right).toBeLessThan(100);
+  expect(await right()).toBeGreaterThan(0);
+});
+
 test("the five letters fill as they scroll into view", async ({ page }) => {
   await page.goto("/");
   await expect(letters(page)).toHaveCount(5);

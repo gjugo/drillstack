@@ -98,9 +98,13 @@
       opacity: 0;
     }
   }
+  /* It needs its end: nothing lies between an inset and the usual `none`, so the browser would jump. */
   @keyframes uncover {
     from {
       clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0);
     }
   }
   @keyframes gather {
